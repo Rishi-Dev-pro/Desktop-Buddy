@@ -199,6 +199,7 @@ class BuddyChatWindow(QWidget):
     busy_cancelled = Signal()
     history_clear_requested = Signal()
     user_typing_in_chat = Signal()
+    user_typing_in_chat_stopped = Signal()
     chat_visibility_changed = Signal(bool)
 
     def __init__(
@@ -423,6 +424,7 @@ class BuddyChatWindow(QWidget):
         self.input_edit.setAccessibleName("Message companion")
         self.input_edit.setMaxLength(280)
         self.input_edit.textChanged.connect(self._on_input_changed)
+        self.input_edit.textEdited.connect(self._on_user_text_edited)
         self.input_edit.returnPressed.connect(self.send_current_input)
 
         self.send_btn = QPushButton("Send", self.card)
@@ -627,14 +629,18 @@ class BuddyChatWindow(QWidget):
         clean = str(text or "").strip()
         if not clean:
             return
+        self.user_typing_in_chat_stopped.emit()
         self.append_bubble(speaker="user", text=clean)
         self.message_submitted.emit(clean)
 
     def _on_input_changed(self, text: str) -> None:
-        has_text = bool(text.strip())
-        self.send_btn.setEnabled(has_text)
-        if has_text:
+        self.send_btn.setEnabled(bool(text.strip()))
+
+    def _on_user_text_edited(self, text: str) -> None:
+        if text.strip():
             self.user_typing_in_chat.emit()
+        else:
+            self.user_typing_in_chat_stopped.emit()
 
     def _refresh_empty_state_text(self) -> None:
         self.empty_state_label.setText(
@@ -697,6 +703,7 @@ class BuddyChatWindow(QWidget):
         self.move(x, y)
 
     def dismiss(self) -> None:
+        self.user_typing_in_chat_stopped.emit()
         self._reply_timer.stop()
         if self._pending_reply_text:
             self._flush_pending_reply()

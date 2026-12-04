@@ -10,6 +10,7 @@ from desktop_buddy.activity.config import (
     ActivitySettings,
     parse_activity_settings,
 )
+from desktop_buddy.activity.keyboard_input import RawInputKeyboardDetector
 from desktop_buddy.activity.monitor import (
     DEFAULT_ACTIVE_IDLE_CUTOFF_SECONDS,
     DEFAULT_POLL_INTERVAL_MS,
@@ -17,6 +18,7 @@ from desktop_buddy.activity.monitor import (
 )
 from desktop_buddy.activity.platform_idle import get_os_idle_seconds
 from desktop_buddy.activity.state_manager import ActivityStateManager, UserActivityState
+from desktop_buddy.activity.typing_cadence import TypingCadenceConfig, TypingCadenceEvaluator
 
 __all__ = [
     "ActivityMonitor",
@@ -30,6 +32,9 @@ __all__ = [
     "DEFAULT_POLL_INTERVAL_MS",
     "DEFAULT_RETURN_GREETING_COOLDOWN_SECONDS",
     "DEFAULT_RETURN_GREETING_ENABLED",
+    "RawInputKeyboardDetector",
+    "TypingCadenceConfig",
+    "TypingCadenceEvaluator",
     "UserActivityState",
     "get_os_idle_seconds",
     "parse_activity_settings",

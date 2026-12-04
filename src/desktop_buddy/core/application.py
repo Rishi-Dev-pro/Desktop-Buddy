@@ -291,7 +291,9 @@ class ApplicationContext:
 
         if self.speech_bubble is not None and self.speech_bubble.isVisible():
             self.speech_bubble.hide_bubble(animated=False)
+        self.buddy_window.surface.clear_feedback()
         if self.interaction_controller is not None:
+            self.interaction_controller.cancel_character_transient_state()
             self.interaction_controller.end_conversation()
             self.interaction_controller.context.clear_active_bubble()
 
@@ -856,6 +858,8 @@ class ApplicationContext:
             self.alarm_scheduler.shutdown()
         if self.activity_monitor is not None:
             self.activity_monitor.shutdown()
+        if self.activity_state_manager is not None:
+            self.activity_state_manager.shutdown()
         if self.interaction_controller is not None:
             self.interaction_controller.shutdown()
         if self.utility_panel is not None:
@@ -920,6 +924,8 @@ class ApplicationContext:
         """Hide the floating buddy window and pause animation timers to save resources."""
         if self.activity_monitor is not None:
             self.activity_monitor.stop()
+        if self.activity_state_manager is not None:
+            self.activity_state_manager.shutdown()
         if self.break_reminder is not None:
             self.break_reminder.stop()
         if self.utility_panel is not None and self.utility_panel.isVisible():
@@ -1323,7 +1329,8 @@ def initialize_application(
     chat_window.busy_duration_selected.connect(context._on_busy_duration_selected)
     chat_window.busy_cancelled.connect(context._on_busy_cancelled)
     chat_window.history_clear_requested.connect(context.clear_conversation_history)
-    chat_window.user_typing_in_chat.connect(activity_monitor.notify_keyboard_activity)
+    chat_window.user_typing_in_chat.connect(activity_state_manager.notify_chat_text_edited)
+    chat_window.user_typing_in_chat_stopped.connect(activity_state_manager.notify_chat_typing_stopped)
     chat_window.chat_visibility_changed.connect(
         lambda vis: interaction_controller.context.set_runtime_flags(chat_open=vis)
     )
