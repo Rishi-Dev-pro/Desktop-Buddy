@@ -1,0 +1,1434 @@
+"""Unified Companion Settings, Privacy Control Center, and Data Management UI."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import QCloseEvent, QDesktopServices, QKeyEvent
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QFileDialog,
+    QFormLayout,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QPushButton,
+    QScrollArea,
+    QSlider,
+    QSpinBox,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from desktop_buddy.config.backup import AppDataOverview, BackupError, BackupPreview
+from desktop_buddy.config.data_reset import DataResetError
+from desktop_buddy.config.preferences import (
+    MIN_ANIMATION_SPEED,
+    MIN_BUDDY_OPACITY,
+    MIN_BUDDY_SIZE_SCALE,
+    MAX_ANIMATION_SPEED,
+    MAX_BUDDY_OPACITY,
+    MAX_BUDDY_SIZE_SCALE,
+    USER_NAME_MAX_LENGTH,
+    sanitize_single_line,
+)
+from desktop_buddy.core.constants import (
+    APP_NAME,
+    APP_VERSION,
+    BUDDY_NAME_MAX_LENGTH,
+    DEFAULT_BUDDY_DISPLAY_NAME,
+    SETTINGS_SCHEMA_VERSION,
+    get_platform_info,
+)
+from desktop_buddy.utilities.models import DEFAULT_FOCUS_PRESETS, normalize_hhmm
+
+if TYPE_CHECKING:
+    from desktop_buddy.core.application import ApplicationContext
+
+SETTINGS_SECTIONS: tuple[tuple[str, str, str], ...] = (
+    ("general", "General", "Your name, buddy identity, and startup preferences."),
+    ("appearance", "Appearance", "Buddy size, animation speed, opacity, and effects."),
+    ("interaction", "Interaction", "Responsiveness, check-in pace, and affection style."),
+    ("activity", "Activity & Focus", "Desktop activity awareness, breaks, and focus defaults."),
+    ("notifications", "Notifications", "Do Not Disturb, quiet hours, and bubble toggles."),
+    ("privacy", "Privacy & Data", "Privacy commitments, local storage, backups, and reset."),
+    ("about", "About", "Version info, runtime details, and phase notes."),
+)
+
+_SETTINGS_QSS = """
+QWidget#settingsWindowRoot {
+    background-color: #FFF9F2;
+    color: #3D2B1F;
+    font-family: "Segoe UI", sans-serif;
+}
+QListWidget#settingsSidebar {
+    background-color: #F6ECE0;
+    border: 1px solid #E5D6C3;
+    border-radius: 12px;
+    padding: 6px;
+    outline: none;
+    font-size: 12px;
+    font-weight: 600;
+}
+QListWidget#settingsSidebar::item {
+    color: #5C4433;
+    padding: 9px 10px;
+    border-radius: 8px;
+    margin: 2px 0px;
+}
+QListWidget#settingsSidebar::item:hover {
+    background-color: #EFE0CE;
+}
+QListWidget#settingsSidebar::item:selected {
+    background-color: #4F46E5;
+    color: #FFFFFF;
+}
+QFrame[role="sectionCard"] {
+    background-color: #FFFFFF;
+    border: 1px solid #E5D6C3;
+    border-radius: 12px;
+}
+QLabel#pageTitle {
+    font-size: 16px;
+    font-weight: 700;
+    color: #2D2118;
+}
+QLabel#pageSubtitle, QLabel#mutedHint {
+    font-size: 11px;
+    color: #7A6352;
+}
+QLabel#sectionHeading {
+    font-size: 12px;
+    font-weight: 700;
+    color: #3D2B1F;
+}
+QLabel#statusSavedPill {
+    background-color: #ECFDF5;
+    color: #065F46;
+    border: 1px solid #A7F3D0;
+    border-radius: 9px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QLabel#statusWarningPill {
+    background-color: #FEF2F2;
+    color: #991B1B;
+    border: 1px solid #FECACA;
+    border-radius: 9px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QLineEdit, QSpinBox, QComboBox {
+    background-color: #FFFFFF;
+    color: #3D2B1F;
+    border: 1px solid #DFCEBA;
+    border-radius: 7px;
+    padding: 4px 8px;
+    min-height: 24px;
+    font-size: 12px;
+}
+QLineEdit:focus, QSpinBox:focus, QComboBox:focus {
+    border-color: #4F46E5;
+}
+QComboBox::drop-down {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 20px;
+    border-left: 1px solid #DFCEBA;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+    background-color: #F6ECE0;
+}
+QComboBox::down-arrow {
+    width: 0px;
+    height: 0px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid #6B5342;
+}
+QPushButton[role="secondaryBtn"] {
+    background-color: #FFFFFF;
+    color: #3D2B1F;
+    border: 1px solid #D9C7B2;
+    border-radius: 8px;
+    padding: 5px 11px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QPushButton[role="secondaryBtn"]:hover {
+    background-color: #FFF4E6;
+    border-color: #D9A066;
+}
+QPushButton[role="primaryBtn"] {
+    background-color: #4F46E5;
+    color: #FFFFFF;
+    border: 1px solid #4338CA;
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-size: 11px;
+    font-weight: 700;
+}
+QPushButton[role="primaryBtn"]:hover {
+    background-color: #4338CA;
+}
+QPushButton[role="dangerBtn"] {
+    background-color: #FEF2F2;
+    color: #B91C1C;
+    border: 1px solid #FECACA;
+    border-radius: 8px;
+    padding: 5px 11px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QPushButton[role="dangerBtn"]:hover {
+    background-color: #FEE2E2;
+}
+QCheckBox {
+    font-size: 12px;
+    color: #3D2B1F;
+    spacing: 6px;
+}
+QScrollArea, QWidget#scrollContent {
+    border: none;
+    background-color: transparent;
+}
+"""
+
+
+def _default_open_folder(path: Path) -> bool:
+    return bool(QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))))
+
+
+def _default_confirm(parent: QWidget, title: str, message: str, *, dangerous: bool = False) -> bool:
+    icon = QMessageBox.Icon.Warning if dangerous else QMessageBox.Icon.Question
+    box = QMessageBox(icon, title, message, QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, parent)
+    box.setDefaultButton(QMessageBox.StandardButton.No if dangerous else QMessageBox.StandardButton.Yes)
+    return box.exec() == QMessageBox.StandardButton.Yes
+
+
+def _format_size(num_bytes: int) -> str:
+    if num_bytes < 1024:
+        return f"{num_bytes} B"
+    if num_bytes < 1024 * 1024:
+        return f"{num_bytes / 1024:.1f} KB"
+    return f"{num_bytes / (1024 * 1024):.2f} MB"
+
+
+class BuddySettingsWindow(QWidget):
+    """Comprehensive, approachable Settings, Privacy & Data window for Desktop Buddy."""
+
+    open_library_requested = Signal()
+
+    def __init__(
+        self,
+        context: ApplicationContext,
+        *,
+        open_folder_fn: Callable[[Path], bool] | None = None,
+        confirm_fn: Callable[[QWidget, str, str, bool], bool] | None = None,
+        save_file_fn: Callable[[QWidget, str, str, str], str] | None = None,
+        open_file_fn: Callable[[QWidget, str, str], str] | None = None,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._context = context
+        self._open_folder_fn = open_folder_fn or _default_open_folder
+        self._confirm_fn = confirm_fn or (lambda p, t, m, d: _default_confirm(p, t, m, dangerous=d))
+        self._save_file_fn = save_file_fn or (
+            lambda p, t, d, f: QFileDialog.getSaveFileName(p, t, d, f)[0]
+        )
+        self._open_file_fn = open_file_fn or (
+            lambda p, t, f: QFileDialog.getOpenFileName(p, t, "", f)[0]
+        )
+        self._syncing: bool = False
+        self._section_keys: list[str] = [k for k, _t, _s in SETTINGS_SECTIONS]
+
+        self.setObjectName("settingsWindowRoot")
+        self.setWindowTitle(f"{APP_NAME} — Settings")
+        self.setWindowFlags(Qt.WindowType.Window)
+        self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
+        self.setStyleSheet(_SETTINGS_QSS)
+        self.resize(720, 540)
+        self.setMinimumSize(640, 480)
+
+        self._build_ui()
+        self.sync_from_settings(self._context.settings)
+
+    def _build_ui(self) -> None:
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(14, 14, 14, 14)
+        outer.setSpacing(12)
+
+        # Left navigation sidebar
+        self.sidebar = QListWidget(self)
+        self.sidebar.setObjectName("settingsSidebar")
+        self.sidebar.setFixedWidth(174)
+        self.sidebar.setAccessibleName("Settings categories")
+        for key, label, _sub in SETTINGS_SECTIONS:
+            item = QListWidgetItem(label, self.sidebar)
+            item.setData(Qt.ItemDataRole.UserRole, key)
+        self.sidebar.currentRowChanged.connect(self._on_section_row_changed)
+        outer.addWidget(self.sidebar)
+
+        # Right content shell
+        right_col = QVBoxLayout()
+        right_col.setContentsMargins(0, 0, 0, 0)
+        right_col.setSpacing(10)
+
+        header_row = QHBoxLayout()
+        header_row.setSpacing(8)
+        title_box = QVBoxLayout()
+        title_box.setSpacing(2)
+        self.page_title_label = QLabel("General", self)
+        self.page_title_label.setObjectName("pageTitle")
+        self.page_subtitle_label = QLabel("", self)
+        self.page_subtitle_label.setObjectName("pageSubtitle")
+        self.page_subtitle_label.setWordWrap(True)
+        title_box.addWidget(self.page_title_label)
+        title_box.addWidget(self.page_subtitle_label)
+        header_row.addLayout(title_box, 1)
+
+        self.status_pill = QLabel("Saved locally", self)
+        self.status_pill.setObjectName("statusSavedPill")
+        header_row.addWidget(self.status_pill, 0, Qt.AlignmentFlag.AlignTop)
+
+        self.reset_section_btn = QPushButton("Reset Section", self)
+        self.reset_section_btn.setObjectName("resetSectionBtn")
+        self.reset_section_btn.setProperty("role", "secondaryBtn")
+        self.reset_section_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.reset_section_btn.clicked.connect(self._on_reset_current_section)
+        header_row.addWidget(self.reset_section_btn, 0, Qt.AlignmentFlag.AlignTop)
+
+        right_col.addLayout(header_row)
+
+        self.pages_stack = QStackedWidget(self)
+        self.pages_stack.addWidget(self._wrap_scroll("general", self._build_general_page()))
+        self.pages_stack.addWidget(self._wrap_scroll("appearance", self._build_appearance_page()))
+        self.pages_stack.addWidget(self._wrap_scroll("interaction", self._build_interaction_page()))
+        self.pages_stack.addWidget(self._wrap_scroll("activity", self._build_activity_page()))
+        self.pages_stack.addWidget(self._wrap_scroll("notifications", self._build_notifications_page()))
+        self.pages_stack.addWidget(self._wrap_scroll("privacy", self._build_privacy_page()))
+        self.pages_stack.addWidget(self._wrap_scroll("about", self._build_about_page()))
+        right_col.addWidget(self.pages_stack, 1)
+
+        footer_row = QHBoxLayout()
+        footer_note = QLabel("Changes apply automatically and are stored locally — no cloud sync.", self)
+        footer_note.setObjectName("mutedHint")
+        footer_row.addWidget(footer_note, 1)
+        self.close_btn = QPushButton("Done", self)
+        self.close_btn.setObjectName("settingsDoneBtn")
+        self.close_btn.setProperty("role", "primaryBtn")
+        self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.close_btn.clicked.connect(self.close)
+        footer_row.addWidget(self.close_btn)
+        right_col.addLayout(footer_row)
+
+        outer.addLayout(right_col, 1)
+        self.sidebar.setCurrentRow(0)
+
+    def _wrap_scroll(self, key: str, content_widget: QWidget) -> QScrollArea:
+        scroll = QScrollArea(self.pages_stack)
+        scroll.setObjectName(f"scroll_{key}")
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        content_widget.setObjectName("scrollContent")
+        scroll.setWidget(content_widget)
+        return scroll
+
+    @staticmethod
+    def _make_card(title: str, parent: QWidget) -> tuple[QFrame, QVBoxLayout]:
+        card = QFrame(parent)
+        card.setProperty("role", "sectionCard")
+        v = QVBoxLayout(card)
+        v.setContentsMargins(14, 12, 14, 12)
+        v.setSpacing(8)
+        heading = QLabel(title, card)
+        heading.setObjectName("sectionHeading")
+        v.addWidget(heading)
+        return card, v
+
+    # ------------------------------------------------------------------ Pages
+    def _build_general_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 8, 6)
+        layout.setSpacing(10)
+
+        id_card, id_box = self._make_card("Companion Identity", page)
+        form = QFormLayout()
+        form.setSpacing(8)
+
+        user_row = QHBoxLayout()
+        self.user_name_edit = QLineEdit(id_card)
+        self.user_name_edit.setObjectName("settingsUserNameEdit")
+        self.user_name_edit.setPlaceholderText("Your name or nickname (optional)")
+        self.user_name_edit.setMaxLength(USER_NAME_MAX_LENGTH * 2)
+        self.user_name_edit.returnPressed.connect(self._apply_general_names)
+        user_apply_btn = QPushButton("Apply", id_card)
+        user_apply_btn.setObjectName("applyGeneralNamesBtn")
+        user_apply_btn.setProperty("role", "secondaryBtn")
+        user_apply_btn.clicked.connect(self._apply_general_names)
+        user_row.addWidget(self.user_name_edit, 1)
+        user_row.addWidget(user_apply_btn)
+        form.addRow("Your name:", user_row)
+
+        self.buddy_name_edit = QLineEdit(id_card)
+        self.buddy_name_edit.setObjectName("settingsBuddyNameEdit")
+        self.buddy_name_edit.setMaxLength(BUDDY_NAME_MAX_LENGTH * 2)
+        self.buddy_name_edit.returnPressed.connect(self._apply_general_names)
+        form.addRow("Buddy nickname:", self.buddy_name_edit)
+
+        self.general_name_error = QLabel("", id_card)
+        self.general_name_error.setStyleSheet("color: #B91C1C; font-size: 11px;")
+        self.general_name_error.setWordWrap(True)
+        self.general_name_error.setVisible(False)
+        id_box.addLayout(form)
+        id_box.addWidget(self.general_name_error)
+
+        char_row = QHBoxLayout()
+        self.general_char_label = QLabel("Active companion: Mochi (default_buddy)", id_card)
+        self.general_char_label.setWordWrap(True)
+        choose_btn = QPushButton("Choose Buddy...", id_card)
+        choose_btn.setObjectName("settingsChooseBuddyBtn")
+        choose_btn.setProperty("role", "secondaryBtn")
+        choose_btn.clicked.connect(self._on_open_library_clicked)
+        char_row.addWidget(self.general_char_label, 1)
+        char_row.addWidget(choose_btn)
+        id_box.addLayout(char_row)
+        layout.addWidget(id_card)
+
+        win_card, win_box = self._make_card("Startup and Window Behavior", page)
+        self.always_on_top_cb = QCheckBox("Keep buddy above other windows", win_card)
+        self.always_on_top_cb.setObjectName("settingsAlwaysOnTopCb")
+        self.always_on_top_cb.toggled.connect(lambda v: self._emit_update({"always_on_top": bool(v)}))
+        win_box.addWidget(self.always_on_top_cb)
+
+        self.startup_greeting_cb = QCheckBox("Show welcome greeting when Desktop Buddy opens", win_card)
+        self.startup_greeting_cb.setObjectName("settingsStartupGreetingCb")
+        self.startup_greeting_cb.toggled.connect(
+            lambda v: self._emit_update({"startup_greeting_enabled": bool(v)})
+        )
+        win_box.addWidget(self.startup_greeting_cb)
+
+        self.start_with_windows_cb = QCheckBox("Start with Windows (save preference)", win_card)
+        self.start_with_windows_cb.setObjectName("settingsStartWithWindowsCb")
+        self.start_with_windows_cb.toggled.connect(
+            lambda v: self._emit_update({"start_with_windows": bool(v)})
+        )
+        win_box.addWidget(self.start_with_windows_cb)
+
+        start_note = QLabel(
+            "Saves your startup preference now without modifying Windows Registry entries. "
+            "System Tray integration and OS startup registration arrive in Phase 10.",
+            win_card,
+        )
+        start_note.setObjectName("mutedHint")
+        start_note.setWordWrap(True)
+        win_box.addWidget(start_note)
+
+        close_note = QLabel(
+            "Closing your buddy exits cleanly. Hiding pauses animations and background polling until restored.",
+            win_card,
+        )
+        close_note.setObjectName("mutedHint")
+        close_note.setWordWrap(True)
+        win_box.addWidget(close_note)
+        layout.addWidget(win_card)
+        layout.addStretch(1)
+        return page
+
+    def _build_appearance_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 8, 6)
+        layout.setSpacing(10)
+
+        card, box = self._make_card("Visual Presentation", page)
+        char_row = QHBoxLayout()
+        self.appearance_char_label = QLabel("Companion: Mochi", card)
+        switch_btn = QPushButton("Switch Buddy...", card)
+        switch_btn.setObjectName("appearanceSwitchBuddyBtn")
+        switch_btn.setProperty("role", "secondaryBtn")
+        switch_btn.clicked.connect(self._on_open_library_clicked)
+        char_row.addWidget(self.appearance_char_label, 1)
+        char_row.addWidget(switch_btn)
+        box.addLayout(char_row)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(10)
+
+        # Size slider 75..150 -> 0.75..1.50
+        self.size_slider = QSlider(Qt.Orientation.Horizontal, card)
+        self.size_slider.setObjectName("settingsSizeSlider")
+        self.size_slider.setRange(int(MIN_BUDDY_SIZE_SCALE * 100), int(MAX_BUDDY_SIZE_SCALE * 100))
+        self.size_value_label = QLabel("100%", card)
+        self.size_slider.valueChanged.connect(self._on_size_slider_changed)
+        grid.addWidget(QLabel("Buddy size:", card), 0, 0)
+        grid.addWidget(self.size_slider, 0, 1)
+        grid.addWidget(self.size_value_label, 0, 2)
+
+        # Animation speed slider 50..150 -> 0.50..1.50
+        self.speed_slider = QSlider(Qt.Orientation.Horizontal, card)
+        self.speed_slider.setObjectName("settingsSpeedSlider")
+        self.speed_slider.setRange(int(MIN_ANIMATION_SPEED * 100), int(MAX_ANIMATION_SPEED * 100))
+        self.speed_value_label = QLabel("1.00x", card)
+        self.speed_slider.valueChanged.connect(self._on_speed_slider_changed)
+        grid.addWidget(QLabel("Animation speed:", card), 1, 0)
+        grid.addWidget(self.speed_slider, 1, 1)
+        grid.addWidget(self.speed_value_label, 1, 2)
+
+        # Window opacity 60..100 -> 0.60..1.00
+        self.opacity_slider = QSlider(Qt.Orientation.Horizontal, card)
+        self.opacity_slider.setObjectName("settingsOpacitySlider")
+        self.opacity_slider.setRange(int(MIN_BUDDY_OPACITY * 100), int(MAX_BUDDY_OPACITY * 100))
+        self.opacity_value_label = QLabel("100%", card)
+        self.opacity_slider.valueChanged.connect(self._on_opacity_slider_changed)
+        grid.addWidget(QLabel("Window opacity:", card), 2, 0)
+        grid.addWidget(self.opacity_slider, 2, 1)
+        grid.addWidget(self.opacity_value_label, 2, 2)
+
+        box.addLayout(grid)
+
+        self.speech_bubbles_cb = QCheckBox("Show companion speech bubbles", card)
+        self.speech_bubbles_cb.setObjectName("settingsSpeechBubblesCb")
+        self.speech_bubbles_cb.toggled.connect(
+            lambda v: self._emit_update({"speech_bubbles_enabled": bool(v)})
+        )
+        box.addWidget(self.speech_bubbles_cb)
+
+        self.reduced_effects_cb = QCheckBox("Reduced visual effects (disable fade transitions)", card)
+        self.reduced_effects_cb.setObjectName("settingsReducedEffectsCb")
+        self.reduced_effects_cb.toggled.connect(
+            lambda v: self._emit_update({"reduced_visual_effects": bool(v)})
+        )
+        box.addWidget(self.reduced_effects_cb)
+
+        note = QLabel(
+            "Sizing preserves each companion's native sprite aspect ratio cleanly. Click your buddy on desktop anytime to open the action menu.",
+            card,
+        )
+        note.setObjectName("mutedHint")
+        note.setWordWrap(True)
+        box.addWidget(note)
+        layout.addWidget(card)
+        layout.addStretch(1)
+        return page
+
+    def _build_interaction_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 8, 6)
+        layout.setSpacing(10)
+
+        card, box = self._make_card("Personality and Responsiveness", page)
+        form = QFormLayout()
+        form.setSpacing(8)
+
+        self.interaction_pref_combo = QComboBox(card)
+        self.interaction_pref_combo.setObjectName("settingsInteractionPrefCombo")
+        self.interaction_pref_combo.addItem("Quiet — minimal interruptions", "quiet")
+        self.interaction_pref_combo.addItem("Balanced — warm and gentle", "balanced")
+        self.interaction_pref_combo.addItem("Very Interactive — lively check-ins", "very_interactive")
+        self.interaction_pref_combo.currentIndexChanged.connect(self._on_interaction_pref_changed)
+        form.addRow("Interaction style:", self.interaction_pref_combo)
+
+        pace_row = QHBoxLayout()
+        self.cooldown_slider = QSlider(Qt.Orientation.Horizontal, card)
+        self.cooldown_slider.setObjectName("settingsCooldownSlider")
+        self.cooldown_slider.setRange(50, 200)
+        self.cooldown_label = QLabel("Balanced (1.00x)", card)
+        self.cooldown_slider.valueChanged.connect(self._on_cooldown_slider_changed)
+        pace_row.addWidget(self.cooldown_slider, 1)
+        pace_row.addWidget(self.cooldown_label)
+        form.addRow("Check-in pacing:", pace_row)
+        box.addLayout(form)
+
+        self.proactive_cb = QCheckBox("Allow occasional buddy-initiated check-ins", card)
+        self.proactive_cb.setObjectName("settingsProactiveCb")
+        self.proactive_cb.toggled.connect(
+            lambda v: self._emit_update({"proactive_interactions_enabled": bool(v)})
+        )
+        box.addWidget(self.proactive_cb)
+
+        self.affection_bubbles_cb = QCheckBox("Show speech text when petting, hugging, or playing", card)
+        self.affection_bubbles_cb.setObjectName("settingsAffectionBubblesCb")
+        self.affection_bubbles_cb.toggled.connect(
+            lambda v: self._emit_update({"affection_bubbles_enabled": bool(v)})
+        )
+        box.addWidget(self.affection_bubbles_cb)
+
+        self.suppress_focus_proactive_cb = QCheckBox(
+            "Suppress proactive buddy check-ins during active Focus sessions",
+            card,
+        )
+        self.suppress_focus_proactive_cb.setObjectName("settingsSuppressFocusProactiveCb")
+        self.suppress_focus_proactive_cb.toggled.connect(
+            lambda v: self._emit_update({"suppress_proactive_during_focus": bool(v)})
+        )
+        box.addWidget(self.suppress_focus_proactive_cb)
+
+        hint = QLabel(
+            "Character personalities (Mochi, Byte, Bubbles, Boo, and custom buddies) always honor your Quiet, Do Not Disturb, and privacy boundaries.",
+            card,
+        )
+        hint.setObjectName("mutedHint")
+        hint.setWordWrap(True)
+        box.addWidget(hint)
+        layout.addWidget(card)
+        layout.addStretch(1)
+        return page
+
+    def _build_activity_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 8, 6)
+        layout.setSpacing(10)
+
+        act_card, act_box = self._make_card("Desktop Activity Synchronization", page)
+        self.activity_enabled_cb = QCheckBox("Enable desktop activity awareness (sleep & return wake)", act_card)
+        self.activity_enabled_cb.setObjectName("settingsActivityEnabledCb")
+        self.activity_enabled_cb.toggled.connect(self._on_activity_toggled)
+        act_box.addWidget(self.activity_enabled_cb)
+
+        act_form = QFormLayout()
+        act_form.setSpacing(6)
+        self.short_idle_spin = QSpinBox(act_card)
+        self.short_idle_spin.setObjectName("settingsShortIdleSpin")
+        self.short_idle_spin.setRange(5, 3600)
+        self.short_idle_spin.setSuffix(" s")
+        self.short_idle_spin.valueChanged.connect(self._on_activity_thresholds_changed)
+        act_form.addRow("Short pause threshold:", self.short_idle_spin)
+
+        self.extended_idle_spin = QSpinBox(act_card)
+        self.extended_idle_spin.setObjectName("settingsExtendedIdleSpin")
+        self.extended_idle_spin.setRange(10, 14400)
+        self.extended_idle_spin.setSuffix(" s")
+        self.extended_idle_spin.valueChanged.connect(self._on_activity_thresholds_changed)
+        act_form.addRow("Sleep animation threshold:", self.extended_idle_spin)
+        act_box.addLayout(act_form)
+
+        act_note = QLabel(
+            "Turning activity awareness off immediately stops the Windows idle-time timer.",
+            act_card,
+        )
+        act_note.setObjectName("mutedHint")
+        act_note.setWordWrap(True)
+        act_box.addWidget(act_note)
+        layout.addWidget(act_card)
+
+        focus_card, focus_box = self._make_card("Focus Sessions and Break Reminders", page)
+        f_form = QFormLayout()
+        f_form.setSpacing(6)
+
+        self.focus_preset_combo = QComboBox(focus_card)
+        self.focus_preset_combo.setObjectName("settingsFocusPresetCombo")
+        for pid, preset in DEFAULT_FOCUS_PRESETS.items():
+            self.focus_preset_combo.addItem(preset.display_name, pid)
+        self.focus_preset_combo.currentIndexChanged.connect(self._on_focus_defaults_changed)
+        f_form.addRow("Default Focus preset:", self.focus_preset_combo)
+
+        custom_row = QHBoxLayout()
+        self.custom_focus_spin = QSpinBox(focus_card)
+        self.custom_focus_spin.setRange(1, 240)
+        self.custom_focus_spin.setSuffix(" m work")
+        self.custom_focus_spin.valueChanged.connect(self._on_focus_defaults_changed)
+        self.custom_break_spin = QSpinBox(focus_card)
+        self.custom_break_spin.setRange(1, 120)
+        self.custom_break_spin.setSuffix(" m break")
+        self.custom_break_spin.valueChanged.connect(self._on_focus_defaults_changed)
+        custom_row.addWidget(self.custom_focus_spin)
+        custom_row.addWidget(self.custom_break_spin)
+        f_form.addRow("Custom lengths:", custom_row)
+
+        self.break_interval_spin = QSpinBox(focus_card)
+        self.break_interval_spin.setRange(5, 240)
+        self.break_interval_spin.setSuffix(" min")
+        self.break_interval_spin.valueChanged.connect(self._on_break_settings_changed)
+        f_form.addRow("Break reminder interval:", self.break_interval_spin)
+
+        self.break_duration_spin = QSpinBox(focus_card)
+        self.break_duration_spin.setRange(1, 60)
+        self.break_duration_spin.setSuffix(" min")
+        self.break_duration_spin.valueChanged.connect(self._on_break_settings_changed)
+        f_form.addRow("Break duration:", self.break_duration_spin)
+        focus_box.addLayout(f_form)
+
+        self.focus_auto_continue_cb = QCheckBox(
+            "Automatically start next Focus cycle after break completes",
+            focus_card,
+        )
+        self.focus_auto_continue_cb.setObjectName("settingsFocusAutoContinueCb")
+        self.focus_auto_continue_cb.toggled.connect(
+            lambda v: self._emit_update({"focus_auto_continue_cycles": bool(v)})
+        )
+        focus_box.addWidget(self.focus_auto_continue_cb)
+
+        self.break_allow_during_focus_cb = QCheckBox(
+            "Allow break reminders while a Focus session is active",
+            focus_card,
+        )
+        self.break_allow_during_focus_cb.toggled.connect(
+            lambda v: self._emit_update({"break_reminder_allow_during_focus": bool(v)})
+        )
+        focus_box.addWidget(self.break_allow_during_focus_cb)
+
+        focus_note = QLabel(
+            "Updating default Focus or break intervals applies to future sessions and never resets an active running timer.",
+            focus_card,
+        )
+        focus_note.setObjectName("mutedHint")
+        focus_note.setWordWrap(True)
+        focus_box.addWidget(focus_note)
+        layout.addWidget(focus_card)
+        layout.addStretch(1)
+        return page
+
+    def _build_notifications_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 8, 6)
+        layout.setSpacing(10)
+
+        dnd_card, dnd_box = self._make_card("Do Not Disturb and Quiet Hours", page)
+        self.dnd_cb = QCheckBox("Enable Do Not Disturb (suppress non-essential speech bubbles)", dnd_card)
+        self.dnd_cb.setObjectName("settingsDndCb")
+        self.dnd_cb.toggled.connect(lambda v: self._emit_update({"utility_dnd_enabled": bool(v)}))
+        dnd_box.addWidget(self.dnd_cb)
+
+        self.quiet_hours_cb = QCheckBox("Enable scheduled Quiet Hours (local computer clock)", dnd_card)
+        self.quiet_hours_cb.setObjectName("settingsQuietHoursCb")
+        self.quiet_hours_cb.toggled.connect(self._on_quiet_hours_changed)
+        dnd_box.addWidget(self.quiet_hours_cb)
+
+        qh_row = QHBoxLayout()
+        self.qh_start_edit = QLineEdit(dnd_card)
+        self.qh_start_edit.setObjectName("settingsQhStartEdit")
+        self.qh_start_edit.setMaximumWidth(76)
+        self.qh_start_edit.setPlaceholderText("22:00")
+        self.qh_end_edit = QLineEdit(dnd_card)
+        self.qh_end_edit.setObjectName("settingsQhEndEdit")
+        self.qh_end_edit.setMaximumWidth(76)
+        self.qh_end_edit.setPlaceholderText("07:00")
+        qh_apply = QPushButton("Apply Times", dnd_card)
+        qh_apply.setObjectName("settingsApplyQhBtn")
+        qh_apply.setProperty("role", "secondaryBtn")
+        qh_apply.clicked.connect(self._on_quiet_hours_changed)
+        qh_row.addWidget(QLabel("From:", dnd_card))
+        qh_row.addWidget(self.qh_start_edit)
+        qh_row.addWidget(QLabel("To:", dnd_card))
+        qh_row.addWidget(self.qh_end_edit)
+        qh_row.addWidget(qh_apply)
+        qh_row.addStretch(1)
+        dnd_box.addLayout(qh_row)
+
+        self.qh_error_label = QLabel("", dnd_card)
+        self.qh_error_label.setStyleSheet("color: #B91C1C; font-size: 11px;")
+        self.qh_error_label.setVisible(False)
+        dnd_box.addWidget(self.qh_error_label)
+        layout.addWidget(dnd_card)
+
+        toggles_card, t_box = self._make_card("Notification Categories", page)
+        self.notif_greeting_cb = QCheckBox("Startup greeting bubbles", toggles_card)
+        self.notif_greeting_cb.toggled.connect(lambda v: self._emit_update({"startup_greeting_enabled": bool(v)}))
+        t_box.addWidget(self.notif_greeting_cb)
+
+        self.notif_return_cb = QCheckBox("Welcome-back greeting after extended breaks", toggles_card)
+        self.notif_return_cb.toggled.connect(
+            lambda v: self._emit_update({"activity_return_greeting_enabled": bool(v)})
+        )
+        t_box.addWidget(self.notif_return_cb)
+
+        self.notif_proactive_cb = QCheckBox("Occasional buddy-initiated check-ins", toggles_card)
+        self.notif_proactive_cb.toggled.connect(
+            lambda v: self._emit_update({"proactive_interactions_enabled": bool(v)})
+        )
+        t_box.addWidget(self.notif_proactive_cb)
+
+        self.notif_breaks_cb = QCheckBox("Break reminder bubbles", toggles_card)
+        self.notif_breaks_cb.toggled.connect(lambda v: self._emit_update({"break_reminder_enabled": bool(v)}))
+        t_box.addWidget(self.notif_breaks_cb)
+
+        self.notif_timer_cb = QCheckBox("Timer and alarm completion bubbles", toggles_card)
+        self.notif_timer_cb.setObjectName("settingsNotifTimerCb")
+        self.notif_timer_cb.toggled.connect(
+            lambda v: self._emit_update({"utility_timer_notifications_enabled": bool(v)})
+        )
+        t_box.addWidget(self.notif_timer_cb)
+
+        self.notif_focus_cb = QCheckBox("Focus session transition bubbles", toggles_card)
+        self.notif_focus_cb.toggled.connect(
+            lambda v: self._emit_update({"utility_focus_notifications_enabled": bool(v)})
+        )
+        t_box.addWidget(self.notif_focus_cb)
+
+        t_note = QLabel(
+            "Timely timer and alarm countdowns always finish reliably in the Utility Panel even while Do Not Disturb mutes bubbles.",
+            toggles_card,
+        )
+        t_note.setObjectName("mutedHint")
+        t_note.setWordWrap(True)
+        t_box.addWidget(t_note)
+        layout.addWidget(toggles_card)
+        layout.addStretch(1)
+        return page
+
+    def _build_privacy_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 8, 6)
+        layout.setSpacing(10)
+
+        # Privacy promises (strictly audited against actual implementation)
+        promise_card, p_box = self._make_card("Your Privacy Promises", page)
+        promises = QLabel(
+            "• Activity awareness reads Windows system idle time (GetLastInputInfo) only.\n"
+            "• Desktop Buddy NEVER captures keystrokes, typed characters, screenshots, clipboard data, browser history, mouse coordinates, or window titles.\n"
+            "• All settings, tasks, conversation memory, and custom buddies stay offline inside your Windows user folder with zero accounts or telemetry.",
+            promise_card,
+        )
+        promises.setWordWrap(True)
+        p_box.addWidget(promises)
+        layout.addWidget(promise_card)
+
+        # Privacy controls & Conversation History
+        priv_card, pv_box = self._make_card("Privacy and History Controls", page)
+        self.privacy_activity_cb = QCheckBox("Enable desktop activity awareness (Win32 idle duration only)", priv_card)
+        self.privacy_activity_cb.setObjectName("privacyActivityCb")
+        self.privacy_activity_cb.toggled.connect(self._on_activity_toggled)
+        pv_box.addWidget(self.privacy_activity_cb)
+
+        self.privacy_proactive_cb = QCheckBox("Allow proactive companion check-ins", priv_card)
+        self.privacy_proactive_cb.toggled.connect(
+            lambda v: self._emit_update({"proactive_interactions_enabled": bool(v)})
+        )
+        pv_box.addWidget(self.privacy_proactive_cb)
+
+        self.privacy_quiet_cb = QCheckBox("Privacy-friendly Quiet Mode (minimal bubbles and silence on wake)", priv_card)
+        self.privacy_quiet_cb.setObjectName("privacyQuietModeCb")
+        self.privacy_quiet_cb.toggled.connect(self._on_privacy_quiet_toggled)
+        pv_box.addWidget(self.privacy_quiet_cb)
+
+        self.history_enabled_cb = QCheckBox("Store short local companion conversation memory", priv_card)
+        self.history_enabled_cb.setObjectName("privacyHistoryEnabledCb")
+        self.history_enabled_cb.toggled.connect(
+            lambda v: self._emit_update({"conversation_history_enabled": bool(v)})
+        )
+        pv_box.addWidget(self.history_enabled_cb)
+
+        hist_row = QHBoxLayout()
+        self.retention_spin = QSpinBox(priv_card)
+        self.retention_spin.setObjectName("privacyRetentionSpin")
+        self.retention_spin.setRange(1, 90)
+        self.retention_spin.setSuffix(" days")
+        self.retention_spin.valueChanged.connect(
+            lambda v: self._emit_update({"conversation_history_retention_days": int(v)})
+        )
+        self.clear_history_btn = QPushButton("Clear Conversation History...", priv_card)
+        self.clear_history_btn.setObjectName("privacyClearHistoryBtn")
+        self.clear_history_btn.setProperty("role", "dangerBtn")
+        self.clear_history_btn.clicked.connect(self._on_clear_history_clicked)
+        hist_row.addWidget(QLabel("Retention limit (max 30 turns):", priv_card))
+        hist_row.addWidget(self.retention_spin)
+        hist_row.addStretch(1)
+        hist_row.addWidget(self.clear_history_btn)
+        pv_box.addLayout(hist_row)
+        layout.addWidget(priv_card)
+
+        # Data Location & Overview
+        data_card, d_box = self._make_card("Local Data Location and Overview", page)
+        loc_row = QHBoxLayout()
+        self.data_dir_label = QLineEdit(str(self._context.app_data_dir), data_card)
+        self.data_dir_label.setObjectName("privacyDataDirEdit")
+        self.data_dir_label.setReadOnly(True)
+        self.open_folder_btn = QPushButton("Open Data Folder", data_card)
+        self.open_folder_btn.setObjectName("privacyOpenFolderBtn")
+        self.open_folder_btn.setProperty("role", "secondaryBtn")
+        self.open_folder_btn.clicked.connect(self._on_open_folder_clicked)
+        self.refresh_overview_btn = QPushButton("Refresh", data_card)
+        self.refresh_overview_btn.setProperty("role", "secondaryBtn")
+        self.refresh_overview_btn.clicked.connect(self.refresh_data_overview)
+        loc_row.addWidget(self.data_dir_label, 1)
+        loc_row.addWidget(self.open_folder_btn)
+        loc_row.addWidget(self.refresh_overview_btn)
+        d_box.addLayout(loc_row)
+
+        self.overview_label = QLabel("", data_card)
+        self.overview_label.setObjectName("privacyOverviewLabel")
+        self.overview_label.setWordWrap(True)
+        d_box.addWidget(self.overview_label)
+        layout.addWidget(data_card)
+
+        # Backup & Restore
+        bk_card, bk_box = self._make_card("Backup and Restore", page)
+        bk_desc = QLabel(
+            "Backups package settings, tasks, custom characters, and enabled conversation history into a verified .zip archive (excluding diagnostic logs and temp files).",
+            bk_card,
+        )
+        bk_desc.setObjectName("mutedHint")
+        bk_desc.setWordWrap(True)
+        bk_box.addWidget(bk_desc)
+
+        bk_btns = QHBoxLayout()
+        self.create_backup_btn = QPushButton("Create Backup...", bk_card)
+        self.create_backup_btn.setObjectName("privacyCreateBackupBtn")
+        self.create_backup_btn.setProperty("role", "primaryBtn")
+        self.create_backup_btn.clicked.connect(self._on_create_backup_clicked)
+        self.restore_backup_btn = QPushButton("Restore from Backup...", bk_card)
+        self.restore_backup_btn.setObjectName("privacyRestoreBackupBtn")
+        self.restore_backup_btn.setProperty("role", "secondaryBtn")
+        self.restore_backup_btn.clicked.connect(self._on_restore_backup_clicked)
+        bk_btns.addWidget(self.create_backup_btn)
+        bk_btns.addWidget(self.restore_backup_btn)
+        bk_btns.addStretch(1)
+        bk_box.addLayout(bk_btns)
+
+        self.backup_feedback_label = QLabel("", bk_card)
+        self.backup_feedback_label.setObjectName("privacyBackupFeedback")
+        self.backup_feedback_label.setWordWrap(True)
+        self.backup_feedback_label.setVisible(False)
+        bk_box.addWidget(self.backup_feedback_label)
+        layout.addWidget(bk_card)
+
+        # Safe Reset & Deletion
+        reset_card, r_box = self._make_card("Safe Reset and Data Deletion", page)
+        r_desc = QLabel(
+            "Every delete or reset asks for confirmation first and never touches built-in characters (Mochi, Byte, Bubbles, Boo) or files outside Desktop Buddy.",
+            reset_card,
+        )
+        r_desc.setObjectName("mutedHint")
+        r_desc.setWordWrap(True)
+        r_box.addWidget(r_desc)
+
+        r_grid = QGridLayout()
+        r_grid.setSpacing(6)
+        self.clear_tasks_btn = QPushButton("Clear Tasks...", reset_card)
+        self.clear_tasks_btn.setObjectName("privacyClearTasksBtn")
+        self.clear_tasks_btn.setProperty("role", "dangerBtn")
+        self.clear_tasks_btn.clicked.connect(self._on_clear_tasks_clicked)
+
+        self.remove_custom_chars_btn = QPushButton("Remove Custom Characters...", reset_card)
+        self.remove_custom_chars_btn.setObjectName("privacyRemoveCharsBtn")
+        self.remove_custom_chars_btn.setProperty("role", "dangerBtn")
+        self.remove_custom_chars_btn.clicked.connect(self._on_remove_custom_chars_clicked)
+
+        self.reset_settings_btn = QPushButton("Reset All Settings...", reset_card)
+        self.reset_settings_btn.setObjectName("privacyResetSettingsBtn")
+        self.reset_settings_btn.setProperty("role", "dangerBtn")
+        self.reset_settings_btn.clicked.connect(self._on_reset_all_settings_clicked)
+
+        self.reset_all_data_btn = QPushButton("Reset All Personal Data...", reset_card)
+        self.reset_all_data_btn.setObjectName("privacyResetAllDataBtn")
+        self.reset_all_data_btn.setProperty("role", "dangerBtn")
+        self.reset_all_data_btn.clicked.connect(self._on_reset_all_data_clicked)
+
+        r_grid.addWidget(self.clear_tasks_btn, 0, 0)
+        r_grid.addWidget(self.remove_custom_chars_btn, 0, 1)
+        r_grid.addWidget(self.reset_settings_btn, 1, 0)
+        r_grid.addWidget(self.reset_all_data_btn, 1, 1)
+        r_box.addLayout(r_grid)
+        layout.addWidget(reset_card)
+        layout.addStretch(1)
+        return page
+
+    def _build_about_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 8, 6)
+        layout.setSpacing(10)
+
+        card, box = self._make_card(f"About {APP_NAME}", page)
+        pinfo = get_platform_info()
+        self.about_summary_label = QLabel(
+            f"{APP_NAME} v{APP_VERSION}\n"
+            f"Settings Schema: v{SETTINGS_SCHEMA_VERSION}\n"
+            f"Platform: {pinfo['system']} ({pinfo['current_platform']}), Python {pinfo['python_version']}\n"
+            f"Local Data Directory: {self._context.app_data_dir}\n\n"
+            "Phase 09 brings unified preferences, schema migration, privacy controls, local backups with rollback restore, and safe reset.\n"
+            "Windows Registry startup wiring and System Tray integration are intentionally deferred to Phase 10.",
+            card,
+        )
+        self.about_summary_label.setWordWrap(True)
+        box.addWidget(self.about_summary_label)
+        layout.addWidget(card)
+        layout.addStretch(1)
+        return page
+
+    # ------------------------------------------------------------------ Navigation & Sync
+    def open_tab(self, tab_key: str = "general") -> None:
+        """Select ``tab_key`` cleanly, refresh live values, and raise window."""
+        self.select_tab(tab_key)
+        self.sync_from_settings(self._context.settings)
+        self.refresh_data_overview()
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def select_tab(self, tab_key: str) -> None:
+        """Select a sidebar section by key cleanly."""
+        if tab_key in self._section_keys:
+            self.sidebar.setCurrentRow(self._section_keys.index(tab_key))
+
+    def _on_section_row_changed(self, row: int) -> None:
+        if not (0 <= row < len(SETTINGS_SECTIONS)):
+            return
+        key, title, subtitle = SETTINGS_SECTIONS[row]
+        self.pages_stack.setCurrentIndex(row)
+        self.page_title_label.setText(title)
+        self.page_subtitle_label.setText(subtitle)
+        self.reset_section_btn.setVisible(key != "about")
+        if key == "privacy":
+            self.refresh_data_overview()
+
+    def sync_from_settings(self, settings: Mapping[str, Any]) -> None:
+        """Populate every control cleanly without triggering outbound updates."""
+        self._syncing = True
+        try:
+            self.user_name_edit.setText(str(settings.get("user_name", "")))
+            self.buddy_name_edit.setText(str(settings.get("character_display_name", DEFAULT_BUDDY_DISPLAY_NAME)))
+            char_id = str(settings.get("character_id", "default_buddy"))
+            disp = str(settings.get("character_display_name", DEFAULT_BUDDY_DISPLAY_NAME))
+            self.general_char_label.setText(f"Active companion: {disp} ({char_id})")
+            self.appearance_char_label.setText(f"Companion: {disp} ({char_id})")
+            self.always_on_top_cb.setChecked(bool(settings.get("always_on_top", True)))
+            self.startup_greeting_cb.setChecked(bool(settings.get("startup_greeting_enabled", True)))
+            self.start_with_windows_cb.setChecked(bool(settings.get("start_with_windows", False)))
+
+            size_pct = round(float(settings.get("buddy_size_scale", 1.0) or 1.0) * 100)
+            self.size_slider.setValue(max(self.size_slider.minimum(), min(self.size_slider.maximum(), size_pct)))
+            self.size_value_label.setText(f"{size_pct}%")
+
+            speed_pct = round(float(settings.get("animation_speed", 1.0) or 1.0) * 100)
+            self.speed_slider.setValue(max(self.speed_slider.minimum(), min(self.speed_slider.maximum(), speed_pct)))
+            self.speed_value_label.setText(f"{speed_pct / 100:.2f}x")
+
+            op_pct = round(float(settings.get("buddy_opacity", 1.0) or 1.0) * 100)
+            self.opacity_slider.setValue(max(self.opacity_slider.minimum(), min(self.opacity_slider.maximum(), op_pct)))
+            self.opacity_value_label.setText(f"{op_pct}%")
+
+            self.speech_bubbles_cb.setChecked(bool(settings.get("speech_bubbles_enabled", True)))
+            self.reduced_effects_cb.setChecked(bool(settings.get("reduced_visual_effects", False)))
+
+            pref = str(settings.get("interaction_preference", "balanced"))
+            pref_idx = self.interaction_pref_combo.findData(pref)
+            if pref_idx >= 0:
+                self.interaction_pref_combo.setCurrentIndex(pref_idx)
+            cd_pct = round(float(settings.get("interaction_cooldown_scale", 1.0) or 1.0) * 100)
+            self.cooldown_slider.setValue(max(50, min(200, cd_pct)))
+            self._update_cooldown_text(cd_pct)
+
+            proactive = bool(settings.get("proactive_interactions_enabled", True))
+            self.proactive_cb.setChecked(proactive)
+            self.affection_bubbles_cb.setChecked(bool(settings.get("affection_bubbles_enabled", True)))
+            self.suppress_focus_proactive_cb.setChecked(bool(settings.get("suppress_proactive_during_focus", True)))
+
+            act_on = bool(settings.get("activity_awareness_enabled", True))
+            self.activity_enabled_cb.setChecked(act_on)
+            self.short_idle_spin.setValue(round(float(settings.get("inactivity_threshold_seconds", 90.0))))
+            self.extended_idle_spin.setValue(round(float(settings.get("extended_inactivity_threshold_seconds", 300.0))))
+
+            fpreset = str(settings.get("utility_default_focus_preset", "classic"))
+            fidx = self.focus_preset_combo.findData(fpreset)
+            if fidx >= 0:
+                self.focus_preset_combo.setCurrentIndex(fidx)
+            self.custom_focus_spin.setValue(int(settings.get("utility_custom_focus_minutes", 25)))
+            self.custom_break_spin.setValue(int(settings.get("utility_custom_break_minutes", 5)))
+            self.break_interval_spin.setValue(int(settings.get("break_reminder_interval_minutes", 50)))
+            self.break_duration_spin.setValue(int(settings.get("break_reminder_duration_minutes", 5)))
+            self.focus_auto_continue_cb.setChecked(bool(settings.get("focus_auto_continue_cycles", False)))
+            self.break_allow_during_focus_cb.setChecked(bool(settings.get("break_reminder_allow_during_focus", False)))
+
+            self.dnd_cb.setChecked(bool(settings.get("utility_dnd_enabled", False)))
+            self.quiet_hours_cb.setChecked(bool(settings.get("utility_quiet_hours_enabled", False)))
+            self.qh_start_edit.setText(str(settings.get("utility_quiet_hours_start", "22:00")))
+            self.qh_end_edit.setText(str(settings.get("utility_quiet_hours_end", "07:00")))
+            self.notif_greeting_cb.setChecked(bool(settings.get("startup_greeting_enabled", True)))
+            self.notif_return_cb.setChecked(bool(settings.get("activity_return_greeting_enabled", True)))
+            self.notif_proactive_cb.setChecked(proactive)
+            self.notif_breaks_cb.setChecked(bool(settings.get("break_reminder_enabled", True)))
+            self.notif_timer_cb.setChecked(bool(settings.get("utility_timer_notifications_enabled", True)))
+            self.notif_focus_cb.setChecked(bool(settings.get("utility_focus_notifications_enabled", True)))
+
+            self.privacy_activity_cb.setChecked(act_on)
+            self.privacy_proactive_cb.setChecked(proactive)
+            self.privacy_quiet_cb.setChecked(pref == "quiet")
+            self.history_enabled_cb.setChecked(bool(settings.get("conversation_history_enabled", True)))
+            self.retention_spin.setValue(int(settings.get("conversation_history_retention_days", 14)))
+        finally:
+            self._syncing = False
+
+    def refresh_data_overview(self) -> AppDataOverview:
+        """Refresh the non-mutating summary of local Desktop Buddy data."""
+        overview = self._context.inspect_data_overview()
+        lines = []
+        for cat in overview.categories:
+            editable_tag = "User-editable" if cat.user_editable else "App-managed"
+            state_txt = f"{cat.item_count} item(s), {_format_size(cat.size_bytes)}" if cat.exists else "None yet"
+            lines.append(f"• {cat.title} ({editable_tag}): {state_txt}")
+        lines.append(f"Total local storage: {_format_size(overview.total_bytes)}")
+        self.overview_label.setText("\n".join(lines))
+        return overview
+
+    # ------------------------------------------------------------------ Helpers & Slots
+    def _set_status_message(self, text: str, *, error: bool = False) -> None:
+        self.status_pill.setText(text)
+        self.status_pill.setObjectName("statusWarningPill" if error else "statusSavedPill")
+        self.status_pill.style().unpolish(self.status_pill)
+        self.status_pill.style().polish(self.status_pill)
+
+    def _emit_update(self, updates: Mapping[str, Any]) -> None:
+        if self._syncing:
+            return
+        self._context.apply_settings_updates(updates, persist=True)
+        self._set_status_message("Saved locally")
+
+    def _on_open_library_clicked(self) -> None:
+        self.open_library_requested.emit()
+        self._context.open_character_library()
+
+    def _apply_general_names(self) -> None:
+        if self._syncing:
+            return
+        raw_user = sanitize_single_line(self.user_name_edit.text())
+        raw_buddy = sanitize_single_line(self.buddy_name_edit.text())
+        if len(raw_user) > USER_NAME_MAX_LENGTH:
+            self.general_name_error.setText(
+                f"Please keep your name to {USER_NAME_MAX_LENGTH} characters or fewer."
+            )
+            self.general_name_error.setVisible(True)
+            self._set_status_message("Check input", error=True)
+            return
+        if not raw_buddy:
+            self.general_name_error.setText("Buddy nickname cannot be empty.")
+            self.general_name_error.setVisible(True)
+            self._set_status_message("Check input", error=True)
+            return
+        if len(raw_buddy) > BUDDY_NAME_MAX_LENGTH:
+            self.general_name_error.setText(
+                f"Please keep buddy nickname to {BUDDY_NAME_MAX_LENGTH} characters or fewer."
+            )
+            self.general_name_error.setVisible(True)
+            self._set_status_message("Check input", error=True)
+            return
+        self.general_name_error.setVisible(False)
+        self._emit_update({"user_name": raw_user, "character_display_name": raw_buddy})
+
+    def _on_size_slider_changed(self, value: int) -> None:
+        if self._syncing:
+            return
+        self.size_value_label.setText(f"{value}%")
+        self._emit_update({"buddy_size_scale": value / 100.0})
+
+    def _on_speed_slider_changed(self, value: int) -> None:
+        if self._syncing:
+            return
+        self.speed_value_label.setText(f"{value / 100:.2f}x")
+        self._emit_update({"animation_speed": value / 100.0})
+
+    def _on_opacity_slider_changed(self, value: int) -> None:
+        if self._syncing:
+            return
+        self.opacity_value_label.setText(f"{value}%")
+        self._emit_update({"buddy_opacity": value / 100.0})
+
+    def _on_interaction_pref_changed(self) -> None:
+        if self._syncing:
+            return
+        pref = self.interaction_pref_combo.currentData()
+        if isinstance(pref, str):
+            self._emit_update({"interaction_preference": pref})
+
+    def _update_cooldown_text(self, cd_pct: int) -> None:
+        scale = cd_pct / 100.0
+        tag = "Lively" if scale < 0.85 else ("Calm" if scale > 1.25 else "Balanced")
+        self.cooldown_label.setText(f"{tag} ({scale:.2f}x)")
+
+    def _on_cooldown_slider_changed(self, value: int) -> None:
+        if self._syncing:
+            return
+        self._update_cooldown_text(value)
+        self._emit_update({"interaction_cooldown_scale": value / 100.0})
+
+    def _on_activity_toggled(self, checked: bool) -> None:
+        if self._syncing:
+            return
+        self._emit_update({"activity_awareness_enabled": bool(checked)})
+
+    def _on_activity_thresholds_changed(self) -> None:
+        if self._syncing:
+            return
+        short_s = self.short_idle_spin.value()
+        ext_s = self.extended_idle_spin.value()
+        if ext_s < short_s:
+            ext_s = short_s * 2
+            self._syncing = True
+            try:
+                self.extended_idle_spin.setValue(ext_s)
+            finally:
+                self._syncing = False
+        self._emit_update(
+            {
+                "inactivity_threshold_seconds": float(short_s),
+                "extended_inactivity_threshold_seconds": float(ext_s),
+            }
+        )
+
+    def _on_focus_defaults_changed(self) -> None:
+        if self._syncing:
+            return
+        preset = str(self.focus_preset_combo.currentData() or "classic")
+        self._emit_update(
+            {
+                "utility_default_focus_preset": preset,
+                "utility_custom_focus_minutes": int(self.custom_focus_spin.value()),
+                "utility_custom_break_minutes": int(self.custom_break_spin.value()),
+            }
+        )
+
+    def _on_break_settings_changed(self) -> None:
+        if self._syncing:
+            return
+        self._emit_update(
+            {
+                "break_reminder_interval_minutes": int(self.break_interval_spin.value()),
+                "break_reminder_duration_minutes": int(self.break_duration_spin.value()),
+            }
+        )
+
+    def _on_quiet_hours_changed(self) -> None:
+        if self._syncing:
+            return
+        start = normalize_hhmm(self.qh_start_edit.text(), default=None)
+        end = normalize_hhmm(self.qh_end_edit.text(), default=None)
+        if start is None or end is None:
+            self.qh_error_label.setText("Enter valid 24-hour times such as 22:00 and 07:00.")
+            self.qh_error_label.setVisible(True)
+            self._set_status_message("Invalid time", error=True)
+            return
+        self.qh_error_label.setVisible(False)
+        self._emit_update(
+            {
+                "utility_quiet_hours_enabled": bool(self.quiet_hours_cb.isChecked()),
+                "utility_quiet_hours_start": start,
+                "utility_quiet_hours_end": end,
+            }
+        )
+
+    def _on_privacy_quiet_toggled(self, checked: bool) -> None:
+        if self._syncing:
+            return
+        self._emit_update({"interaction_preference": "quiet" if checked else "balanced"})
+
+    def _on_open_folder_clicked(self) -> None:
+        self._context.app_data_dir.mkdir(parents=True, exist_ok=True)
+        if not self._open_folder_fn(self._context.app_data_dir):
+            self._set_status_message("Could not open folder", error=True)
+
+    def _on_reset_current_section(self) -> None:
+        row = self.sidebar.currentRow()
+        if not (0 <= row < len(self._section_keys)):
+            return
+        section_key = self._section_keys[row]
+        if section_key == "about":
+            return
+        self._context.reset_settings(section_key=section_key)
+        self._set_status_message(f"Reset {SETTINGS_SECTIONS[row][1]} defaults")
+
+    # ------------------------------------------------------------------ Backup, Restore & Data Resets
+    def _set_backup_feedback(self, message: str, *, error: bool = False) -> None:
+        self.backup_feedback_label.setText(message)
+        color = "#B91C1C" if error else "#047857"
+        self.backup_feedback_label.setStyleSheet(f"color: {color}; font-size: 11px; font-weight: 600;")
+        self.backup_feedback_label.setVisible(True)
+
+    def create_backup_to_path(self, destination_path: Path | str) -> Path | None:
+        """Create backup directly to ``destination_path`` cleanly for UI or tests."""
+        try:
+            saved_path = self._context.create_backup(destination_path)
+        except (BackupError, OSError) as exc:
+            self._set_backup_feedback(str(exc), error=True)
+            self._set_status_message("Backup failed", error=True)
+            return None
+        self._set_backup_feedback(f"Backup saved cleanly to {saved_path.name}.")
+        self._set_status_message("Backup created")
+        self.refresh_data_overview()
+        return saved_path
+
+    def _on_create_backup_clicked(self) -> None:
+        default_dir = str(self._context.app_data_dir / "desktop_buddy_backup.zip")
+        chosen = self._save_file_fn(
+            self,
+            "Save Desktop Buddy Backup",
+            default_dir,
+            "Desktop Buddy Backups (*.zip)",
+        )
+        if not chosen:
+            return
+        self.create_backup_to_path(chosen)
+
+    @staticmethod
+    def format_backup_preview(preview: BackupPreview) -> str:
+        """Format validated backup metadata cleanly into a user-friendly confirmation summary."""
+        char_names = ", ".join(name for _cid, name in preview.custom_characters) or "None"
+        return (
+            f"Backup created: {preview.created_at_utc[:19].replace('T', ' ') or 'Unknown'}\n"
+            f"App version: {preview.app_version} (Backup v{preview.backup_format_version})\n"
+            f"Includes settings: {'Yes' if preview.has_settings else 'No'}\n"
+            f"Daily tasks: {preview.task_count}\n"
+            f"Conversation memory entries: {preview.history_count}\n"
+            f"Custom characters: {len(preview.custom_characters)} ({char_names})\n\n"
+            "Restoring replaces your current Desktop Buddy settings, tasks, history, and custom characters with this backup."
+        )
+
+    def restore_backup_from_path(self, archive_path: Path | str) -> bool:
+        """Validate, confirm with preview, and atomically restore ``archive_path``."""
+        try:
+            preview = self._context.preview_backup(archive_path)
+        except (BackupError, OSError) as exc:
+            self._set_backup_feedback(str(exc), error=True)
+            self._set_status_message("Invalid backup", error=True)
+            return False
+
+        confirmed = self._confirm_fn(
+            self,
+            "Restore Desktop Buddy Backup?",
+            self.format_backup_preview(preview),
+            True,
+        )
+        if not confirmed:
+            self._set_backup_feedback("Backup restore canceled; existing data untouched.")
+            return False
+
+        try:
+            result = self._context.restore_from_backup(archive_path)
+        except (BackupError, OSError) as exc:
+            self._set_backup_feedback(str(exc), error=True)
+            self._set_status_message("Restore failed", error=True)
+            return False
+
+        self.refresh_data_overview()
+        self._set_backup_feedback(
+            f"Restored {result.restored_files_count} item(s) successfully."
+        )
+        self._set_status_message("Backup restored")
+        return True
+
+    def _on_restore_backup_clicked(self) -> None:
+        chosen = self._open_file_fn(
+            self,
+            "Select Desktop Buddy Backup Archive",
+            "Desktop Buddy Backups (*.zip)",
+        )
+        if not chosen:
+            return
+        self.restore_backup_from_path(chosen)
+
+    def _on_clear_history_clicked(self) -> None:
+        if not self._confirm_fn(
+            self,
+            "Clear Conversation History?",
+            "Delete all stored local conversation history? Your settings, tasks, and characters will stay.",
+            True,
+        ):
+            return
+        self._context.clear_conversation_history()
+        self.refresh_data_overview()
+        self._set_status_message("History cleared")
+
+    def _on_clear_tasks_clicked(self) -> None:
+        if not self._confirm_fn(
+            self,
+            "Clear All Daily Tasks?",
+            "Delete all tasks from your local tasks list? This cannot be undone unless you have a backup.",
+            True,
+        ):
+            return
+        try:
+            self._context.clear_tasks_data_store()
+        except OSError as exc:
+            self._set_status_message(f"Error: {type(exc).__name__}", error=True)
+            return
+        self.refresh_data_overview()
+        self._set_status_message("Tasks cleared")
+
+    def _on_remove_custom_chars_clicked(self) -> None:
+        if not self._confirm_fn(
+            self,
+            "Remove Custom Characters?",
+            "Remove all imported custom character packs? Built-in characters (Mochi, Byte, Bubbles, Boo) are never deleted. If a custom buddy is currently active, Desktop Buddy switches safely back to Mochi first.",
+            True,
+        ):
+            return
+        try:
+            res = self._context.remove_custom_characters_store()
+        except (DataResetError, OSError) as exc:
+            self._set_status_message(str(exc), error=True)
+            return
+        self.refresh_data_overview()
+        if res.warnings:
+            self._set_status_message("Partial removal", error=True)
+            self._set_backup_feedback("; ".join(res.warnings), error=True)
+        else:
+            self._set_status_message("Custom packs removed")
+
+    def _on_reset_all_settings_clicked(self) -> None:
+        if not self._confirm_fn(
+            self,
+            "Reset All Settings?",
+            "Restore all Desktop Buddy preferences to defaults? Your tasks, conversation history, and custom characters stay intact.",
+            True,
+        ):
+            return
+        try:
+            self._context.reset_settings(section_key=None)
+        except (DataResetError, OSError) as exc:
+            self._set_status_message(str(exc), error=True)
+            return
+        self.refresh_data_overview()
+        self._set_status_message("Settings reset")
+
+    def _on_reset_all_data_clicked(self) -> None:
+        if not self._confirm_fn(
+            self,
+            "Reset All Personal Application Data?",
+            "This will permanently delete:\n"
+            "• All saved preferences and customizations\n"
+            "• All daily tasks\n"
+            "• Local conversation history\n"
+            "• All imported custom character packs\n\n"
+            "Built-in companions (Mochi, Byte, Bubbles, Boo) and application files are safe. Next launch will start fresh onboarding.\n\n"
+            "Continue?",
+            True,
+        ):
+            return
+        try:
+            self._context.reset_all_personal_data()
+        except (DataResetError, OSError) as exc:
+            self._set_status_message(str(exc), error=True)
+            return
+        self.refresh_data_overview()
+        self._set_backup_feedback("All personal application data was reset to clean defaults.")
+        self._set_status_message("All data reset")
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        """Allow Escape to close the settings window cleanly."""
+        if event.key() == Qt.Key.Key_Escape:
+            self.close()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        """Close settings cleanly without quitting BuddyWindow."""
+        super().closeEvent(event)

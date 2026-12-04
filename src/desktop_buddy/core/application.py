@@ -73,6 +73,7 @@ from desktop_buddy.ui.character_library import BuddyCharacterLibrary
 from desktop_buddy.ui.interaction_menu import BuddyInteractionMenu
 from desktop_buddy.ui.main_window import MainWindow
 from desktop_buddy.ui.positioning import ScreenBounds, serialize_position
+from desktop_buddy.ui.settings_window import BuddySettingsWindow
 from desktop_buddy.ui.speech_bubble import SpeechBubble
 from desktop_buddy.ui.utility_panel import BuddyUtilityPanel
 from desktop_buddy.utilities import (
@@ -175,6 +176,8 @@ class ApplicationContext:
             )
         self.set_animation_state(AnimationState.IDLE, force=True)
         self.show_buddy()
+        if self.settings_window is not None:
+            self.settings_window.sync_from_settings(self.settings)
         if self.interaction_controller is not None:
             self.interaction_controller.schedule_welcome_greeting(250)
         self.logger.info(
@@ -307,6 +310,8 @@ class ApplicationContext:
 
         self.settings["character_id"] = new_manifest.character_id
         self.settings["character_display_name"] = resolved_name
+        if self.settings_window is not None:
+            self.settings_window.sync_from_settings(self.settings)
         if persist:
             updates = {
                 "character_id": new_manifest.character_id,
@@ -1118,6 +1123,9 @@ def initialize_application(
         character_library=character_library,
     )
 
+    settings_window = BuddySettingsWindow(context)
+    context.settings_window = settings_window
+
     buddy_window.position_changed.connect(
         lambda x, y, name: context.persist_buddy_position(x, y, name)
     )
@@ -1135,6 +1143,7 @@ def initialize_application(
     interaction_menu.menu_closed.connect(context._on_interaction_menu_closed)
     utility_panel.utility_settings_updated.connect(context.update_utility_settings)
     character_library.character_selected.connect(context.switch_character)
+    character_library.character_removed.connect(lambda _cid: settings_window.refresh_data_overview())
 
     interaction_controller.bubble_requested.connect(context._show_speech_bubble)
     interaction_controller.bubble_dismiss_requested.connect(
