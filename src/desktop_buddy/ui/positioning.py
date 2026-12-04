@@ -274,3 +274,54 @@ def resolve_window_position(
         x, y, window_size, target_screen.available_geometry
     )
     return clamped_x, clamped_y, target_screen.name
+
+
+def calculate_anchored_popup_position(
+    anchor_rect: QRect,
+    popup_size: QSize,
+    screens: Sequence[ScreenBounds],
+    *,
+    prefer_above: bool = True,
+    gap: int = 8,
+    margin: int = 8,
+) -> tuple[int, int, str]:
+    """Place a popup near ``anchor_rect`` inside screen bounds without covering the anchor."""
+    popup_w = max(1, popup_size.width())
+    popup_h = max(1, popup_size.height())
+    if not screens:
+        return anchor_rect.x(), anchor_rect.y() - popup_h - gap, "above"
+
+    screen = find_nearest_screen(anchor_rect, screens)
+    avail = screen.available_geometry
+    inset = avail.adjusted(margin, margin, -margin, -margin)
+    bounds = inset if (inset.width() >= popup_w and inset.height() >= popup_h) else avail
+
+    centered_x = anchor_rect.center().x() - popup_w // 2
+    clamped_cx, _ = clamp_position_to_rect(centered_x, bounds.y(), popup_size, bounds)
+
+    above_y = anchor_rect.top() - gap - popup_h
+    below_y = anchor_rect.bottom() + 1 + gap
+
+    if prefer_above:
+        if above_y >= bounds.top():
+            return clamped_cx, above_y, "above"
+        if below_y + popup_h - 1 <= bounds.bottom():
+            return clamped_cx, below_y, "below"
+    else:
+        if below_y + popup_h - 1 <= bounds.bottom():
+            return clamped_cx, below_y, "below"
+        if above_y >= bounds.top():
+            return clamped_cx, above_y, "above"
+
+    # Try left or right side of anchor if vertical space is constrained.
+    centered_y = anchor_rect.center().y() - popup_h // 2
+    _, clamped_cy = clamp_position_to_rect(bounds.x(), centered_y, popup_size, bounds)
+    left_x = anchor_rect.left() - gap - popup_w
+    right_x = anchor_rect.right() + 1 + gap
+    if left_x >= bounds.left():
+        return left_x, clamped_cy, "left"
+    if right_x + popup_w - 1 <= bounds.right():
+        return right_x, clamped_cy, "right"
+
+    fx, fy = clamp_position_to_rect(clamped_cx, above_y if prefer_above else below_y, popup_size, bounds)
+    return fx, fy, "above" if prefer_above else "below"
