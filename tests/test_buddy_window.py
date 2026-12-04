@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication
 
 from desktop_buddy.core.constants import (
@@ -12,6 +13,7 @@ from desktop_buddy.core.constants import (
 )
 from desktop_buddy.ui.buddy_surface import BuddySurface
 from desktop_buddy.ui.buddy_window import BuddyWindow
+from desktop_buddy.ui.positioning import ScreenBounds
 
 
 def _ensure_qt_app() -> QApplication:
@@ -19,6 +21,26 @@ def _ensure_qt_app() -> QApplication:
     if isinstance(existing, QApplication):
         return existing
     return QApplication([])
+
+
+def _make_mouse_event(
+    event_type: QEvent.Type,
+    local_pos: QPoint,
+    global_pos: QPoint,
+    button: Qt.MouseButton,
+    buttons: Qt.MouseButton,
+) -> QMouseEvent:
+    local_f = QPointF(local_pos)
+    global_f = QPointF(global_pos)
+    return QMouseEvent(
+        event_type,
+        local_f,
+        local_f,
+        global_f,
+        button,
+        buttons,
+        Qt.KeyboardModifier.NoModifier,
+    )
 
 
 def test_buddy_window_initializes_frameless_transparent_and_topmost() -> None:
@@ -57,11 +79,14 @@ def test_buddy_surface_placeholder_is_centered_and_renders() -> None:
         assert rect.width() == rect.height()
         assert rect.center() == window.surface.rect().center()
 
-        # Verify QPainter paintEvent executes cleanly by grabbing to a pixmap offscreen.
+        # Verify QPainter paintEvent executes cleanly with transparent background margins.
         pixmap = window.surface.grab()
         assert not pixmap.isNull()
         assert pixmap.width() == BUDDY_DEFAULT_WIDTH
         assert pixmap.height() == BUDDY_DEFAULT_HEIGHT
+        image = pixmap.toImage()
+        assert image.pixelColor(0, 0).alpha() == 0
+        assert image.pixelColor(BUDDY_DEFAULT_WIDTH // 2, BUDDY_DEFAULT_HEIGHT // 2).alpha() > 0
     finally:
         window.close()
 
@@ -93,5 +118,132 @@ def test_buddy_window_show_hide_and_always_on_top_toggle() -> None:
         assert bool(window.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
         assert True in visibility_events
         assert False in visibility_events
+    finally:
+        window.close()
+
+
+def test_buddy_window_drag_preserves_cursor_offset_and_finishes_on_release() -> None:
+    """Dragging follows pointer offset without jumping and emits position on release."""
+    _ensure_qt_app()
+    screens = [
+        ScreenBounds(
+            name="DISPLAY1",
+            geometry=QRect(0, 0, 1280, 720),
+            available_geometry=QRect(0, 0, 1280, 680),
+            is_primary=True,
+        )
+    ]
+    window = BuddyWindow(screens_provider=lambda: screens)
+    emitted_positions: list[tuple[int, int, str]] = []
+    window.position_changed.connect(lambda x, y, name: emitted_positions.append((x, y, name)))
+
+    try:
+        window.move(100, 100)
+        window.show_buddy()
+
+        # Press inside window at offset (45, 65) -> global (145, 165).
+        press_local = QPoint(45, 65)
+        press_global = QPoint(145, 165)
+        window.mousePressEvent(
+            _make_mouse_event(
+                QEvent.Type.MouseButtonPress,
+                press_local,
+                press_global,
+                Qt.MouseButton.LeftButton,
+                Qt.MouseButton.LeftButton,
+            )
+        )
+
+        # Tiny jitter below threshold must NOT move the window.
+        window.mouseMoveEvent(
+            _make_mouse_event(
+                QEvent.Type.MouseMove,
+                QPoint(46, 66),
+                QPoint(146, 166),
+                Qt.MouseButton.NoButton,
+                Qt.MouseButton.LeftButton,
+            )
+        )
+        assert window.pos() == QPoint(100, 100)
+        assert window.is_dragging is False
+
+        # Move past threshold to global (345, 315) -> window should move to (300, 250), preserving (45, 65) offset.
+        window.mouseMoveEvent(
+            _make_mouse_event(
+                QEvent.Type.MouseMove,
+                press_local,
+                QPoint(345, 315),
+                Qt.MouseButton.NoButton,
+                Qt.MouseButton.LeftButton,
+            )
+        )
+        assert window.is_dragging is True
+        assert window.pos() == QPoint(300, 250)
+
+        # Release finishes dragging and emits final position.
+        window.mouseReleaseEvent(
+            _make_mouse_event(
+                QEvent.Type.MouseButtonRelease,
+                press_local,
+                QPoint(345, 315),
+                Qt.MouseButton.LeftButton,
+                Qt.MouseButton.NoButton,
+            )
+        )
+        assert window.is_dragging is False
+        assert emitted_positions == [(300, 250, "DISPLAY1")]
+
+        # Further mouse move without holding LeftButton does not move window.
+        window.mouseMoveEvent(
+            _make_mouse_event(
+                QEvent.Type.MouseMove,
+                press_local,
+                QPoint(500, 500),
+                Qt.MouseButton.NoButton,
+                Qt.MouseButton.NoButton,
+            )
+        )
+        assert window.pos() == QPoint(300, 250)
+    finally:
+        window.close()
+
+
+def test_simple_click_without_drag_does_not_emit_position_changed() -> None:
+    """Clicking and releasing without dragging leaves position unchanged and avoids writes."""
+    _ensure_qt_app()
+    screens = [
+        ScreenBounds(
+            name="DISPLAY1",
+            geometry=QRect(0, 0, 1280, 720),
+            available_geometry=QRect(0, 0, 1280, 680),
+            is_primary=True,
+        )
+    ]
+    window = BuddyWindow(screens_provider=lambda: screens)
+    emitted_positions: list[tuple[int, int, str]] = []
+    window.position_changed.connect(lambda x, y, name: emitted_positions.append((x, y, name)))
+
+    try:
+        window.move(200, 200)
+        window.mousePressEvent(
+            _make_mouse_event(
+                QEvent.Type.MouseButtonPress,
+                QPoint(50, 50),
+                QPoint(250, 250),
+                Qt.MouseButton.LeftButton,
+                Qt.MouseButton.LeftButton,
+            )
+        )
+        window.mouseReleaseEvent(
+            _make_mouse_event(
+                QEvent.Type.MouseButtonRelease,
+                QPoint(50, 50),
+                QPoint(250, 250),
+                Qt.MouseButton.LeftButton,
+                Qt.MouseButton.NoButton,
+            )
+        )
+        assert window.pos() == QPoint(200, 200)
+        assert emitted_positions == []
     finally:
         window.close()
