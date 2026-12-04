@@ -1,0 +1,115 @@
+"""Tests for Desktop Buddy application metadata, initialization, and UI."""
+
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QTimer
+
+from desktop_buddy import APP_NAME as PACKAGE_APP_NAME
+from desktop_buddy import __version__
+from desktop_buddy.core.application import initialize_application, run_application
+from desktop_buddy.core.constants import (
+    APP_IDENTIFIER,
+    APP_NAME,
+    APP_VERSION,
+    DEFAULT_SETTINGS,
+    PRIMARY_PLATFORM,
+    SUPPORTED_PLATFORMS,
+    get_platform_info,
+)
+from desktop_buddy.logging.logger import shutdown_logging
+from desktop_buddy.ui.main_window import MainWindow
+
+
+def test_application_metadata_constants() -> None:
+    """Centralized application metadata constants should be consistent."""
+    assert APP_NAME == "Desktop Buddy"
+    assert PACKAGE_APP_NAME == APP_NAME
+    assert APP_VERSION == "0.1.0"
+    assert __version__ == APP_VERSION
+    assert APP_IDENTIFIER == "com.desktopbuddy.desktop"
+    assert PRIMARY_PLATFORM == "Windows"
+    assert "win32" in SUPPORTED_PLATFORMS
+    assert DEFAULT_SETTINGS["schema_version"] == 1
+
+    platform_info = get_platform_info()
+    assert platform_info["primary_platform"] == "Windows"
+    assert "python_version" in platform_info
+
+    pyproject_path = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    pyproject_data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+    assert pyproject_data["project"]["version"] == APP_VERSION
+
+
+def test_initialize_application_uses_temp_dir_and_creates_ui(tmp_path: Path) -> None:
+    """Initialization sets Qt metadata, creates config/logs in tmp_path, and builds UI."""
+    context = initialize_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
+    try:
+        assert context.qt_app.applicationName() == APP_NAME
+        assert context.qt_app.applicationVersion() == APP_VERSION
+        assert (tmp_path / "settings.json").is_file()
+        assert (tmp_path / "logs" / "desktop_buddy.log").is_file()
+
+        window = context.main_window
+        assert isinstance(window, MainWindow)
+        assert window.windowTitle() == APP_NAME
+        assert window.title_label.text() == APP_NAME
+        assert APP_VERSION in window.version_label.text()
+        assert "Welcome to Desktop Buddy" in window.welcome_label.text()
+    finally:
+        context.main_window.close()
+        shutdown_logging()
+
+
+def test_main_window_handles_invalid_dimensions() -> None:
+    """MainWindow falls back cleanly when configured dimensions are invalid."""
+    initialize_application_qt = MainWindow(
+        settings={"window_width": "not-a-number", "window_height": -10},
+    )
+    try:
+        assert initialize_application_qt.width() == DEFAULT_SETTINGS["window_width"]
+        assert initialize_application_qt.height() == DEFAULT_SETTINGS["window_height"]
+    finally:
+        initialize_application_qt.close()
+
+
+def test_run_application_event_loop_and_shutdown_logging(tmp_path: Path) -> None:
+    """run_application runs the Qt event loop and logs both startup and shutdown."""
+    # Ensure a QApplication exists and schedule immediate exit once exec() begins.
+    context = initialize_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
+    context.main_window.close()
+    shutdown_logging()
+
+    QTimer.singleShot(0, context.qt_app.quit)
+    exit_code = run_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
+
+    assert exit_code == 0
+    log_contents = (tmp_path / "logs" / "desktop_buddy.log").read_text(encoding="utf-8")
+    assert f"Starting {APP_NAME} v{APP_VERSION}" in log_contents
+    assert f"Shutting down {APP_NAME} v{APP_VERSION} (exit_code=0)" in log_contents
+
+
+def test_run_application_handles_startup_error_gracefully(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Startup exceptions return exit code 1 with a clean stderr error message."""
+
+    def raise_startup_error(*args: object, **kwargs: object) -> object:
+        raise RuntimeError("simulated startup failure")
+
+    monkeypatch.setattr(
+        "desktop_buddy.core.application.initialize_application",
+        raise_startup_error,
+    )
+
+    exit_code = run_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
+    captured = capsys.readouterr()
+
+    assert exit_code == 1
+    assert "Desktop Buddy failed to start" in captured.err
+    assert "simulated startup failure" in captured.err
