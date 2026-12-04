@@ -6,22 +6,26 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QRect, QTimer
 
 from desktop_buddy import APP_NAME as PACKAGE_APP_NAME
 from desktop_buddy import __version__
+from desktop_buddy.config.settings import SettingsManager
 from desktop_buddy.core.application import initialize_application, run_application
 from desktop_buddy.core.constants import (
     APP_IDENTIFIER,
     APP_NAME,
     APP_VERSION,
+    BUDDY_EDGE_MARGIN,
     DEFAULT_SETTINGS,
     PRIMARY_PLATFORM,
     SUPPORTED_PLATFORMS,
     get_platform_info,
 )
 from desktop_buddy.logging.logger import shutdown_logging
+from desktop_buddy.ui.buddy_window import BuddyWindow
 from desktop_buddy.ui.main_window import MainWindow
+from desktop_buddy.ui.positioning import ScreenBounds, serialize_position
 
 
 def test_application_metadata_constants() -> None:
@@ -113,3 +117,76 @@ def test_run_application_handles_startup_error_gracefully(
     assert exit_code == 1
     assert "Desktop Buddy failed to start" in captured.err
     assert "simulated startup failure" in captured.err
+
+
+def test_initialize_application_positions_buddy_and_persists_across_restarts(
+    tmp_path: Path,
+) -> None:
+    """Buddy starts at bottom-right on first run and restores saved position on restart."""
+    screens = [
+        ScreenBounds(
+            name="DISPLAY1",
+            geometry=QRect(0, 0, 1920, 1080),
+            available_geometry=QRect(0, 0, 1920, 1040),
+            is_primary=True,
+        )
+    ]
+
+    first = initialize_application(
+        argv=["desktop-buddy"],
+        app_data_dir=tmp_path,
+        screens_provider=lambda: screens,
+    )
+    try:
+        assert isinstance(first.buddy_window, BuddyWindow)
+        assert first.buddy_window.x() == 1920 - first.buddy_window.width() - BUDDY_EDGE_MARGIN
+        assert first.buddy_window.y() == 1040 - first.buddy_window.height() - BUDDY_EDGE_MARGIN
+
+        # Simulate completed drag emission and verify persistence via SettingsManager.
+        first.buddy_window.move(310, 220)
+        first.buddy_window.position_changed.emit(310, 220, "DISPLAY1")
+        persisted = SettingsManager(app_data_dir=tmp_path).load()
+        assert persisted["buddy_position"] == serialize_position(310, 220, "DISPLAY1")
+    finally:
+        first.buddy_window.close()
+        first.main_window.close()
+        shutdown_logging()
+
+    second = initialize_application(
+        argv=["desktop-buddy"],
+        app_data_dir=tmp_path,
+        screens_provider=lambda: screens,
+    )
+    try:
+        assert second.buddy_window.x() == 310
+        assert second.buddy_window.y() == 220
+    finally:
+        second.buddy_window.close()
+        second.main_window.close()
+        shutdown_logging()
+
+
+def test_application_context_show_hide_toggle_and_always_on_top(tmp_path: Path) -> None:
+    """ApplicationContext show/hide/toggle and always_on_top controls work cleanly."""
+    context = initialize_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
+    try:
+        context.show_buddy()
+        assert context.buddy_window.isVisible() is True
+        assert context.settings["buddy_visible"] is True
+
+        context.hide_buddy()
+        assert context.buddy_window.isVisible() is False
+        assert context.settings["buddy_visible"] is False
+
+        restored = context.toggle_buddy_visibility()
+        assert restored is True
+        assert context.buddy_window.isVisible() is True
+
+        context.set_always_on_top(False)
+        assert context.buddy_window.always_on_top is False
+        persisted = SettingsManager(app_data_dir=tmp_path).load()
+        assert persisted["always_on_top"] is False
+    finally:
+        context.buddy_window.close()
+        context.main_window.close()
+        shutdown_logging()
