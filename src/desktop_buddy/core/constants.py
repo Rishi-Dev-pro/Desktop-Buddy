@@ -62,6 +62,21 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "extended_inactivity_threshold_seconds": EXTENDED_INACTIVITY_THRESHOLD_SECONDS_DEFAULT,
     "activity_return_greeting_enabled": ACTIVITY_RETURN_GREETING_ENABLED_DEFAULT,
     "activity_return_greeting_cooldown_seconds": ACTIVITY_RETURN_GREETING_COOLDOWN_SECONDS_DEFAULT,
+    "utility_default_focus_preset": "classic",
+    "utility_custom_focus_minutes": 25,
+    "utility_custom_break_minutes": 5,
+    "break_reminder_enabled": True,
+    "break_reminder_interval_minutes": 50,
+    "break_reminder_duration_minutes": 5,
+    "break_reminder_snooze_minutes": 5,
+    "break_reminder_allow_during_focus": False,
+    "utility_dnd_enabled": False,
+    "utility_quiet_hours_enabled": False,
+    "utility_quiet_hours_start": "22:00",
+    "utility_quiet_hours_end": "07:00",
+    "utility_timer_notifications_enabled": True,
+    "utility_focus_notifications_enabled": True,
+    "utility_sound_enabled": False,
 }
 
 

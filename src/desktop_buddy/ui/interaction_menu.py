@@ -115,6 +115,35 @@ def _draw_menu_icon(kind: str) -> QIcon:
         p.setBrush(QColor("#BAE6FD"))
         p.drawEllipse(QPointF(8.0, 8.0), 5.2, 5.2)
         p.drawEllipse(QPointF(6.5, 6.5), 1.4, 1.4)
+    elif kind == "timer":
+        p.setPen(QPen(QColor("#D97706"), 1.4))
+        p.setBrush(QColor("#FEF3C7"))
+        p.drawEllipse(QPointF(8.0, 8.2), 5.3, 5.3)
+        p.setPen(QPen(QColor("#B45309"), 1.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawLine(QPointF(8.0, 8.2), QPointF(8.0, 5.1))
+        p.drawLine(QPointF(8.0, 8.2), QPointF(10.3, 9.6))
+    elif kind == "focus":
+        p.setPen(QPen(QColor("#4F46E5"), 1.4))
+        p.setBrush(QColor("#E0E7FF"))
+        p.drawEllipse(QPointF(8.0, 8.0), 5.4, 5.4)
+        p.setBrush(QColor("#4F46E5"))
+        p.drawEllipse(QPointF(8.0, 8.0), 2.1, 2.1)
+    elif kind == "tasks":
+        p.setPen(QPen(QColor("#0D9488"), 1.4))
+        p.setBrush(QColor("#CCFBF1"))
+        p.drawRoundedRect(QRectF(2.8, 2.8, 10.4, 10.4), 2.5, 2.5)
+        p.setPen(QPen(QColor("#0F766E"), 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.drawLine(QPointF(5.2, 8.2), QPointF(7.2, 10.2))
+        p.drawLine(QPointF(7.2, 10.2), QPointF(11.0, 5.9))
+    elif kind == "breaks":
+        p.setPen(QPen(QColor("#059669"), 1.4))
+        p.setBrush(QColor("#D1FAE5"))
+        p.drawRoundedRect(QRectF(3.3, 6.0, 8.2, 6.2), 2.2, 2.2)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawArc(QRectF(10.2, 7.0, 3.0, 3.6), -90 * 16, 180 * 16)
+        p.setPen(QPen(QColor("#10B981"), 1.3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawLine(QPointF(5.8, 3.2), QPointF(5.8, 4.7))
+        p.drawLine(QPointF(8.8, 3.2), QPointF(8.8, 4.7))
     else:  # hello / greeting
         p.setPen(QPen(QColor("#059669"), 1.4))
         p.setBrush(QColor("#A7F3D0"))
@@ -142,6 +171,7 @@ class BuddyInteractionMenu(QWidget):
     """Compact contextual popup strip when user clicks the floating buddy."""
 
     interaction_requested = Signal(str, str)
+    utility_requested = Signal(str)
     conversation_opened = Signal()
     menu_closed = Signal(bool)  # True if closed by action, False if dismissed/Esc
 
@@ -226,6 +256,59 @@ class BuddyInteractionMenu(QWidget):
         talk_btn.clicked.connect(self._open_talk_page)
         self._action_buttons["talk"] = talk_btn
         actions_layout.addWidget(talk_btn)
+
+        divider = QWidget(actions_page)
+        divider.setObjectName("utilityDivider")
+        divider.setFixedHeight(1)
+        divider.setStyleSheet("background-color: #E5D6C3;")
+        actions_layout.addWidget(divider)
+
+        utility_strip = QWidget(actions_page)
+        utility_strip.setObjectName("utilityStrip")
+        utility_strip.setStyleSheet(
+            """
+            QWidget#utilityStrip QPushButton {
+                background-color: #FFFFFF;
+                color: #4A3728;
+                border: 1px solid #E5D6C3;
+                border-radius: 9px;
+                padding: 4px 8px;
+                font-size: 11px;
+                font-weight: 600;
+                text-align: left;
+            }
+            QWidget#utilityStrip QPushButton:hover {
+                background-color: #FFF4E6;
+                border-color: #D9A066;
+            }
+            QWidget#utilityStrip QPushButton:pressed {
+                background-color: #FDE8D0;
+            }
+            """
+        )
+        utility_grid = QGridLayout(utility_strip)
+        utility_grid.setContentsMargins(0, 2, 0, 0)
+        utility_grid.setSpacing(5)
+
+        self._utility_buttons: dict[str, QPushButton] = {}
+        utility_specs = (
+            ("timer", "Timer", "Open Timer and Alarm", 0, 0),
+            ("focus", "Focus", "Open Focus Session", 0, 1),
+            ("tasks", "Tasks", "Open Daily Tasks", 1, 0),
+            ("breaks", "Breaks", "Open Break Reminders and DND", 1, 1),
+        )
+        for key, label, accessible, row, col in utility_specs:
+            btn = QPushButton(label, utility_strip)
+            btn.setObjectName(f"menuUtility_{key}")
+            btn.setProperty("role", "utilityAction")
+            btn.setAccessibleName(accessible)
+            btn.setIcon(_draw_menu_icon(key))
+            btn.setIconSize(QSize(16, 16))
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _checked=False, k=key: self._trigger_utility(k))
+            self._utility_buttons[key] = btn
+            utility_grid.addWidget(btn, row, col)
+        actions_layout.addWidget(utility_strip)
 
         # Page 1: Compact companion conversation strip
         talk_page = QWidget(self.stack)
@@ -320,6 +403,11 @@ class BuddyInteractionMenu(QWidget):
         self._action_taken = True
         self.hide()
         self.interaction_requested.emit(category, topic_tag)
+
+    def _trigger_utility(self, tab_key: str) -> None:
+        self._action_taken = True
+        self.hide()
+        self.utility_requested.emit(tab_key)
 
     def _position_near_anchor(self) -> None:
         self.adjustSize()

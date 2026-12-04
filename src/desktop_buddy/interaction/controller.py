@@ -207,7 +207,7 @@ class InteractionController(QObject):
             duration_candidate = int(
                 round(spec.bubble_duration_ms * self._context.policy.bubble_duration_multiplier)
             )
-            show_bubble = duration_candidate > 0
+            show_bubble = duration_candidate > 0 and self._context.allows_utility_bubble(category)
 
         self._followup_timer.stop()
         self._expected_temporary_state = None

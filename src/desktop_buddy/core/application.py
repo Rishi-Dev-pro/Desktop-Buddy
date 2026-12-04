@@ -57,6 +57,16 @@ from desktop_buddy.ui.interaction_menu import BuddyInteractionMenu
 from desktop_buddy.ui.main_window import MainWindow
 from desktop_buddy.ui.positioning import ScreenBounds, serialize_position
 from desktop_buddy.ui.speech_bubble import SpeechBubble
+from desktop_buddy.ui.utility_panel import BuddyUtilityPanel
+from desktop_buddy.utilities import (
+    AlarmScheduler,
+    BreakReminderManager,
+    CountdownTimer,
+    FocusSessionManager,
+    TaskManager,
+    UtilitySettings,
+    parse_utility_settings,
+)
 from desktop_buddy.utils.paths import get_app_data_dir
 
 
@@ -78,6 +88,13 @@ class ApplicationContext:
     interaction_menu: BuddyInteractionMenu | None = None
     activity_monitor: ActivityMonitor | None = None
     activity_state_manager: ActivityStateManager | None = None
+    utility_timer: CountdownTimer | None = None
+    alarm_scheduler: AlarmScheduler | None = None
+    focus_manager: FocusSessionManager | None = None
+    break_reminder: BreakReminderManager | None = None
+    task_manager: TaskManager | None = None
+    utility_panel: BuddyUtilityPanel | None = None
+    utility_settings: UtilitySettings | None = None
 
     def needs_onboarding(self) -> bool:
         """Return True when first-time onboarding has not yet been completed."""
@@ -118,6 +135,9 @@ class ApplicationContext:
         if self.interaction_menu is not None:
             self.interaction_menu.set_always_on_top(always_on_top)
             self.interaction_menu.set_buddy_display_name(display_name)
+        if self.utility_panel is not None:
+            self.utility_panel.set_always_on_top(always_on_top)
+            self.utility_panel.set_buddy_display_name(display_name)
         if self.interaction_controller is not None:
             self.interaction_controller.update_user_preferences(
                 user_name=str(updated_settings.get("user_name", "")),
@@ -148,9 +168,90 @@ class ApplicationContext:
         if self.interaction_menu.isVisible():
             self.interaction_menu.dismiss()
             return
+        if self.utility_panel is not None and self.utility_panel.isVisible():
+            self.utility_panel.dismiss()
         if self.interaction_controller is not None:
             self.interaction_controller.context.set_runtime_flags(menu_open=True)
         self.interaction_menu.open_for_anchor(self.buddy_window.geometry())
+
+    def open_utility_panel(self, tab_key: str = "timer") -> None:
+        """Open the compact floating companion utility panel on ``tab_key``."""
+        if self.utility_panel is None or not self.buddy_window.isVisible():
+            return
+        self._mark_direct_buddy_activity()
+        if self.interaction_menu is not None and self.interaction_menu.isVisible():
+            self.interaction_menu.dismiss()
+        self.utility_panel.open_for_anchor(self.buddy_window.geometry(), tab_key=tab_key)
+
+    def trigger_utility_reaction(
+        self,
+        category: str | InteractionCategory,
+        *,
+        source: InteractionSource = InteractionSource.SYSTEM,
+        topic_tag: str = "",
+        force: bool = True,
+    ) -> InteractionReaction | None:
+        """Route utility lifecycle feedback safely through InteractionController."""
+        if self.interaction_controller is None or not self.buddy_window.isVisible():
+            return None
+        return self.interaction_controller.handle_event(
+            InteractionEvent(
+                category=category,
+                source=source,
+                topic_tag=topic_tag,
+                force=force,
+            )
+        )
+
+    def _on_utility_timer_state_changed(self, state_value: str) -> None:
+        if state_value == "running":
+            self.trigger_utility_reaction(
+                InteractionCategory.UTILITY_TIMER_START,
+                source=InteractionSource.USER,
+                force=False,
+            )
+
+    def update_utility_settings(self, updates: Mapping[str, Any]) -> UtilitySettings:
+        """Validate, persist, and live-apply Phase 07 utility configuration changes."""
+        merged = dict(self.settings)
+        merged.update(dict(updates))
+        parsed = parse_utility_settings(merged, app_logger=self.logger)
+
+        validated_updates: dict[str, Any] = {
+            "utility_default_focus_preset": parsed.default_focus_preset,
+            "utility_custom_focus_minutes": parsed.custom_focus_minutes,
+            "utility_custom_break_minutes": parsed.custom_break_minutes,
+            "break_reminder_enabled": parsed.break_reminder_enabled,
+            "break_reminder_interval_minutes": parsed.break_work_interval_minutes,
+            "break_reminder_duration_minutes": parsed.break_duration_minutes,
+            "break_reminder_snooze_minutes": parsed.break_snooze_minutes,
+            "break_reminder_allow_during_focus": parsed.break_allow_during_focus,
+            "utility_dnd_enabled": parsed.dnd_enabled,
+            "utility_quiet_hours_enabled": parsed.quiet_hours_enabled,
+            "utility_quiet_hours_start": parsed.quiet_hours_start,
+            "utility_quiet_hours_end": parsed.quiet_hours_end,
+            "utility_timer_notifications_enabled": parsed.timer_notifications_enabled,
+            "utility_focus_notifications_enabled": parsed.focus_notifications_enabled,
+            "utility_sound_enabled": parsed.sound_enabled,
+        }
+        self.utility_settings = parsed
+        self.settings.update(validated_updates)
+        try:
+            self.settings_manager.update(validated_updates)
+        except OSError as exc:
+            self.logger.warning("Failed to persist utility settings (%s).", type(exc).__name__)
+
+        if self.interaction_controller is not None:
+            self.interaction_controller.context.set_utility_notification_policy(
+                dnd_enabled=parsed.dnd_enabled,
+                timer_notifications_enabled=parsed.timer_notifications_enabled,
+                focus_notifications_enabled=parsed.focus_notifications_enabled,
+            )
+        if self.break_reminder is not None:
+            self.break_reminder.apply_settings(parsed)
+        if self.utility_panel is not None:
+            self.utility_panel.sync_settings(parsed)
+        return parsed
 
     def trigger_user_interaction(
         self,
@@ -255,6 +356,11 @@ class ApplicationContext:
         if self.speech_bubble is not None and self.speech_bubble.isVisible():
             self.speech_bubble.reposition_for_anchor(self.buddy_window.geometry())
 
+    def _reposition_active_popups(self) -> None:
+        self._reposition_active_bubble()
+        if self.utility_panel is not None and self.utility_panel.isVisible():
+            self.utility_panel.reanchor_to(self.buddy_window.geometry())
+
     def _show_speech_bubble(self, text: str, duration_ms: int, category: str) -> None:
         if self.speech_bubble is None or not self.buddy_window.isVisible():
             return
@@ -280,10 +386,21 @@ class ApplicationContext:
             self.interaction_controller.context.clear_active_bubble()
 
     def _cleanup_interaction_ui(self) -> None:
+        if self.break_reminder is not None:
+            self.break_reminder.shutdown()
+        if self.focus_manager is not None:
+            self.focus_manager.shutdown()
+        if self.utility_timer is not None:
+            self.utility_timer.shutdown()
+        if self.alarm_scheduler is not None:
+            self.alarm_scheduler.shutdown()
         if self.activity_monitor is not None:
             self.activity_monitor.shutdown()
         if self.interaction_controller is not None:
             self.interaction_controller.shutdown()
+        if self.utility_panel is not None:
+            self.utility_panel.shutdown()
+            self.utility_panel.close()
         if self.interaction_menu is not None:
             self.interaction_menu.close()
         if self.speech_bubble is not None:
@@ -323,6 +440,8 @@ class ApplicationContext:
             self.interaction_controller.start()
         if self.activity_monitor is not None:
             self.activity_monitor.start()
+        if self.break_reminder is not None:
+            self.break_reminder.start()
         if persist:
             self.persist_setting("buddy_visible", True)
         else:
@@ -333,6 +452,10 @@ class ApplicationContext:
         """Hide the floating buddy window and pause animation timers to save resources."""
         if self.activity_monitor is not None:
             self.activity_monitor.stop()
+        if self.break_reminder is not None:
+            self.break_reminder.stop()
+        if self.utility_panel is not None and self.utility_panel.isVisible():
+            self.utility_panel.dismiss()
         if self.interaction_menu is not None and self.interaction_menu.isVisible():
             self.interaction_menu.dismiss()
         if self.speech_bubble is not None and self.speech_bubble.isVisible():
@@ -363,6 +486,8 @@ class ApplicationContext:
             self.speech_bubble.set_always_on_top(desired)
         if self.interaction_menu is not None:
             self.interaction_menu.set_always_on_top(desired)
+        if self.utility_panel is not None:
+            self.utility_panel.set_always_on_top(desired)
         self.persist_setting("always_on_top", desired)
         self.logger.info("Buddy always_on_top set to %s.", desired)
 
@@ -518,6 +643,12 @@ def initialize_application(
         enabled=activity_settings.return_greeting_enabled,
         cooldown_seconds=activity_settings.return_greeting_cooldown_seconds,
     )
+    utility_settings = parse_utility_settings(settings, app_logger=app_logger)
+    interaction_context.set_utility_notification_policy(
+        dnd_enabled=utility_settings.dnd_enabled,
+        timer_notifications_enabled=utility_settings.timer_notifications_enabled,
+        focus_notifications_enabled=utility_settings.focus_notifications_enabled,
+    )
     interaction_controller = InteractionController(
         animation_controller,
         personality_profile=personality_profile,
@@ -534,6 +665,15 @@ def initialize_application(
         activity_settings,
         is_interaction_busy_fn=interaction_controller.is_busy_with_user,
     )
+    utility_timer = CountdownTimer()
+    alarm_scheduler = AlarmScheduler()
+    focus_manager = FocusSessionManager()
+    break_reminder = BreakReminderManager(
+        utility_settings,
+        is_focus_active_fn=lambda: focus_manager.is_in_focus_work,
+        is_cooldown_active_fn=interaction_context.is_proactive_cooldown_active,
+    )
+    task_manager = TaskManager(app_data_dir=resolved_data_dir)
     speech_bubble = SpeechBubble(
         always_on_top=always_on_top,
         screens_provider=screens_provider,
@@ -541,6 +681,17 @@ def initialize_application(
     interaction_menu = BuddyInteractionMenu(
         buddy_display_name=profile.character_display_name,
         conversation_choices=interaction_controller.conversation_choices(),
+        always_on_top=always_on_top,
+        screens_provider=screens_provider,
+    )
+    utility_panel = BuddyUtilityPanel(
+        timer=utility_timer,
+        alarm_scheduler=alarm_scheduler,
+        focus_manager=focus_manager,
+        break_manager=break_reminder,
+        task_manager=task_manager,
+        utility_settings=utility_settings,
+        buddy_display_name=profile.character_display_name,
         always_on_top=always_on_top,
         screens_provider=screens_provider,
     )
@@ -559,6 +710,13 @@ def initialize_application(
         interaction_menu=interaction_menu,
         activity_monitor=activity_monitor,
         activity_state_manager=activity_state_manager,
+        utility_timer=utility_timer,
+        alarm_scheduler=alarm_scheduler,
+        focus_manager=focus_manager,
+        break_reminder=break_reminder,
+        task_manager=task_manager,
+        utility_panel=utility_panel,
+        utility_settings=utility_settings,
     )
 
     buddy_window.position_changed.connect(
@@ -566,13 +724,16 @@ def initialize_application(
     )
     buddy_window.clicked.connect(lambda _pt: context.open_interaction_menu())
     buddy_window.drag_state_changed.connect(context._on_drag_state_changed)
-    buddy_window.moved.connect(lambda _x, _y: context._reposition_active_bubble())
+    buddy_window.moved.connect(lambda _x, _y: context._reposition_active_popups())
     buddy_window.closed.connect(context._cleanup_interaction_ui)
     buddy_window.closed.connect(lambda: context.persist_buddy_position())
 
     interaction_menu.interaction_requested.connect(context.trigger_user_interaction)
+    interaction_menu.utility_requested.connect(context.open_utility_panel)
     interaction_menu.conversation_opened.connect(interaction_controller.start_conversation)
     interaction_menu.menu_closed.connect(context._on_interaction_menu_closed)
+    utility_panel.utility_settings_updated.connect(context.update_utility_settings)
+
     interaction_controller.bubble_requested.connect(context._show_speech_bubble)
     interaction_controller.bubble_dismiss_requested.connect(
         lambda: speech_bubble.hide_bubble(animated=False)
@@ -584,8 +745,64 @@ def initialize_application(
     activity_state_manager.activity_state_changed.connect(
         interaction_controller.handle_activity_state_change
     )
+    activity_state_manager.activity_state_changed.connect(break_reminder.set_activity_state)
     activity_state_manager.sleep_requested.connect(interaction_controller.handle_activity_sleep)
     activity_state_manager.wake_requested.connect(interaction_controller.handle_activity_wake)
+
+    utility_timer.state_changed.connect(context._on_utility_timer_state_changed)
+    utility_timer.completed.connect(
+        lambda _label: context.trigger_utility_reaction(
+            InteractionCategory.UTILITY_TIMER_DONE, force=True
+        )
+    )
+    alarm_scheduler.alarm_triggered.connect(
+        lambda _entry: context.trigger_utility_reaction(
+            InteractionCategory.UTILITY_ALARM_DONE, force=True
+        )
+    )
+    focus_manager.focus_started.connect(
+        lambda _preset: context.trigger_utility_reaction(
+            InteractionCategory.UTILITY_FOCUS_START,
+            source=InteractionSource.USER,
+            force=False,
+        )
+    )
+    focus_manager.focus_encouragement_due.connect(
+        lambda: context.trigger_utility_reaction(
+            InteractionCategory.BUDDY_INITIATED,
+            source=InteractionSource.BUDDY_INITIATED,
+            force=False,
+        )
+    )
+    focus_manager.focus_completed.connect(
+        lambda _count: context.trigger_utility_reaction(
+            InteractionCategory.UTILITY_FOCUS_DONE, force=True
+        )
+    )
+    focus_manager.break_started.connect(
+        lambda _mins: context.trigger_utility_reaction(
+            InteractionCategory.UTILITY_BREAK_START, force=True
+        )
+    )
+    focus_manager.break_completed.connect(
+        lambda: context.trigger_utility_reaction(
+            InteractionCategory.UTILITY_BREAK_DONE, force=True
+        )
+    )
+    break_reminder.reminder_triggered.connect(
+        lambda _payload: context.trigger_utility_reaction(
+            InteractionCategory.UTILITY_BREAK_REMINDER,
+            source=InteractionSource.BUDDY_INITIATED,
+            force=True,
+        )
+    )
+    task_manager.task_completed.connect(
+        lambda _item: context.trigger_utility_reaction(
+            InteractionCategory.UTILITY_TASK_COMPLETE,
+            source=InteractionSource.USER,
+            force=False,
+        )
+    )
 
     return context
 

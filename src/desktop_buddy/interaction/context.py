@@ -106,6 +106,9 @@ class InteractionContextManager:
         self._return_greeting_enabled: bool = True
         self._return_greeting_cooldown_seconds: float = 180.0
         self._last_return_greeting_at: float | None = None
+        self._dnd_enabled: bool = False
+        self._timer_notifications_enabled: bool = True
+        self._focus_notifications_enabled: bool = True
 
     @property
     def user_name(self) -> str:
@@ -228,6 +231,56 @@ class InteractionContextManager:
         self._active_bubble_category = None
         self._active_bubble_expires_at = 0.0
 
+    def set_utility_notification_policy(
+        self,
+        *,
+        dnd_enabled: bool | None = None,
+        timer_notifications_enabled: bool | None = None,
+        focus_notifications_enabled: bool | None = None,
+    ) -> None:
+        """Configure Phase 07 DND and utility notification preferences."""
+        if dnd_enabled is not None:
+            self._dnd_enabled = bool(dnd_enabled)
+        if timer_notifications_enabled is not None:
+            self._timer_notifications_enabled = bool(timer_notifications_enabled)
+        if focus_notifications_enabled is not None:
+            self._focus_notifications_enabled = bool(focus_notifications_enabled)
+
+    @property
+    def dnd_enabled(self) -> bool:
+        """Return True when Do Not Disturb mode is active."""
+        return self._dnd_enabled
+
+    def allows_utility_bubble(self, category: InteractionCategory) -> bool:
+        """Determine whether utility category may show a speech bubble respecting DND & toggles."""
+        if self._dnd_enabled:
+            return False
+        if category in {
+            InteractionCategory.UTILITY_TIMER_DONE,
+            InteractionCategory.UTILITY_ALARM_DONE,
+            InteractionCategory.UTILITY_TIMER_START,
+        }:
+            return self._timer_notifications_enabled
+        if category in {
+            InteractionCategory.UTILITY_FOCUS_START,
+            InteractionCategory.UTILITY_FOCUS_DONE,
+            InteractionCategory.UTILITY_BREAK_START,
+            InteractionCategory.UTILITY_BREAK_DONE,
+        }:
+            return self._focus_notifications_enabled
+        return True
+
+    def is_proactive_cooldown_active(self) -> bool:
+        """Return True while currently speaking or inside proactive/dismissal cooldown."""
+        if self.is_speaking():
+            return True
+        if self.is_suppressed(InteractionCategory.BUDDY_INITIATED.value):
+            return True
+        last_pro = self._last_category_at.get(InteractionCategory.BUDDY_INITIATED.value)
+        if last_pro is not None and (self._monotonic() - last_pro) < min(30.0, self.policy.proactive_cooldown_seconds):
+            return True
+        return False
+
     def is_speaking(self) -> bool:
         """Return True while a speech bubble is actively being shown."""
         return self.active_bubble_category is not None
@@ -258,6 +311,8 @@ class InteractionContextManager:
         if category == InteractionCategory.BUDDY_INITIATED:
             if not policy.proactive_enabled:
                 return False, "proactive_disabled", 0.0
+            if self._dnd_enabled:
+                return False, "dnd", 0.0
             if not self._buddy_visible or self._onboarding_active:
                 return False, "buddy_inactive", 0.0
             if self._user_activity_state == "extended_inactive":

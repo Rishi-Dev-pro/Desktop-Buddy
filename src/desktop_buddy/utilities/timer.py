@@ -275,6 +275,11 @@ class AlarmScheduler(QObject):
         items = [a for a in self._alarms.values() if a.active and not a.fired]
         return tuple(sorted(items, key=lambda a: a.trigger_wall_epoch))
 
+    def pending_alarms(self) -> tuple[AlarmEntry, ...]:
+        """Return fired alarms awaiting user dismissal ordered by trigger time."""
+        items = [a for a in self._alarms.values() if a.fired and not a.dismissed]
+        return tuple(sorted(items, key=lambda a: a.trigger_wall_epoch))
+
     def schedule_duration_alarm(
         self,
         duration_seconds: float,

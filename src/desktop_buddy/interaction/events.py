@@ -25,6 +25,15 @@ class InteractionCategory(StrEnum):
     BUDDY_INITIATED = "buddy_initiated"
     ACTIVITY_SLEEP = "activity_sleep"
     USER_RETURNED = "user_returned"
+    UTILITY_TIMER_START = "utility_timer_start"
+    UTILITY_TIMER_DONE = "utility_timer_done"
+    UTILITY_ALARM_DONE = "utility_alarm_done"
+    UTILITY_FOCUS_START = "utility_focus_start"
+    UTILITY_FOCUS_DONE = "utility_focus_done"
+    UTILITY_BREAK_START = "utility_break_start"
+    UTILITY_BREAK_DONE = "utility_break_done"
+    UTILITY_BREAK_REMINDER = "utility_break_reminder"
+    UTILITY_TASK_COMPLETE = "utility_task_complete"
     DISMISS = "dismiss"
 
 

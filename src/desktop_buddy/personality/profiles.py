@@ -116,6 +116,48 @@ MOCHI_PERSONALITY_PROFILE = PersonalityProfile(
             "Nap complete! Nice to see you back, {user_or_friend}!",
             "Ear wiggle! Did you have a good little break?",
         ),
+        "utility_timer_start": (
+            "Okay! I'll keep track of the time.",
+            "Got it, {user_or_friend}! Watching the clock for you.",
+            "Timer is ticking! Focus softly or relax, I've got this.",
+        ),
+        "utility_timer_done": (
+            "Time's up! You did great.",
+            "Ding ding! Timer finished, {user_or_friend}!",
+            "All done! Checking back in right on time.",
+        ),
+        "utility_alarm_done": (
+            "Ding ding! Time for your alarm reminder!",
+            "Friendly ping, {user_or_friend}! Your alarm just went off!",
+        ),
+        "utility_focus_start": (
+            "Let's concentrate together!",
+            "Cozy focus mode on, {user_or_friend}. You've got this!",
+            "Quietly cheering you on for this focus round!",
+        ),
+        "utility_focus_done": (
+            "Wonderful work! Let's take a break.",
+            "You did it! Time for a little break, {user_or_friend}.",
+            "Starry eyes!! Round complete — stretch those shoulders!",
+        ),
+        "utility_break_start": (
+            "Break time! Rest your eyes for a bit.",
+            "Deep breath, {user_or_friend}! Enjoy your mini break.",
+        ),
+        "utility_break_done": (
+            "Break finished! Ready for another focus session?",
+            "Feeling refreshed, {user_or_friend}? Say the word to go again!",
+        ),
+        "utility_break_reminder": (
+            "Hey! You've been working for a while. Let's stretch a little.",
+            "Gentle nudge, {user_or_friend} — sip some water and blink away from the screen!",
+            "Paws up for a quick posture check and shoulder stretch!",
+        ),
+        "utility_task_complete": (
+            "One more thing done! You're making progress.",
+            "Yay!! Checked that right off, {user_or_friend}!",
+            "Little victory dance for finishing that task!",
+        ),
     },
 )
 
@@ -164,6 +206,15 @@ def build_generic_personality_profile(
                 "Welcome back, {user_or_friend}!",
                 "Good to see you again!",
             ),
+            "utility_timer_start": ("Timer started — I'll keep watch!",),
+            "utility_timer_done": ("Time's up, {user_or_friend}!",),
+            "utility_alarm_done": ("Alarm reminder going off!",),
+            "utility_focus_start": ("Starting a focus round together!",),
+            "utility_focus_done": ("Focus session complete! Great job!",),
+            "utility_break_start": ("Enjoy your break, {user_or_friend}!",),
+            "utility_break_done": ("Break complete — ready when you are!",),
+            "utility_break_reminder": ("Time for a quick stretch and eye rest!",),
+            "utility_task_complete": ("Nice job finishing that task!",),
         },
     )
 
