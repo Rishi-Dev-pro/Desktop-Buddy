@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-**Phase 05 — Interaction & Personality Engine** (Complete)
+**Phase 06 — Keyboard & Activity Synchronization** (Complete)
 
 ## Completed Tasks
 
@@ -59,27 +59,34 @@
   - Wired `BuddyWindow` (`clicked`, `drag_state_changed`, `moved`) and `ApplicationContext` lifecycle hooks (repositioning bubbles during drag, dismissing menus cleanly on drag/hide, honoring `always_on_top` across popups, updating profile after onboarding Finish).
 - [x] Added Phase 05 test suites (`tests/test_personality.py`, `tests/test_interaction_engine.py`, `tests/test_speech_bubble.py`, and `tests/test_interaction_ui.py`).
 
+### Phase 06 — Keyboard & Activity Synchronization
+- [x] **Privacy-preserving OS activity detection (`src/desktop_buddy/activity/`):**
+  - Implemented Win32 `get_os_idle_seconds()` (`platform_idle.py`) using `user32.GetLastInputInfo` + `kernel32.GetTickCount` with 32-bit wraparound safety and zero keylogging, hooks, key codes, coordinates, window titles, or clipboard inspection.
+  - Implemented single-timer `ActivityMonitor` (`monitor.py`) with startup stale-idle offset anchoring, configurable polling (`2000ms` default), dynamic enable/disable switch, and clean shutdown.
+  - Implemented `ActivitySettings` + `parse_activity_settings()` (`config.py`) and `ActivityStateManager` (`state_manager.py`) managing `disabled`, `active_working`, `short_inactive`, and `extended_inactive` transitions with hysteresis and busy-interaction deferral.
+- [x] **Workflow-synchronized sleep, wake & settings (`src/desktop_buddy/interaction/`, `personality/`, `core/`):**
+  - Added `ACTIVITY_SLEEP` (`sleeping`, silent) and `USER_RETURNED` (`happy`/`excited`, cooldown-gated greeting) in `events.py`, `emotions.py`, `context.py`, `controller.py`, and Mochi's personality templates (`profiles.py`), while suppressing proactive check-ins during extended inactivity and keeping quiet mode calm (`idle`, no unsolicited bubble).
+  - Synced `SpeechBubble.cleared` with `InteractionContextManager` and integrated `ActivityMonitor`/`ActivityStateManager` into `core/constants.py` and `core/application.py` (`set_activity_awareness_enabled()`, `update_activity_settings()`, pause on hide, clean exit shutdown).
+- [x] Added Phase 06 automated test suites (`tests/test_activity_monitor.py`, `tests/test_activity_state.py`, `tests/test_activity_sync.py`) and documented results in `PHASE_06_PROGRESS.md`.
+
 ## Pending Tasks
 
-- [ ] Phase 06+: Keyboard & activity synchronization, companion utilities/timers, character collection & custom imports, settings UI, Windows startup registration, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 05).
+- [ ] Phase 07+: Companion utilities/timers, character collection & custom imports, dedicated Settings UI, system tray integration, Windows OS startup registration, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 06).
 
 ## Automated Test Results
 
 - `python -m compileall -q src tests scripts`: **passed**.
-- `python -m pytest`: **83 passed** (`test_animation_controller.py`: 5, `test_animation_player.py`: 5, `test_application.py`: 16, `test_buddy_window.py`: 6, `test_characters.py`: 6, `test_config.py`: 7, `test_interaction_engine.py`: 5, `test_interaction_ui.py`: 5, `test_logging.py`: 4, `test_onboarding_flow.py`: 3, `test_onboarding_profile.py`: 5, `test_personality.py`: 2, `test_positioning.py`: 9, `test_renderer.py`: 2, `test_speech_bubble.py`: 3) in Qt `offscreen` mode using isolated `tmp_path` directories.
+- `python -m pytest`: **89 passed** (`test_activity_monitor.py`: 1, `test_activity_state.py`: 2, `test_activity_sync.py`: 3, `test_animation_controller.py`: 5, `test_animation_player.py`: 5, `test_application.py`: 16, `test_buddy_window.py`: 6, `test_characters.py`: 6, `test_config.py`: 7, `test_interaction_engine.py`: 5, `test_interaction_ui.py`: 5, `test_logging.py`: 4, `test_onboarding_flow.py`: 3, `test_onboarding_profile.py`: 5, `test_personality.py`: 2, `test_positioning.py`: 9, `test_renderer.py`: 2, `test_speech_bubble.py`: 3) in Qt `offscreen` mode using isolated `tmp_path` directories.
 - `%LOCALAPPDATA%/DesktopBuddy` remained untouched during automated tests.
 
 ## Live Windows Verification Results & Limitations
 
-- Verified Phase 03/04 under live Windows QPA (`windows`) and re-verified Phase 05 interaction & personality features end-to-end under live `windows` QPA on `\\.\DISPLAY1` (`1536x816` available work area, `1.25` DPR):
-  - Clicking `BuddyWindow` opened `BuddyInteractionMenu` (`245x226` DPR grab) cleanly inside primary monitor bounds (`WS_EX_TOPMOST`) without covering Mochi.
-  - Selecting `Pet` triggered `happy` expression + wrapped `SpeechBubble` (`201x80` DPR, outer corner `alpha == 0`), varied responses on repeat (`Purrr... right behind the ears, please!` -> `Soft pat-pats! My cheeks are all warm now.`), and returned cleanly to `idle`.
-  - Opening `Talk with me...` switched Mochi into `thinking`, selecting `"Feeling down..."` triggered `sad` empathy + comfort bubble, and `Hug` triggered `excited` star-eye expression; Escape dismissed the menu cleanly and drag tethered the active bubble smoothly including flipping `below` Mochi when dragged near the top monitor edge.
-  - Bounded history persisted only meaningful turns (`['negative_share', 'hug']`, excluding `pet` spam), single menu/bubble instances were verified, and standalone `python -m desktop_buddy.main` exited with code `0` on Win32 `WM_CLOSE`.
+- Verified Phase 03–06 runtime under live Windows QPA (`windows`) on `\\.\DISPLAY1` (`1536x816` available work area, `1.25` DPR):
+  - Phase 06 live `get_os_idle_seconds()` benchmark: 1,000 `poll_once()` queries measured `20.568 ms` total (`20.57 us` per poll = ~0.001% CPU at 0.5 Hz, `1,646 bytes` peak traced allocation).
+  - Live QPA extended inactivity transitioned Mochi cleanly to `sleeping` (`mochi_sleeping.png`), return resumed cleanly to `happy` + wake bubble (`11.77 ms` transition, `"Nap complete! Nice to see you back, Jordan!"`), disabling stopped timers immediately, and standalone `python -m desktop_buddy.main` exited cleanly (`0`) on `WM_CLOSE`.
 - **Remaining Limitations:**
-  - Single physical monitor (`\\.\DISPLAY1`) attached during verification.
-  - Because this environment runs without an interactive foreground desktop (`GetForegroundWindow() == 0`), DWM desktop-wide screen capture (`grabWindow(0)`) returns black and `user32.mouse_event` cannot drive the interactive user desktop; manual interactive desktop spot-checks can be performed with `python -m desktop_buddy.main`.
+  - Single physical monitor (`\\.\DISPLAY1`) and non-interactive session (`GetForegroundWindow() == 0`); real-time physical keyboard/mouse timing on an unlocked desktop should be spot-checked manually when running `python -m desktop_buddy.main`.
 
 ## Next Phase
 
-**Phase 06** (Not Started): Keyboard & Activity Synchronization (explicitly out of scope for Phase 05).
+**Phase 07** (Not Started): Companion Utilities / Tray & Settings UI (explicitly out of scope for Phase 06).

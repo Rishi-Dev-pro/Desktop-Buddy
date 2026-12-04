@@ -9,6 +9,12 @@ D-buddy/
 │       ├── __init__.py                   # Package version and name exports
 │       ├── __main__.py                   # `python -m desktop_buddy` entry wrapper
 │       ├── main.py                       # CLI / GUI entry point (`main()`)
+│       ├── activity/
+│       │   ├── __init__.py
+│       │   ├── config.py                 # Phase 06 ActivitySettings & coercion helpers
+│       │   ├── monitor.py                # Single-QTimer privacy-safe ActivityMonitor
+│       │   ├── platform_idle.py          # Win32 GetLastInputInfo idle-time wrapper
+│       │   └── state_manager.py          # Activity state machine & hysteresis
 │       ├── animation/
 │       │   ├── __init__.py
 │       │   ├── animation_controller.py   # State machine, priority, idle fallback
@@ -71,6 +77,9 @@ D-buddy/
 │   └── preview_animations.py             # Dev-only animation state preview harness
 ├── tests/
 │   ├── conftest.py
+│   ├── test_activity_monitor.py
+│   ├── test_activity_state.py
+│   ├── test_activity_sync.py
 │   ├── test_animation_controller.py
 │   ├── test_animation_player.py
 │   ├── test_application.py
@@ -91,6 +100,7 @@ D-buddy/
 ├── requirements.txt
 ├── README.md
 ├── PROGRESS.md
+├── PHASE_06_PROGRESS.md
 ├── ARCHITECTURE.md
 └── DECISIONS.md
 ```
@@ -153,3 +163,17 @@ D-buddy/
 - `calculate_anchored_popup_position()` places popups near `BuddyWindow` inside active monitor bounds, flipping below when near the top edge.
 - `SpeechBubble` is a single-instance translucent non-activating card with word wrapping, directional anchor tail, auto-hide fade, dismiss button, and drag tethering via `BuddyWindow.moved`.
 - `BuddyInteractionMenu` opens on `BuddyWindow.clicked` (`Popup` window type auto-dismissing on outside clicks or `Escape` key), offering quick actions (`Pet`, `Hug`, `Hello`, `Play`, `Talk with me...`) and a compact conversation topic page. All interaction timers stop cleanly on `hide_buddy()`, `close_buddy()`, and app shutdown.
+
+## Phase 06 Subsystems
+
+### 1. Privacy-First OS Idle Polling (`desktop_buddy.activity.platform_idle`, `monitor`)
+- `get_os_idle_seconds()` calls Win32 `user32.GetLastInputInfo` + `kernel32.GetTickCount` using 32-bit wraparound arithmetic, returning only elapsed idle seconds since global OS HID input with zero keylogging, key codes, coordinates, window titles, or screen capture.
+- `ActivityMonitor` uses one lifecycle-managed `QTimer` (`2000ms` default), re-anchors pre-existing OS idle time at session start (`cap_stale_startup_idle`), exposes `mark_manual_activity()`, and shuts down cleanly on `hide_buddy()` and app close.
+
+### 2. Activity State Machine & Validation (`desktop_buddy.activity.state_manager`, `config`)
+- `ActivityStateManager` maps scalar idle readings into `disabled`, `active_working`, `short_inactive`, and `extended_inactive`, protecting active interactions (`is_busy_with_user()`) from sleep interruptions and distinguishing silent short pauses from extended sleep/wake transitions.
+- `parse_activity_settings()` validates and clamps booleans, poll intervals, thresholds (`extended >= short`), and wake-greeting cooldowns safely on invalid/corrupted settings.
+
+### 3. Sleep/Wake Companion Sync (`InteractionController`, `ApplicationContext`)
+- Extended inactivity transitions Mochi calmly into `sleeping` (`ACTIVITY_SLEEP`, zero bubble) and suppresses proactive check-ins; returning activity triggers `USER_RETURNED` (`happy` / `excited` + cooldown-gated return greeting, or silent `idle` in `quiet` mode).
+- `ApplicationContext` wires activity polling, `SpeechBubble.cleared`, `set_activity_awareness_enabled()`, and `update_activity_settings()`.

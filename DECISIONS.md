@@ -107,3 +107,15 @@ This document records key technical decisions across Desktop Buddy phases.
 ### 24. Non-Activating `SpeechBubble` and `Qt.Popup` Contextual Menu Near `BuddyWindow`
 - **Decision:** Implement `SpeechBubble` as a `Tool | WA_ShowWithoutActivating` window anchored cleanly outside `BuddyWindow` geometry (tethered on `BuddyWindow.moved`), and `BuddyInteractionMenu` as a `Qt.Popup` toggled on `BuddyWindow.clicked`.
 - **Rationale:** Prevents active desktop focus stealing during casual speech bubbles, ensures temporary messages never obstruct clicking or dragging Mochi, flips placement cleanly near screen borders, and leverages Qt's native outside-click + `Escape` dismissal for the contextual menu.
+
+### 25. Win32 `GetLastInputInfo` Over Low-Level Keyboard Hooks
+- **Decision:** Detect coarse desktop activity/inactivity via `user32.GetLastInputInfo` + `kernel32.GetTickCount` polled on a `2000ms` `QTimer` rather than installing `SetWindowsHookEx` global keyboard or mouse hooks.
+- **Rationale:** `GetLastInputInfo` provides a single millisecond tick timestamp of the latest HID event while making it structurally impossible to observe key codes, characters, typed passwords, mouse coordinates, or window contents, while keeping overhead at ~20.6 us per poll (~0.001% CPU) with zero elevated hooks or security risk.
+
+### 26. Session Startup Idle Offset Anchoring
+- **Decision:** When using real OS `get_os_idle_seconds()`, anchor any pre-existing idle duration `>= active_cutoff_seconds` at session start (`_startup_idle_offset`) and drop the offset once fresh user input resets OS idle time.
+- **Rationale:** Prevents Mochi from immediately falling asleep at `t=0` if Desktop Buddy starts when the OS session already had several minutes of prior idle time (or in unattended verification environments), while still entering `sleeping` reliably once `extended_inactivity_threshold_seconds` of new idleness elapses.
+
+### 27. Separating Visual Wake Transition From Return Greeting Cooldown
+- **Decision:** Always wake Mochi visually from `sleeping` on `USER_RETURNED`, while gating the optional return speech bubble separately on `return_greeting_enabled`, `interaction_preference != "quiet"`, dismissal suppression, and `return_greeting_cooldown_seconds`.
+- **Rationale:** Ensures cooldowns or quiet mode prevent repetitive wake-up bubbles without trapping Mochi permanently in `sleeping`.
