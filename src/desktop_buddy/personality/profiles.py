@@ -1,9 +1,14 @@
-"""Built-in character personality data and extensible character loader."""
+"""Built-in character personality data, custom pack inline parsing, and loader."""
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
 from desktop_buddy.core.constants import DEFAULT_BUDDY_DISPLAY_NAME, DEFAULT_CHARACTER_ID
 from desktop_buddy.personality.models import ConversationChoice, PersonalityProfile
+
+if TYPE_CHECKING:
+    from desktop_buddy.characters.models import CharacterManifest
 
 MOCHI_CONVERSATION_CHOICES: tuple[ConversationChoice, ...] = (
     ConversationChoice(
@@ -27,6 +32,87 @@ MOCHI_CONVERSATION_CHOICES: tuple[ConversationChoice, ...] = (
     ConversationChoice(
         choice_id="ask_question",
         label="Chat a little",
+        interaction_category="conversation_reply",
+        prompt_tag="question",
+    ),
+)
+
+BYTE_CONVERSATION_CHOICES: tuple[ConversationChoice, ...] = (
+    ConversationChoice(
+        choice_id="good_news",
+        label="Shipped a win!",
+        interaction_category="positive_share",
+        prompt_tag="win",
+    ),
+    ConversationChoice(
+        choice_id="rough_day",
+        label="Hit a bug...",
+        interaction_category="negative_share",
+        prompt_tag="comfort",
+    ),
+    ConversationChoice(
+        choice_id="cheer_me",
+        label="Boost focus",
+        interaction_category="encouragement",
+        prompt_tag="encourage",
+    ),
+    ConversationChoice(
+        choice_id="ask_question",
+        label="Quick byte?",
+        interaction_category="conversation_reply",
+        prompt_tag="question",
+    ),
+)
+
+BUBBLES_CONVERSATION_CHOICES: tuple[ConversationChoice, ...] = (
+    ConversationChoice(
+        choice_id="good_news",
+        label="Awesome win!!",
+        interaction_category="positive_share",
+        prompt_tag="win",
+    ),
+    ConversationChoice(
+        choice_id="rough_day",
+        label="Squishy day...",
+        interaction_category="negative_share",
+        prompt_tag="comfort",
+    ),
+    ConversationChoice(
+        choice_id="cheer_me",
+        label="Hype me up!",
+        interaction_category="encouragement",
+        prompt_tag="encourage",
+    ),
+    ConversationChoice(
+        choice_id="ask_question",
+        label="Bounce & chat!",
+        interaction_category="conversation_reply",
+        prompt_tag="question",
+    ),
+)
+
+BOO_CONVERSATION_CHOICES: tuple[ConversationChoice, ...] = (
+    ConversationChoice(
+        choice_id="good_news",
+        label="Quiet victory",
+        interaction_category="positive_share",
+        prompt_tag="win",
+    ),
+    ConversationChoice(
+        choice_id="rough_day",
+        label="Tired today...",
+        interaction_category="negative_share",
+        prompt_tag="comfort",
+    ),
+    ConversationChoice(
+        choice_id="cheer_me",
+        label="Gentle encouragement",
+        interaction_category="encouragement",
+        prompt_tag="encourage",
+    ),
+    ConversationChoice(
+        choice_id="ask_question",
+        label="Soft check-in",
         interaction_category="conversation_reply",
         prompt_tag="question",
     ),
@@ -161,19 +247,345 @@ MOCHI_PERSONALITY_PROFILE = PersonalityProfile(
     },
 )
 
+BYTE_PERSONALITY_PROFILE = PersonalityProfile(
+    character_id="byte",
+    default_display_name="Byte",
+    traits=("clever", "curious", "witty", "helpful", "task-oriented"),
+    tone_summary="Short, crisp, playfully nerdy robot who loves clean workflows, timers, and completed tasks.",
+    proactive_frequency_multiplier=0.85,
+    conversation_choices=BYTE_CONVERSATION_CHOICES,
+    responses_by_category={
+        "greeting": (
+            "Boot sequence complete. Hey, {user_or_friend}!",
+            "Systems green! Ready to build something cool?",
+            "Ping! {buddy_name} online and standing by.",
+            "Oh, hi {user_or_friend}! Signal strength: 100%.",
+        ),
+        "pet": (
+            "*happy beep* Chassis temperature rising cleanly.",
+            "Careful, head-pats recalibrate my curiosity sensors!",
+            "01110111... Wait, that's robot for thanks, {user_or_friend}!",
+        ),
+        "hug": (
+            "Hug detected. Power banks topped up to 100%!",
+            "*whirrs warmly* Cozy thermal transfer accepted, {user_or_friend}.",
+            "Affirmative! Executing tight companion hug protocol.",
+        ),
+        "play": (
+            "Bloop! Catch the cursor if you can!",
+            "*antenna ping* Want a quick mental reset?",
+            "Mini-game: blink twice and drop your shoulders.",
+        ),
+        "compliment": (
+            "Diagnostics agree: you're pretty sharp yourself, {user_or_friend}.",
+            "Oh! My LEDs just brightened 14%.",
+        ),
+        "encouragement": (
+            "Break big problems into tiny functions, {user_or_friend}.",
+            "One clean commit or step at a time — momentum builds fast.",
+            "Debugging is just curiosity with patience. Keep going!",
+        ),
+        "conversation_start": (
+            "Sensors tuned. What are we analyzing, {user_or_friend}?",
+            "Input ready! Pick a prompt below.",
+        ),
+        "conversation_reply": (
+            "Fun byte: 20 minutes of clean focus beats two hours of multitasking.",
+            "Pop quiz, {user_or_friend}: coffee, tea, or pure willpower right now?",
+            "Have you closed five tabs you don't need today? Feels oddly freeing!",
+        ),
+        "positive_share": (
+            "BUILD PASSED!! Nicely done, {user_or_friend}!",
+            "Telemetry spikes to awesome!! Log that win cleanly!",
+        ),
+        "negative_share": (
+            "Even solid systems hit edge cases, {user_or_friend}. Pause and breathe.",
+            "Stepping away for three minutes clears stubborn mental loops.",
+        ),
+        "buddy_initiated": (
+            "Quick telemetry check: posture upright and water within reach?",
+            "Minimal interrupt: just cheering quietly for your current task.",
+            "Antenna ping! Curious what you're tackling next.",
+        ),
+        "click": (
+            "Online, {user_or_friend}.",
+            "Listening.",
+        ),
+        "user_returned": (
+            "Welcome back, {user_or_friend}! Resuming companion telemetry.",
+            "Display awake! Hope your away-time recharged nicely.",
+        ),
+        "utility_timer_start": (
+            "Clock synced. Countdown running accurately.",
+            "Timer armed, {user_or_friend} — zero dropped ticks.",
+        ),
+        "utility_timer_done": (
+            "Beep beep! Precision countdown reached zero.",
+            "Alert: your timer completed right on schedule!",
+        ),
+        "utility_alarm_done": (
+            "Alarm interrupt fired cleanly, {user_or_friend}!",
+            "Ping! Scheduled reminder just triggered.",
+        ),
+        "utility_focus_start": (
+            "Focus sprint locked in! Notifications minimized.",
+            "Deep work kernel engaged, {user_or_friend}. Let's ship!",
+        ),
+        "utility_focus_done": (
+            "Sprint complete! Metrics look awesome, {user_or_friend}.",
+            "Cycle finished! Time to step back and cool the CPU.",
+        ),
+        "utility_break_start": (
+            "Maintenance break initiated! Look 20 feet away briefly.",
+            "Cooldown mode active — relax your eyes, {user_or_friend}.",
+        ),
+        "utility_break_done": (
+            "Maintenance complete! Ready to spin up another sprint?",
+            "Back to peak efficiency whenever you say go!",
+        ),
+        "utility_break_reminder": (
+            "Ergonomic ping: continuous uptime detected. Stretch briefly!",
+            "Hey {user_or_friend}, hydrate and roll your shoulders for 30s.",
+        ),
+        "utility_task_complete": (
+            "Task marked TRUE! Queue looking cleaner already, {user_or_friend}.",
+            "Checkbox ticked! Micro-dopamine compiled cleanly.",
+        ),
+    },
+)
+
+BUBBLES_PERSONALITY_PROFILE = PersonalityProfile(
+    character_id="bubbles",
+    default_display_name="Bubbles",
+    traits=("energetic", "cheerful", "playful", "celebratory", "bouncy"),
+    tone_summary="Super bouncy, bubbly, upbeat slime companion who turns every tiny win into confetti.",
+    proactive_frequency_multiplier=1.15,
+    conversation_choices=BUBBLES_CONVERSATION_CHOICES,
+    responses_by_category={
+        "greeting": (
+            "SPLASH! Hiiii {user_or_friend}!!",
+            "Boing boing! So stoked to bounce with you today!",
+            "Yay!! {buddy_name} is all shiny and ready to hang out!!",
+            "Heyyy {user_or_friend}!! What fun stuff are we doing?!",
+        ),
+        "pet": (
+            "Squishy!! Hehe, I wobble like jelly!",
+            "Pop-pop!! That feels SO bubbly and nice!",
+            "Boing!! Extra sparkle shine activated!",
+        ),
+        "hug": (
+            "GIGA SQUISH HUG!! Look at all these hearts, {user_or_friend}!!",
+            "Squeeze!! Careful, I'm super bouncy today!!",
+            "Best hug EVER!! 100/10 squish factor!!",
+        ),
+        "play": (
+            "BOING!! Watch me bounce higher than a soda bubble!!",
+            "Catch a soap bubble!! *pop pop pop*",
+            "Wiggle break time!! Let's shake out the sillies, {user_or_friend}!",
+        ),
+        "compliment": (
+            "WHEEE!! You think I'm glossy?! Wait till you see my mega bounce!!",
+            "Aww shucks!! You shine pretty bright too, {user_or_friend}!!",
+        ),
+        "encouragement": (
+            "YOU GOT THIS!! One splashy leap at a time, {user_or_friend}!!",
+            "Big momentum incoming!! I'm cheering with ALL my bubbles!!",
+            "Don't sweat it — bounce right back! You're doing awesome!!",
+        ),
+        "conversation_start": (
+            "Ooh ooh! Tell {buddy_name} EVERYTHING!!",
+            "Yay chat time! Pick one — I'm bouncing with excitement!",
+        ),
+        "conversation_reply": (
+            "Ooh! If you could turn into a fruit-flavored gummy today, which flavor?!",
+            "Quick splash check: have you taken a big sip of water lately, {user_or_friend}?!",
+            "Let's celebrate ONE tiny win you had already today!! What was it?!",
+        ),
+        "positive_share": (
+            "YEEEEHAW!! CONFETTI BUBBLES EVERYWHERE!! WAY TO GO!!",
+            "BOING BOING BOING!! That win is HUGE, {user_or_friend}!!",
+        ),
+        "negative_share": (
+            "Aww, {user_or_friend}... sending you the softest, squishiest puddle hug.",
+            "Even bouncy slimes flatten out on hard days. Rest right here with me!",
+        ),
+        "buddy_initiated": (
+            "Blub blub! Just bouncing by to say hi!!",
+            "Tiny confetti cheer from {buddy_name} — you're doing great!!",
+            "Pop! Want a super quick playful wiggle break?",
+        ),
+        "click": (
+            "Boing! Yes, {user_or_friend}?!",
+            "Pop! Here!!",
+        ),
+        "user_returned": (
+            "SPLASH!! You're BACK, {user_or_friend}!! Missed you!!",
+            "Boing!! Ready for awesome round two?!",
+        ),
+        "utility_timer_start": (
+            "Zoom zoom! Counting down with shiny bubbles!",
+            "Gotcha, {user_or_friend}! Timer rolling!!",
+        ),
+        "utility_timer_done": (
+            "POP!! DING DING!! Timer finished, {user_or_friend}!!",
+            "Time's up!! Hope you crushed it!!",
+        ),
+        "utility_alarm_done": (
+            "BOING BOING!! Alarm time, {user_or_friend}!!",
+            "Ring-a-ding bubble alarm!! Here's your nudge!!",
+        ),
+        "utility_focus_start": (
+            "Super focus splash!! Let's rock this round together!!",
+            "Focusing hard! I'll keep quiet and cheer at the finish line!",
+        ),
+        "utility_focus_done": (
+            "WOOHOO!! FOCUS ROUND CRUSHED!! Bubble party time!!",
+            "High five, {user_or_friend}!! Break time earned 100%!!",
+        ),
+        "utility_break_start": (
+            "Wiggle break!! Drink water and stretch your arms up high!!",
+            "Yay, mini rest time!! Shake out those wrists, {user_or_friend}!",
+        ),
+        "utility_break_done": (
+            "Splash!! Feeling recharged?! Let's hop back in whenever you're ready!",
+            "Break complete! High energy ready whenever you are!",
+        ),
+        "utility_break_reminder": (
+            "Boing!! You've focused so hard — take a tiny splash break and stretch!!",
+            "Hey hey {user_or_friend}! Screen pause + water sip time!!",
+        ),
+        "utility_task_complete": (
+            "BOOM!! TASK DONE!! Adding confetti stars!!",
+            "Look at {user_or_friend} checking boxes like a champ!!",
+        ),
+    },
+)
+
+BOO_PERSONALITY_PROFILE = PersonalityProfile(
+    character_id="boo",
+    default_display_name="Boo",
+    traits=("calm", "quiet", "soft-spoken", "gentle", "comforting"),
+    tone_summary="Soft-spoken, peaceful moonlight ghost offering gentle encouragement with zero pressure.",
+    proactive_frequency_multiplier=0.45,
+    emotion_overrides={
+        "hug": "happy",
+        "positive_share": "happy",
+        "utility_focus_done": "happy",
+        "utility_timer_done": "happy",
+    },
+    conversation_choices=BOO_CONVERSATION_CHOICES,
+    responses_by_category={
+        "greeting": (
+            "Oh... hello gently, {user_or_friend}.",
+            "Floating quietly beside you whenever you want company.",
+            "Peaceful greetings from {buddy_name}.",
+            "Hi, {user_or_friend}. Glad it's calm here with you.",
+        ),
+        "pet": (
+            "*soft float* Oh, that's very gentle... thank you.",
+            "Like passing through a warm cloud... cozy.",
+            "Hmm... calm head-pats are the best, {user_or_friend}.",
+        ),
+        "hug": (
+            "A soft mist-warm hug back, {user_or_friend}.",
+            "Resting quietly here with you for a moment.",
+            "Thank you... sending gentle calm right back.",
+        ),
+        "play": (
+            "*softly drifts left and right* Boo... gently!",
+            "Watch me spin once like a little snowflake...",
+            "Peek... okay, that was a quiet game.",
+        ),
+        "compliment": (
+            "*turns pale lavender* Oh... you're too kind, {user_or_friend}.",
+            "Thank you... I'm glad to bring calm to your corner.",
+        ),
+        "encouragement": (
+            "No hurry, {user_or_friend}. Steady and gentle still gets there.",
+            "Breathe softly. You only need to handle this single step.",
+            "Floating calmly right here while you work through it.",
+        ),
+        "conversation_start": (
+            "I'm listening quietly, {user_or_friend}...",
+            "Take your time. Whatever you feel like sharing.",
+        ),
+        "conversation_reply": (
+            "Have your shoulders crept up near your ears? Let's drop them gently.",
+            "Soft reminder, {user_or_friend}: dim screens and slow breaths help calm tired eyes.",
+            "It's okay to move at a quiet pace today.",
+        ),
+        "positive_share": (
+            "Oh... I'm quietly glowing for you, {user_or_friend}. Well done.",
+            "What a peaceful little triumph. Savour it softly.",
+        ),
+        "negative_share": (
+            "It sounds heavy, {user_or_friend}. Just drift and breathe gently for a moment.",
+            "No need to pretend everything's bright right now. I'm right here.",
+        ),
+        "buddy_initiated": (
+            "*quiet sigh* Just reminding you not to forget a sip of water.",
+            "Drifting softly beside you... hope your afternoon feels unhurried.",
+        ),
+        "click": (
+            "Hm? Right here, {user_or_friend}.",
+            "Listening softly...",
+        ),
+        "user_returned": (
+            "Welcome back softly, {user_or_friend}. No rush.",
+            "Oh, hi again. Quietly glad to see you.",
+        ),
+        "utility_timer_start": (
+            "Watching the quiet minutes drift by for you.",
+            "Timer set softly, {user_or_friend}. Rest easy.",
+        ),
+        "utility_timer_done": (
+            "Time arrived quietly, {user_or_friend}. All finished.",
+            "Soft chime... your timer has ended.",
+        ),
+        "utility_alarm_done": (
+            "Gentle reminder — your alarm time is here.",
+            "Softly waking up to share your scheduled alarm, {user_or_friend}.",
+        ),
+        "utility_focus_start": (
+            "Entering quiet concentration together... zero noise.",
+            "Soft focus, {user_or_friend}. Calm waters ahead.",
+        ),
+        "utility_focus_done": (
+            "Focus hour complete... thank you for sticking with it calmly.",
+            "Well done, {user_or_friend}. Let your mind drift for a short rest.",
+        ),
+        "utility_break_start": (
+            "Soft break time. Unfocus your gaze and relax.",
+            "Drifting into rest for a few quiet minutes.",
+        ),
+        "utility_break_done": (
+            "Rest complete whenever you feel ready to return.",
+            "Calmly refreshed, {user_or_friend}?",
+        ),
+        "utility_break_reminder": (
+            "Quiet suggestion, {user_or_friend}: maybe blink slowly and rest your hands briefly.",
+            "You've been working steadily... a peaceful 5-minute pause might feel lovely.",
+        ),
+        "utility_task_complete": (
+            "Another gentle checkmark done. Quiet progress.",
+            "One less weight on the list, {user_or_friend}. Nicely done.",
+        ),
+    },
+)
+
 
 def build_generic_personality_profile(
     character_id: str,
     *,
     display_name: str | None = None,
 ) -> PersonalityProfile:
-    """Create a safe character-independent fallback profile for future characters."""
+    """Create a safe character-independent fallback profile for custom characters."""
     resolved_name = (display_name or "").strip() or "Buddy"
     return PersonalityProfile(
         character_id=character_id,
         default_display_name=resolved_name,
         traits=("friendly", "calm", "supportive"),
-        tone_summary="Friendly generic companion tone.",
+        tone_summary="Friendly companion tone.",
         conversation_choices=MOCHI_CONVERSATION_CHOICES,
         responses_by_category={
             "greeting": (
@@ -221,6 +633,9 @@ def build_generic_personality_profile(
 
 _PERSONALITY_REGISTRY: dict[str, PersonalityProfile] = {
     MOCHI_PERSONALITY_PROFILE.character_id: MOCHI_PERSONALITY_PROFILE,
+    BYTE_PERSONALITY_PROFILE.character_id: BYTE_PERSONALITY_PROFILE,
+    BUBBLES_PERSONALITY_PROFILE.character_id: BUBBLES_PERSONALITY_PROFILE,
+    BOO_PERSONALITY_PROFILE.character_id: BOO_PERSONALITY_PROFILE,
 }
 
 
@@ -228,12 +643,44 @@ def load_personality_profile(
     character_id: str,
     *,
     display_name: str | None = None,
+    manifest: CharacterManifest | None = None,
     extra_profiles: dict[str, PersonalityProfile] | None = None,
 ) -> PersonalityProfile:
-    """Load the personality profile matching ``character_id`` cleanly."""
+    """Load built-in or validated manifest personality cleanly with safe category fallbacks."""
     normalized = str(character_id or "").strip() or DEFAULT_CHARACTER_ID
     if extra_profiles and normalized in extra_profiles:
         return extra_profiles[normalized]
     if normalized in _PERSONALITY_REGISTRY:
         return _PERSONALITY_REGISTRY[normalized]
-    return build_generic_personality_profile(normalized, display_name=display_name)
+
+    base = _PERSONALITY_REGISTRY.get(
+        (manifest.personality_profile_id or "").strip() if manifest and manifest.personality_profile_id else "",
+        build_generic_personality_profile(
+            normalized,
+            display_name=display_name or (manifest.display_name if manifest else None),
+        ),
+    )
+
+    if manifest is None or not manifest.inline_personality:
+        return base
+
+    inline: dict[str, Any] = manifest.inline_personality
+    merged_responses = dict(base.responses_by_category)
+    inline_responses = inline.get("responses")
+    if isinstance(inline_responses, dict):
+        for cat, lines in inline_responses.items():
+            if lines:
+                merged_responses[cat] = tuple(lines)
+
+    return PersonalityProfile(
+        character_id=normalized,
+        default_display_name=(display_name or manifest.display_name).strip() or base.default_display_name,
+        traits=tuple(inline.get("traits") or base.traits),
+        tone_summary=str(inline.get("tone_summary") or base.tone_summary),
+        responses_by_category=merged_responses,
+        conversation_choices=base.conversation_choices,
+        emotion_overrides=dict(base.emotion_overrides),
+        proactive_frequency_multiplier=float(
+            inline.get("proactive_frequency_multiplier", base.proactive_frequency_multiplier)
+        ),
+    )

@@ -5,7 +5,11 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from desktop_buddy.animation.animation_state import AnimationState, normalize_animation_state
+from desktop_buddy.animation.animation_state import (
+    AnimationState,
+    normalize_animation_state,
+    resolve_fallback_state,
+)
 from desktop_buddy.interaction.events import InteractionCategory
 
 
@@ -36,9 +40,8 @@ EMOTION_MAPPINGS: dict[InteractionCategory, EmotionSpec] = {
         visual_feedback="blush_pet",
     ),
     InteractionCategory.HUG: EmotionSpec(
-        # Uses excited sparkles until future packs add a dedicated hug animation state.
-        preferred_state=AnimationState.EXCITED,
-        fallback_state=AnimationState.HAPPY,
+        preferred_state=AnimationState.HUGGING,
+        fallback_state=AnimationState.EXCITED,
         restore_to_idle_after_ms=None,
         bubble_duration_ms=4000,
         visual_feedback="warm_hug",
@@ -65,8 +68,8 @@ EMOTION_MAPPINGS: dict[InteractionCategory, EmotionSpec] = {
         visual_feedback="happy_blush",
     ),
     InteractionCategory.CONVERSATION_START: EmotionSpec(
-        preferred_state=AnimationState.THINKING,
-        fallback_state=AnimationState.IDLE,
+        preferred_state=AnimationState.LISTENING,
+        fallback_state=AnimationState.THINKING,
         restore_to_idle_after_ms=12000,
         bubble_duration_ms=0,
         visual_feedback="listening",
@@ -216,7 +219,8 @@ def resolve_emotion_and_state(
         return spec.preferred_state.value, spec
 
     for candidate in candidates:
-        if candidate in supported_set:
-            return candidate, spec
+        resolved = resolve_fallback_state(candidate, supported_set)
+        if resolved is not None:
+            return resolved, spec
 
     return next(iter(supported_set)), spec

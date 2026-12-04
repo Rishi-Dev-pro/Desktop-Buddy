@@ -102,6 +102,7 @@ def _personality_summary_for(manifest: CharacterManifest) -> str:
     profile = load_personality_profile(
         manifest.character_id,
         display_name=manifest.display_name,
+        manifest=manifest,
     )
     return profile.tone_summary
 

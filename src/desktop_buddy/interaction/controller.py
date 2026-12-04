@@ -329,9 +329,12 @@ class InteractionController(QObject):
         )
 
     def end_conversation(self) -> None:
-        """Return Mochi cleanly to idle after closing the Talk prompt without a choice."""
+        """Return companion cleanly to idle after closing the Talk prompt without a choice."""
         self._followup_timer.stop()
-        if self._animation_controller.current_state == AnimationState.THINKING.value:
+        if self._animation_controller.current_state in {
+            AnimationState.THINKING.value,
+            AnimationState.LISTENING.value,
+        }:
             self._expected_temporary_state = None
             self._animation_controller.request_state(AnimationState.IDLE)
 
@@ -389,6 +392,7 @@ class InteractionController(QObject):
         if self._animation_controller.current_state in {
             AnimationState.TALKING.value,
             AnimationState.THINKING.value,
+            AnimationState.LISTENING.value,
             AnimationState.SAD.value,
         }:
             self._expected_temporary_state = None
@@ -424,7 +428,10 @@ class InteractionController(QObject):
         if not policy.proactive_enabled:
             self._proactive_timer.stop()
             return
-        multiplier = max(0.25, float(self._profile.proactive_frequency_multiplier))
+        multiplier = max(0.25, min(1.5, float(self._profile.proactive_frequency_multiplier)))
+        if policy.preference == "quiet":
+            # Personality never increases proactive interruptions when user chose quiet mode.
+            multiplier = min(1.0, multiplier)
         base_ms = (
             policy.proactive_startup_delay_ms
             if self._startup_phase_pending
