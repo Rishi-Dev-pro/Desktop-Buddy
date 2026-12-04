@@ -27,6 +27,7 @@ BUDDY_DEFAULT_WIDTH: int = 160
 BUDDY_DEFAULT_HEIGHT: int = 160
 BUDDY_EDGE_MARGIN: int = 24
 BUDDY_DRAG_THRESHOLD: int = 4
+DEFAULT_CHARACTER_ID: str = "default_buddy"
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "schema_version": 1,
