@@ -393,6 +393,8 @@ class ApplicationContext:
         return parsed
 
     def _apply_utility_runtime(self, parsed: UtilitySettings) -> None:
+        if parsed.dnd_enabled and self.speech_bubble is not None and self.speech_bubble.isVisible():
+            self.speech_bubble.hide_bubble(animated=False)
         if self.interaction_controller is not None:
             self.interaction_controller.context.set_utility_notification_policy(
                 dnd_enabled=parsed.dnd_enabled,

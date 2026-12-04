@@ -98,6 +98,11 @@ QFrame[role="sectionCard"] {
     border: 1px solid #E5D6C3;
     border-radius: 12px;
 }
+QLabel {
+    color: #3D2B1F;
+    background: transparent;
+    font-size: 12px;
+}
 QLabel#pageTitle {
     font-size: 16px;
     font-weight: 700;
@@ -135,12 +140,43 @@ QLineEdit, QSpinBox, QComboBox {
     color: #3D2B1F;
     border: 1px solid #DFCEBA;
     border-radius: 7px;
-    padding: 4px 8px;
-    min-height: 24px;
+    padding: 3px 7px;
+    min-height: 22px;
     font-size: 12px;
 }
 QLineEdit:focus, QSpinBox:focus, QComboBox:focus {
     border-color: #4F46E5;
+}
+QSpinBox::up-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 17px;
+    border-left: 1px solid #DFCEBA;
+    border-top-right-radius: 6px;
+    background-color: #F6ECE0;
+}
+QSpinBox::down-button {
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 17px;
+    border-left: 1px solid #DFCEBA;
+    border-top: 1px solid #DFCEBA;
+    border-bottom-right-radius: 6px;
+    background-color: #F6ECE0;
+}
+QSpinBox::up-arrow {
+    width: 0px;
+    height: 0px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-bottom: 4px solid #6B5342;
+}
+QSpinBox::down-arrow {
+    width: 0px;
+    height: 0px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 4px solid #6B5342;
 }
 QComboBox::drop-down {
     subcontrol-origin: border;
@@ -157,6 +193,31 @@ QComboBox::down-arrow {
     border-left: 4px solid transparent;
     border-right: 4px solid transparent;
     border-top: 5px solid #6B5342;
+}
+QComboBox QAbstractItemView {
+    background-color: #FFFFFF;
+    color: #3D2B1F;
+    selection-background-color: #EEF2FF;
+    selection-color: #312E81;
+    border: 1px solid #DFCEBA;
+    outline: none;
+}
+QSlider::groove:horizontal {
+    height: 5px;
+    background: #E5D6C3;
+    border-radius: 2px;
+}
+QSlider::sub-page:horizontal {
+    background: #4F46E5;
+    border-radius: 2px;
+}
+QSlider::handle:horizontal {
+    width: 14px;
+    height: 14px;
+    margin: -5px 0px;
+    border-radius: 7px;
+    background: #FFFFFF;
+    border: 2px solid #4F46E5;
 }
 QPushButton[role="secondaryBtn"] {
     background-color: #FFFFFF;
@@ -203,6 +264,25 @@ QCheckBox {
 QScrollArea, QWidget#scrollContent {
     border: none;
     background-color: transparent;
+}
+QScrollBar:vertical {
+    background: transparent;
+    width: 6px;
+    margin: 2px 0px;
+}
+QScrollBar::handle:vertical {
+    background: #D9C7B2;
+    border-radius: 3px;
+    min-height: 24px;
+}
+QScrollBar::handle:vertical:hover {
+    background: #C4A98B;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+    background: transparent;
 }
 """
 
@@ -597,7 +677,7 @@ class BuddySettingsWindow(QWidget):
         layout.setSpacing(10)
 
         act_card, act_box = self._make_card("Desktop Activity Synchronization", page)
-        self.activity_enabled_cb = QCheckBox("Enable desktop activity awareness (sleep & return wake)", act_card)
+        self.activity_enabled_cb = QCheckBox("Enable desktop activity awareness (sleep and return wake)", act_card)
         self.activity_enabled_cb.setObjectName("settingsActivityEnabledCb")
         self.activity_enabled_cb.toggled.connect(self._on_activity_toggled)
         act_box.addWidget(self.activity_enabled_cb)
