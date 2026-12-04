@@ -1,0 +1,145 @@
+"""Explicit mapping from interaction categories to character emotional states."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+from desktop_buddy.animation.animation_state import AnimationState, normalize_animation_state
+from desktop_buddy.interaction.events import InteractionCategory
+
+
+@dataclass(frozen=True)
+class EmotionSpec:
+    """Emotion transition and bubble timing rules for an interaction category."""
+
+    preferred_state: AnimationState
+    fallback_state: AnimationState = AnimationState.IDLE
+    restore_to_idle_after_ms: int | None = None
+    bubble_duration_ms: int = 3600
+    visual_feedback: str = ""
+
+
+EMOTION_MAPPINGS: dict[InteractionCategory, EmotionSpec] = {
+    InteractionCategory.GREETING: EmotionSpec(
+        preferred_state=AnimationState.HAPPY,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=None,
+        bubble_duration_ms=3600,
+        visual_feedback="warm_wave",
+    ),
+    InteractionCategory.PET: EmotionSpec(
+        preferred_state=AnimationState.HAPPY,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=None,
+        bubble_duration_ms=3600,
+        visual_feedback="blush_pet",
+    ),
+    InteractionCategory.HUG: EmotionSpec(
+        # Uses excited sparkles until future packs add a dedicated hug animation state.
+        preferred_state=AnimationState.EXCITED,
+        fallback_state=AnimationState.HAPPY,
+        restore_to_idle_after_ms=None,
+        bubble_duration_ms=4000,
+        visual_feedback="warm_hug",
+    ),
+    InteractionCategory.PLAY: EmotionSpec(
+        preferred_state=AnimationState.HAPPY,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=None,
+        bubble_duration_ms=3600,
+        visual_feedback="playful_hop",
+    ),
+    InteractionCategory.CLICK: EmotionSpec(
+        preferred_state=AnimationState.HAPPY,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=None,
+        bubble_duration_ms=2800,
+        visual_feedback="perk_up",
+    ),
+    InteractionCategory.COMPLIMENT: EmotionSpec(
+        preferred_state=AnimationState.HAPPY,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=None,
+        bubble_duration_ms=3800,
+        visual_feedback="happy_blush",
+    ),
+    InteractionCategory.CONVERSATION_START: EmotionSpec(
+        preferred_state=AnimationState.THINKING,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=12000,
+        bubble_duration_ms=0,
+        visual_feedback="listening",
+    ),
+    InteractionCategory.CONVERSATION_REPLY: EmotionSpec(
+        preferred_state=AnimationState.TALKING,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=3800,
+        bubble_duration_ms=4200,
+        visual_feedback="chatting",
+    ),
+    InteractionCategory.POSITIVE_SHARE: EmotionSpec(
+        preferred_state=AnimationState.EXCITED,
+        fallback_state=AnimationState.HAPPY,
+        restore_to_idle_after_ms=None,
+        bubble_duration_ms=4200,
+        visual_feedback="celebrate",
+    ),
+    InteractionCategory.NEGATIVE_SHARE: EmotionSpec(
+        preferred_state=AnimationState.SAD,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=4200,
+        bubble_duration_ms=4400,
+        visual_feedback="empathy",
+    ),
+    InteractionCategory.ENCOURAGEMENT: EmotionSpec(
+        preferred_state=AnimationState.TALKING,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=3600,
+        bubble_duration_ms=4200,
+        visual_feedback="cheering",
+    ),
+    InteractionCategory.BUDDY_INITIATED: EmotionSpec(
+        preferred_state=AnimationState.TALKING,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=3400,
+        bubble_duration_ms=4000,
+        visual_feedback="friendly_checkin",
+    ),
+    InteractionCategory.DISMISS: EmotionSpec(
+        preferred_state=AnimationState.IDLE,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=None,
+        bubble_duration_ms=0,
+        visual_feedback="",
+    ),
+}
+
+
+def resolve_emotion_and_state(
+    category: InteractionCategory,
+    supported_states: Sequence[str],
+    *,
+    profile_overrides: Mapping[str, str] | None = None,
+) -> tuple[str, EmotionSpec]:
+    """Select an approved character animation state respecting manifest capabilities."""
+    spec = EMOTION_MAPPINGS.get(category, EMOTION_MAPPINGS[InteractionCategory.GREETING])
+    supported_set = {normalize_animation_state(state) for state in supported_states}
+
+    candidates: list[str] = []
+    if profile_overrides:
+        override = profile_overrides.get(category.value)
+        if override:
+            candidates.append(normalize_animation_state(override))
+    candidates.append(spec.preferred_state.value)
+    candidates.append(spec.fallback_state.value)
+    candidates.append(AnimationState.IDLE.value)
+
+    if not supported_set:
+        return spec.preferred_state.value, spec
+
+    for candidate in candidates:
+        if candidate in supported_set:
+            return candidate, spec
+
+    return next(iter(supported_set)), spec

@@ -1,0 +1,275 @@
+"""Structured local context tracking, cooldowns, suppression, and preference tuning."""
+
+from __future__ import annotations
+
+import time
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from desktop_buddy.core.constants import DEFAULT_BUDDY_DISPLAY_NAME, DEFAULT_INTERACTION_PREFERENCE
+from desktop_buddy.interaction.events import (
+    InteractionCategory,
+    InteractionEvent,
+    normalize_interaction_category,
+)
+from desktop_buddy.onboarding.profile import normalize_interaction_preference
+
+
+@dataclass(frozen=True)
+class PreferencePolicy:
+    """Frequency, cooldown, and backoff parameters per Phase 04 interaction preference."""
+
+    preference: str
+    proactive_enabled: bool
+    proactive_startup_delay_ms: int
+    proactive_interval_ms: int
+    max_unsolicited_per_hour: int
+    user_action_cooldown_seconds: float
+    proactive_cooldown_seconds: float
+    dismiss_suppression_seconds: float
+    bubble_duration_multiplier: float
+
+
+PREFERENCE_POLICIES: dict[str, PreferencePolicy] = {
+    "quiet": PreferencePolicy(
+        preference="quiet",
+        proactive_enabled=True,
+        proactive_startup_delay_ms=180_000,
+        proactive_interval_ms=600_000,
+        max_unsolicited_per_hour=1,
+        user_action_cooldown_seconds=0.8,
+        proactive_cooldown_seconds=600.0,
+        dismiss_suppression_seconds=360.0,
+        bubble_duration_multiplier=0.9,
+    ),
+    "balanced": PreferencePolicy(
+        preference="balanced",
+        proactive_enabled=True,
+        proactive_startup_delay_ms=25_000,
+        proactive_interval_ms=150_000,
+        max_unsolicited_per_hour=6,
+        user_action_cooldown_seconds=0.6,
+        proactive_cooldown_seconds=120.0,
+        dismiss_suppression_seconds=180.0,
+        bubble_duration_multiplier=1.0,
+    ),
+    "very_interactive": PreferencePolicy(
+        preference="very_interactive",
+        proactive_enabled=True,
+        proactive_startup_delay_ms=10_000,
+        proactive_interval_ms=55_000,
+        max_unsolicited_per_hour=14,
+        user_action_cooldown_seconds=0.4,
+        proactive_cooldown_seconds=45.0,
+        dismiss_suppression_seconds=90.0,
+        bubble_duration_multiplier=1.1,
+    ),
+}
+
+
+def get_preference_policy(preference: str) -> PreferencePolicy:
+    """Return normalized PreferencePolicy for quiet/balanced/very_interactive."""
+    normalized = normalize_interaction_preference(preference)
+    return PREFERENCE_POLICIES.get(normalized, PREFERENCE_POLICIES[DEFAULT_INTERACTION_PREFERENCE])
+
+
+class InteractionContextManager:
+    """Maintains lightweight recent interaction state without computer or key monitoring."""
+
+    def __init__(
+        self,
+        *,
+        user_name: str = "",
+        buddy_display_name: str = DEFAULT_BUDDY_DISPLAY_NAME,
+        interaction_preference: str = DEFAULT_INTERACTION_PREFERENCE,
+        monotonic_fn: Callable[[], float] | None = None,
+    ) -> None:
+        self._monotonic = monotonic_fn or time.monotonic
+        self._user_name = user_name.strip()
+        self._buddy_display_name = buddy_display_name.strip() or DEFAULT_BUDDY_DISPLAY_NAME
+        self._preference = normalize_interaction_preference(interaction_preference)
+
+        self._recent_messages: deque[str] = deque(maxlen=8)
+        self._recent_categories: deque[str] = deque(maxlen=8)
+        self._last_category_at: dict[str, float] = {}
+        self._suppressed_until: dict[str, float] = {}
+        self._unsolicited_timestamps: deque[float] = deque()
+
+        self._active_bubble_category: str | None = None
+        self._active_bubble_expires_at: float = 0.0
+        self._buddy_visible: bool = True
+        self._menu_open: bool = False
+        self._is_dragging: bool = False
+        self._onboarding_active: bool = False
+
+    @property
+    def user_name(self) -> str:
+        """Return customized user nickname, if available."""
+        return self._user_name
+
+    @property
+    def buddy_display_name(self) -> str:
+        """Return personalized companion display name."""
+        return self._buddy_display_name
+
+    @property
+    def interaction_preference(self) -> str:
+        """Return active normalized preference key."""
+        return self._preference
+
+    @property
+    def policy(self) -> PreferencePolicy:
+        """Return active PreferencePolicy matching user preference."""
+        return get_preference_policy(self._preference)
+
+    @property
+    def recent_messages(self) -> tuple[str, ...]:
+        """Return recently displayed speech messages to avoid repetition."""
+        return tuple(self._recent_messages)
+
+    @property
+    def recent_categories(self) -> tuple[str, ...]:
+        """Return recently executed interaction category keys."""
+        return tuple(self._recent_categories)
+
+    @property
+    def active_bubble_category(self) -> str | None:
+        """Return the category of the currently active bubble, or None if expired/cleared."""
+        if self._active_bubble_category is None:
+            return None
+        if self._monotonic() >= self._active_bubble_expires_at:
+            self._active_bubble_category = None
+            return None
+        return self._active_bubble_category
+
+    def update_user_preferences(
+        self,
+        *,
+        user_name: str | None = None,
+        buddy_display_name: str | None = None,
+        interaction_preference: str | None = None,
+    ) -> None:
+        """Update user/buddy names and interaction style from onboarding or settings."""
+        if user_name is not None:
+            self._user_name = user_name.strip()
+        if buddy_display_name is not None:
+            self._buddy_display_name = buddy_display_name.strip() or DEFAULT_BUDDY_DISPLAY_NAME
+        if interaction_preference is not None:
+            self._preference = normalize_interaction_preference(interaction_preference)
+
+    def set_runtime_flags(
+        self,
+        *,
+        buddy_visible: bool | None = None,
+        menu_open: bool | None = None,
+        is_dragging: bool | None = None,
+        onboarding_active: bool | None = None,
+    ) -> None:
+        """Update UI visibility/interaction flags cleanly."""
+        if buddy_visible is not None:
+            self._buddy_visible = bool(buddy_visible)
+        if menu_open is not None:
+            self._menu_open = bool(menu_open)
+        if is_dragging is not None:
+            self._is_dragging = bool(is_dragging)
+        if onboarding_active is not None:
+            self._onboarding_active = bool(onboarding_active)
+
+    def is_speaking(self) -> bool:
+        """Return True while a speech bubble is actively being shown."""
+        return self.active_bubble_category is not None
+
+    def is_suppressed(self, category: str) -> bool:
+        """Return True when ``category`` is temporarily suppressed after dismissal."""
+        now = self._monotonic()
+        until = self._suppressed_until.get(category)
+        if until is None:
+            return False
+        if now >= until:
+            self._suppressed_until.pop(category, None)
+            return False
+        return True
+
+    def can_accept(self, event: InteractionEvent) -> tuple[bool, str, float]:
+        """Evaluate whether ``event`` may run now; returns (allowed, reason, cooldown_s)."""
+        category = normalize_interaction_category(event.category)
+        if category is None:
+            return False, "invalid_category", 0.0
+
+        if category == InteractionCategory.DISMISS:
+            return True, "", 0.0
+
+        now = self._monotonic()
+        policy = self.policy
+
+        if category == InteractionCategory.BUDDY_INITIATED:
+            if not policy.proactive_enabled:
+                return False, "proactive_disabled", 0.0
+            if not self._buddy_visible or self._onboarding_active:
+                return False, "buddy_inactive", 0.0
+            if self._menu_open or self._is_dragging:
+                return False, "user_busy", 0.0
+            if self.is_speaking():
+                return False, "already_speaking", 0.0
+            if self.is_suppressed(InteractionCategory.BUDDY_INITIATED.value):
+                return False, "suppressed", 0.0
+            last_pro = self._last_category_at.get(InteractionCategory.BUDDY_INITIATED.value)
+            if last_pro is not None and not event.force:
+                remaining = (last_pro + policy.proactive_cooldown_seconds) - now
+                if remaining > 0:
+                    return False, "cooldown", remaining
+            self._prune_hourly_window(now)
+            if len(self._unsolicited_timestamps) >= policy.max_unsolicited_per_hour and not event.force:
+                return False, "rate_limited", policy.proactive_cooldown_seconds
+            return True, "", policy.proactive_cooldown_seconds
+
+        if not event.force:
+            last_ts = self._last_category_at.get(category.value)
+            cooldown = policy.user_action_cooldown_seconds
+            if last_ts is not None and (now - last_ts) < cooldown:
+                return False, "cooldown", max(0.0, cooldown - (now - last_ts))
+
+        return True, "", policy.user_action_cooldown_seconds
+
+    def record_reaction(
+        self,
+        category: InteractionCategory,
+        *,
+        bubble_text: str = "",
+        bubble_duration_ms: int = 0,
+    ) -> None:
+        """Record an executed interaction cleanly in recent context."""
+        now = self._monotonic()
+        self._last_category_at[category.value] = now
+        self._recent_categories.append(category.value)
+        if bubble_text:
+            self._recent_messages.append(bubble_text)
+        if bubble_duration_ms > 0:
+            self._active_bubble_category = category.value
+            self._active_bubble_expires_at = now + (bubble_duration_ms / 1000.0)
+        if category == InteractionCategory.BUDDY_INITIATED:
+            self._unsolicited_timestamps.append(now)
+            self._prune_hourly_window(now)
+
+    def record_dismissal(self, dismissed_category: str = "") -> None:
+        """Clear active speech state and suppress similar unsolicited prompts temporarily."""
+        target = dismissed_category.strip().lower() or self._active_bubble_category or ""
+        self._active_bubble_category = None
+        self._active_bubble_expires_at = 0.0
+
+        now = self._monotonic()
+        backoff = self.policy.dismiss_suppression_seconds
+        if target:
+            self._suppressed_until[target] = now + backoff
+        if target in {
+            InteractionCategory.GREETING.value,
+            InteractionCategory.BUDDY_INITIATED.value,
+            "",
+        }:
+            self._suppressed_until[InteractionCategory.BUDDY_INITIATED.value] = now + backoff
+
+    def _prune_hourly_window(self, now: float) -> None:
+        cutoff = now - 3600.0
+        while self._unsolicited_timestamps and self._unsolicited_timestamps[0] < cutoff:
+            self._unsolicited_timestamps.popleft()
