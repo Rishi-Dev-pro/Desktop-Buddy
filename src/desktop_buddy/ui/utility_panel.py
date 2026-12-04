@@ -68,6 +68,25 @@ QLabel {
     color: #4A3728;
     font-family: 'Segoe UI', sans-serif;
 }
+QCheckBox {
+    color: #4A3728;
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 11px;
+    spacing: 5px;
+}
+QCheckBox:disabled {
+    color: #9A8777;
+}
+QCheckBox::indicator:unchecked {
+    width: 13px;
+    height: 13px;
+    border: 1.5px solid #B8A38E;
+    border-radius: 4px;
+    background-color: #FFFDF9;
+}
+QCheckBox::indicator:unchecked:hover {
+    border-color: #D97706;
+}
 QLabel#panelTitle {
     font-size: 12px;
     font-weight: 700;
@@ -165,6 +184,57 @@ QLineEdit, QSpinBox, QComboBox {
     padding: 3px 6px;
     font-size: 11px;
 }
+QSpinBox:disabled {
+    background-color: #F8F3ED;
+    color: #9A8777;
+}
+QSpinBox::up-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 15px;
+    border-left: 1px solid #DFCEBA;
+    border-top-right-radius: 6px;
+    background-color: #F6ECE0;
+}
+QSpinBox::down-button {
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 15px;
+    border-left: 1px solid #DFCEBA;
+    border-top: 1px solid #DFCEBA;
+    border-bottom-right-radius: 6px;
+    background-color: #F6ECE0;
+}
+QSpinBox::up-arrow {
+    width: 0px;
+    height: 0px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-bottom: 4px solid #6B5342;
+}
+QSpinBox::down-arrow {
+    width: 0px;
+    height: 0px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 4px solid #6B5342;
+}
+QComboBox::drop-down {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 18px;
+    border-left: 1px solid #DFCEBA;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+    background-color: #F6ECE0;
+}
+QComboBox::down-arrow {
+    width: 0px;
+    height: 0px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid #6B5342;
+}
 QFrame#subCard {
     background-color: #FFFFFF;
     border: 1px solid #ECE0D1;
@@ -175,7 +245,7 @@ QFrame#alertBanner {
     border: 1px solid #F59E0B;
     border-radius: 10px;
 }
-QScrollArea {
+QScrollArea, QWidget#taskListContainer {
     border: none;
     background-color: transparent;
 }
@@ -237,7 +307,7 @@ class BuddyUtilityPanel(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setFixedSize(344, 412)
+        self.setFixedSize(360, 418)
 
         self._tab_buttons: dict[str, QPushButton] = {}
         self._tab_indices: dict[str, int] = {}
@@ -413,7 +483,8 @@ class BuddyUtilityPanel(QWidget):
         layout.addWidget(hint)
 
         # Compact Alarms section
-        alarm_card = QFrame(page)
+        self._alarm_card = QFrame(page)
+        alarm_card = self._alarm_card
         alarm_card.setObjectName("subCard")
         al_layout = QVBoxLayout(alarm_card)
         al_layout.setContentsMargins(8, 6, 8, 6)
@@ -437,7 +508,7 @@ class BuddyUtilityPanel(QWidget):
         self._alarm_clock_edit = QLineEdit(alarm_card)
         self._alarm_clock_edit.setPlaceholderText("HH:MM")
         self._alarm_clock_edit.setMaxLength(5)
-        self._alarm_clock_edit.setFixedWidth(56)
+        self._alarm_clock_edit.setFixedWidth(60)
         self._alarm_clock_edit.setVisible(False)
 
         self._alarm_add_btn = QPushButton("Set", alarm_card)
@@ -588,7 +659,7 @@ class BuddyUtilityPanel(QWidget):
         self._task_due_edit = QLineEdit(page)
         self._task_due_edit.setPlaceholderText("HH:MM")
         self._task_due_edit.setMaxLength(5)
-        self._task_due_edit.setFixedWidth(52)
+        self._task_due_edit.setFixedWidth(60)
 
         self._task_submit_btn = QPushButton("Add", page)
         self._task_submit_btn.setProperty("role", "primaryBtn")
@@ -613,7 +684,10 @@ class BuddyUtilityPanel(QWidget):
 
         self._task_scroll = QScrollArea(page)
         self._task_scroll.setWidgetResizable(True)
+        self._task_scroll.viewport().setStyleSheet("background-color: transparent;")
         self._task_list_container = QWidget(self._task_scroll)
+        self._task_list_container.setObjectName("taskListContainer")
+        self._task_list_container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self._task_list_layout = QVBoxLayout(self._task_list_container)
         self._task_list_layout.setContentsMargins(0, 0, 2, 0)
         self._task_list_layout.setSpacing(4)
@@ -701,10 +775,11 @@ class BuddyUtilityPanel(QWidget):
         pr_layout.addWidget(self._quiet_hours_cb, 3, 0)
 
         qh_times = QHBoxLayout()
-        qh_times.setSpacing(3)
+        qh_times.setSpacing(4)
         qh_times.addWidget(self._quiet_start_edit)
         qh_times.addWidget(QLabel("–", prefs_card))
         qh_times.addWidget(self._quiet_end_edit)
+        qh_times.addStretch(1)
         pr_layout.addLayout(qh_times, 3, 1)
 
         pr_layout.addWidget(self._timer_notif_cb, 4, 0)
@@ -942,12 +1017,12 @@ class BuddyUtilityPanel(QWidget):
             *self._alarms.active_alarms(),
         ]
         if not entries:
-            empty = QLabel("No active alarms.", self)
+            empty = QLabel("No active alarms.", self._alarm_card)
             empty.setObjectName("mutedCaption")
             self._alarm_list_layout.addWidget(empty)
             return
         for entry in entries[:3]:
-            row_w = QWidget(self)
+            row_w = QWidget(self._alarm_card)
             row = QHBoxLayout(row_w)
             row.setContentsMargins(0, 0, 0, 0)
             row.setSpacing(4)
@@ -1231,4 +1306,6 @@ def _clear_layout_widgets(layout: QVBoxLayout, *, keep_trailing_stretch: bool = 
         if item is not None:
             widget = item.widget()
             if widget is not None:
+                widget.hide()
+                widget.setParent(None)
                 widget.deleteLater()
