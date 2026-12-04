@@ -179,12 +179,20 @@ class BuddySurface(QWidget):
             self.clear_feedback()
 
     def play_feedback(self, kind: str, *, duration_ms: int = 1650) -> None:
-        """Trigger a short, self-stopping visual micro-reaction (wave/pet/hop/hug)."""
+        """Trigger a short, self-stopping visual micro-reaction (wave/pet/hop/hug/typing)."""
         cleaned = str(kind or "").strip().lower()
         if not self._effects_enabled or not cleaned:
             self.clear_feedback()
             return
-        if cleaned not in {"warm_wave", "blush_pet", "playful_hop", "warm_hug", "happy_blush", "celebrate"}:
+        if cleaned not in {
+            "warm_wave",
+            "blush_pet",
+            "playful_hop",
+            "warm_hug",
+            "happy_blush",
+            "celebrate",
+            "typing_tap",
+        }:
             return
         self._fx_kind = cleaned
         self._fx_started_at = time.monotonic()
@@ -221,13 +229,16 @@ class BuddySurface(QWidget):
         fade = math.sin(math.pi * progress)
         if self._fx_kind == "playful_hop":
             hop = abs(math.sin(progress * math.pi * 3.0))
-            return int(round(math.sin(progress * math.pi * 3.0) * 4 * fade)), -int(round(hop * 11))
+            return int(round(math.sin(progress * math.pi * 3.0) * 5 * fade)), -int(round(hop * 12))
         if self._fx_kind == "warm_wave":
             return int(round(math.sin(progress * math.pi * 4.0) * 4 * fade)), -int(round(abs(math.sin(progress * math.pi * 2.0)) * 4))
         if self._fx_kind == "blush_pet":
             return int(round(math.sin(progress * math.pi * 2.0) * 2 * fade)), int(round(math.sin(progress * math.pi * 2.0) * 2))
         if self._fx_kind in {"warm_hug", "happy_blush"}:
             return 0, -int(round(math.sin(progress * math.pi) * 4))
+        if self._fx_kind == "typing_tap":
+            tap = abs(math.sin(progress * math.pi * 4.0))
+            return int(round(math.sin(progress * math.pi * 4.0) * 1.5)), int(round(tap * 2.0))
         if self._fx_kind == "celebrate":
             return 0, -int(round(abs(math.sin(progress * math.pi * 3.0)) * 8))
         return 0, 0
@@ -269,17 +280,37 @@ class BuddySurface(QWidget):
         if alpha <= 8:
             return
         rise = progress * 14.0
-        if self._fx_kind in {"blush_pet", "warm_hug", "happy_blush"}:
+        if self._fx_kind == "warm_hug":
+            aura = QColor(244, 114, 182, max(16, alpha // 5))
+            painter.save()
+            painter.setPen(QPen(QColor(251, 182, 206, max(20, alpha // 2)), 2.0))
+            painter.setBrush(aura)
+            painter.drawEllipse(target.adjusted(10, 14, -10, -6))
+            painter.restore()
+            c1 = QColor(244, 114, 182, alpha)
+            c2 = QColor(251, 182, 206, alpha)
+            self._draw_tiny_heart(painter, target.center().x() - target.width() * 0.24, target.top() + 18 - rise, 6.4, c1)
+            self._draw_tiny_heart(painter, target.center().x() + target.width() * 0.25, target.top() + 24 - rise * 0.75, 5.2, c2)
+        elif self._fx_kind in {"blush_pet", "happy_blush"}:
             c1 = QColor(244, 114, 182, alpha)
             c2 = QColor(251, 182, 206, alpha)
             self._draw_tiny_heart(painter, target.center().x() - target.width() * 0.24, target.top() + 18 - rise, 6.0, c1)
-            if self._fx_kind in {"warm_hug", "blush_pet"}:
+            if self._fx_kind == "blush_pet":
                 self._draw_tiny_heart(painter, target.center().x() + target.width() * 0.25, target.top() + 24 - rise * 0.75, 4.8, c2)
+            else:
+                self._draw_tiny_star(painter, target.center().x() + target.width() * 0.25, target.top() + 22 - rise * 0.65, 4.5, QColor(250, 204, 21, alpha))
         elif self._fx_kind in {"playful_hop", "celebrate", "warm_wave"}:
             c1 = QColor(250, 204, 21, alpha)
             c2 = QColor(96, 165, 250, alpha)
             self._draw_tiny_star(painter, target.left() + 20, target.top() + 20 - rise * 0.6, 5.5, c1)
             self._draw_tiny_star(painter, target.right() - 20, target.top() + 26 - rise * 0.8, 4.8, c2)
+        elif self._fx_kind == "typing_tap":
+            pulse = 0.45 + 0.55 * abs(math.sin(progress * math.pi * 4.0))
+            tap_alpha = int(round(190 * pulse))
+            c1 = QColor(99, 102, 241, tap_alpha)
+            c2 = QColor(56, 189, 248, tap_alpha)
+            self._draw_tiny_star(painter, target.center().x() - target.width() * 0.28, target.bottom() - 24, 3.8, c1)
+            self._draw_tiny_star(painter, target.center().x() + target.width() * 0.28, target.bottom() - 22, 3.8, c2)
 
     def hideEvent(self, event: QHideEvent) -> None:
         """Stop reaction overlay timer whenever surface is hidden."""

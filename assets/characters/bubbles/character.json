@@ -14,7 +14,7 @@
   "state_fallbacks": {
     "listening": "thinking",
     "watching": "thinking",
-    "typing": "talking",
+    "typing": "thinking",
     "walking": "happy"
   },
   "supported_states": [

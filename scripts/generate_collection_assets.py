@@ -708,7 +708,7 @@ def _byte_spec() -> tuple[dict, dict[str, list[BytePose]]]:
         "fallbacks": {
             "hugging": "excited",
             "listening": "watching",
-            "typing": "talking",
+            "typing": "watching",
             "walking": "happy",
         },
         "timings": {
@@ -786,7 +786,7 @@ def _bubbles_spec() -> tuple[dict, dict[str, list[BubblesPose]]]:
         "fallbacks": {
             "listening": "thinking",
             "watching": "thinking",
-            "typing": "talking",
+            "typing": "thinking",
             "walking": "happy",
         },
         "timings": {
@@ -864,7 +864,7 @@ def _boo_spec() -> tuple[dict, dict[str, list[BooPose]]]:
         "fallbacks": {
             "hugging": "happy",
             "watching": "listening",
-            "typing": "talking",
+            "typing": "listening",
             "walking": "idle",
         },
         "timings": {

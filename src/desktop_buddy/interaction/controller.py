@@ -81,6 +81,7 @@ class InteractionController(QObject):
         self._active: bool = False
         self._expected_temporary_state: str | None = None
         self._startup_phase_pending: bool = True
+        self._is_playing_typing_state: bool = False
 
         self._followup_timer = QTimer(self)
         self._followup_timer.setSingleShot(True)
@@ -93,6 +94,14 @@ class InteractionController(QObject):
         self._welcome_timer = QTimer(self)
         self._welcome_timer.setSingleShot(True)
         self._welcome_timer.timeout.connect(lambda: self.greet(force=True))
+
+        self._animation_controller.state_changed.connect(self._on_animation_state_changed)
+
+    def _on_animation_state_changed(self, new_state: str) -> None:
+        """Stop temporary followup timer once AnimationController returns cleanly to idle."""
+        if new_state == AnimationState.IDLE.value:
+            self._expected_temporary_state = None
+            self._followup_timer.stop()
 
     @property
     def profile(self) -> PersonalityProfile:
@@ -142,10 +151,24 @@ class InteractionController(QObject):
     def set_personality_profile(self, profile: PersonalityProfile) -> None:
         """Swap character personality profile cleanly without rebuilding controller."""
         self._profile = profile
-        snap = self._context.mood_engine.set_character(profile.character_id, profile)
+        self._recent_user_messages.clear()
+        self._context.clear_recent_memory()
+        if self._context.is_busy_mode_active():
+            snap = self._context.mood_engine.apply_busy_or_calm_state(reason="busy_mode")
+        else:
+            snap = self._context.mood_engine.set_character(profile.character_id, profile)
         self._emit_mood_if_changed(snap)
         if self._active and self._enable_proactive_timer:
             self._schedule_next_proactive_tick()
+
+    def cancel_character_transient_state(self) -> None:
+        """Reset transient animation/feedback/typing flags cleanly on character switch."""
+        self._followup_timer.stop()
+        self._expected_temporary_state = None
+        self._is_playing_typing_state = False
+        self._is_playing_typing_state = False
+        self._context.set_runtime_flags(typing_active=False)
+        self.visual_feedback_requested.emit("", 0)
 
     @property
     def current_mood(self) -> MoodSnapshot:
@@ -172,6 +195,7 @@ class InteractionController(QObject):
         self._followup_timer.stop()
         self._welcome_timer.stop()
         self._expected_temporary_state = None
+        self._is_playing_typing_state = False
 
     def shutdown(self) -> None:
         """Stop all internal timers cleanly during window close or app shutdown."""
@@ -180,6 +204,7 @@ class InteractionController(QObject):
         self._followup_timer.stop()
         self._welcome_timer.stop()
         self._expected_temporary_state = None
+        self._is_playing_typing_state = False
 
     def schedule_welcome_greeting(self, delay_ms: int = 250) -> None:
         """Trigger one friendly welcome greeting shortly after desktop launch."""
@@ -236,6 +261,7 @@ class InteractionController(QObject):
 
         self._followup_timer.stop()
         self._expected_temporary_state = None
+        self._is_playing_typing_state = False
 
         had_unanswered = False
         if event.source == InteractionSource.USER:
@@ -434,7 +460,7 @@ class InteractionController(QObject):
         self.tick_lifecycle()
 
     def handle_typing_started(self) -> bool:
-        """Transition buddy cleanly into typing (or fallback) animation on user typing burst."""
+        """Transition buddy cleanly into typing (or deliberate fallback) animation + pulse."""
         if not self._context.typing_reaction_enabled or self._context.dnd_enabled:
             return False
         if not self._active:
@@ -445,24 +471,52 @@ class InteractionController(QObject):
 
         cur = self._animation_controller.current_state
         resolved_typing = self._animation_controller.resolve_state(AnimationState.TYPING.value)
-        if self.is_busy_with_user() or cur in {
-            AnimationState.SLEEPING.value,
-            AnimationState.HUGGING.value,
-            AnimationState.EXCITED.value,
-            AnimationState.HAPPY.value,
-            AnimationState.SAD.value,
-            AnimationState.LISTENING.value,
-        }:
-            return False
-        if cur == resolved_typing:
+
+        # Keep active typing synchronized without restarting animation on every keypress.
+        if (
+            self._is_playing_typing_state
+            and resolved_typing
+            and cur == resolved_typing
+            and not self._context.is_interaction_busy()
+            and not self._followup_timer.isActive()
+        ):
+            self.visual_feedback_requested.emit("typing_tap", 1100)
             return True
-        return self._animation_controller.request_state(AnimationState.TYPING)
+
+        if (
+            self._context.is_interaction_busy()
+            or self._followup_timer.isActive()
+            or cur
+            in {
+                AnimationState.SLEEPING.value,
+                AnimationState.HUGGING.value,
+                AnimationState.EXCITED.value,
+                AnimationState.HAPPY.value,
+                AnimationState.SAD.value,
+                AnimationState.LISTENING.value,
+                AnimationState.THINKING.value,
+            }
+        ):
+            return False
+
+        accepted = self._animation_controller.request_state(AnimationState.TYPING)
+        if accepted:
+            self._is_playing_typing_state = True
+            self.visual_feedback_requested.emit("typing_tap", 1100)
+        return accepted
 
     def handle_typing_stopped(self) -> bool:
         """Return smoothly from typing animation back to idle once typing stops."""
         self._context.set_runtime_flags(typing_active=False)
+        was_typing_state = self._is_playing_typing_state
+        self._is_playing_typing_state = False
+        if not was_typing_state:
+            return False
+        if self._followup_timer.isActive() or self._context.is_interaction_busy():
+            return False
         cur = self._animation_controller.current_state
         resolved_typing = self._animation_controller.resolve_state(AnimationState.TYPING.value)
+        self.visual_feedback_requested.emit("", 0)
         if resolved_typing and cur == resolved_typing and cur != AnimationState.IDLE.value:
             return self._animation_controller.request_state(AnimationState.IDLE)
         return False
@@ -561,6 +615,8 @@ class InteractionController(QObject):
         snap = self._context.mood_engine.record_interaction(reply.category, is_chat=True)
         self._emit_mood_if_changed(snap)
 
+        self._followup_timer.stop()
+        self._is_playing_typing_state = False
         anim_accepted = self._animation_controller.request_state(reply.preferred_animation, force=True)
         if anim_accepted and reply.preferred_animation != AnimationState.IDLE.value:
             self._expected_temporary_state = self._animation_controller.current_state
@@ -719,6 +775,7 @@ class InteractionController(QObject):
         return reaction
 
     def _on_followup_timeout(self) -> None:
+        self._followup_timer.stop()
         expected = self._expected_temporary_state
         self._expected_temporary_state = None
         if expected and self._animation_controller.current_state == expected:

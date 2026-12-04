@@ -186,9 +186,10 @@ class MoodEngine:
         return self._tendency
 
     def set_character(self, character_id: str, profile: PersonalityProfile | None = None) -> MoodSnapshot:
-        """Update mood tendencies after buddy switch without harsh shock."""
+        """Update mood tendencies after buddy switch cleanly without leaking prior idle timers."""
         self._tendency = tendency_for_character(character_id, profile)
         now = self._monotonic()
+        self._last_meaningful_interaction_at = now
         if not self._enabled:
             self._snapshot = MoodSnapshot(
                 mood=self._tendency.baseline_mood,

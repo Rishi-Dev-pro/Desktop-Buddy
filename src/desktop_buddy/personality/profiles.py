@@ -151,6 +151,13 @@ MOCHI_PERSONALITY_PROFILE = PersonalityProfile(
     traits=("sweet", "playful", "affectionate", "curious", "encouraging"),
     tone_summary="Warm, cozy, gently teasing without pushing, supportive in small wins and tired moments.",
     proactive_frequency_multiplier=1.0,
+    emotion_overrides={
+        "greeting": "talking",
+        "pet": "happy",
+        "play": "happy",
+        "hug": "excited",
+        "compliment": "thinking",
+    },
     conversation_choices=MOCHI_CONVERSATION_CHOICES,
     responses_by_category={
         "greeting": (
@@ -326,6 +333,7 @@ MOCHI_PERSONALITY_PROFILE = PersonalityProfile(
         ),
         "busy_ended": (
             "All clear from busy mode! Hope that went super smoothly, {user_or_friend}!",
+            "Free again! Mochi missed your company — welcome back whenever you pause!",
         ),
         "chat_sleepy": (
             "*yawn* Time for blankets soon! Sweet dreams whenever you head off, {user_or_friend}!",
@@ -353,7 +361,10 @@ BYTE_PERSONALITY_PROFILE = PersonalityProfile(
     tone_summary="Short, crisp, playfully nerdy robot who loves clean workflows, timers, and completed tasks.",
     proactive_frequency_multiplier=0.85,
     emotion_overrides={
+        "greeting": "talking",
+        "pet": "happy",
         "play": "excited",
+        "hug": "excited",
         "compliment": "watching",
     },
     conversation_choices=BYTE_CONVERSATION_CHOICES,
@@ -496,6 +507,7 @@ BYTE_PERSONALITY_PROFILE = PersonalityProfile(
         ),
         "unanswered_3": (
             "Hehe... entering quiet wait-loop until you click back in.",
+            "Standby daemon idling calmly — wake Byte anytime you're ready.",
         ),
         "reconnected": (
             "Handshake restored! Awesome to chat with you again, {user_or_friend}!",
@@ -507,18 +519,23 @@ BYTE_PERSONALITY_PROFILE = PersonalityProfile(
         ),
         "busy_ended": (
             "Busy timer elapsed cleanly. Ready whenever you want company again!",
+            "Quiet sprint window finished — telemetry green and happy to see you, {user_or_friend}!",
         ),
         "chat_sleepy": (
             "Initiate cozy shutdown soon, {user_or_friend}! Good sleep fixes 90% of bugs.",
+            "Power-saving bedtime protocol active — dream well and recharge to 100%!",
         ),
         "chat_thanks": (
             "You're welcome! Executing grateful antenna wiggle!",
+            "Glad I could assist! Companion uptime is always a pleasure, {user_or_friend}.",
         ),
         "chat_curious_reply": (
             "Fascinating parameter! Walk me through what makes that tricky or fun?",
+            "Intriguing hypothesis — what variable changes first if you tweak it?",
         ),
         "chat_mood_status": (
             "Internal mood state reads: '{mood}' this {time_of_day}! All sensors steady beside you.",
+            "Telemetry report: feeling '{mood}' right now, cheering smoothly for {user_or_friend}!",
         ),
     },
 )
@@ -530,8 +547,11 @@ BUBBLES_PERSONALITY_PROFILE = PersonalityProfile(
     tone_summary="Super bouncy, bubbly, upbeat slime companion who turns every tiny win into confetti.",
     proactive_frequency_multiplier=1.15,
     emotion_overrides={
+        "greeting": "talking",
+        "pet": "happy",
         "play": "excited",
         "hug": "hugging",
+        "compliment": "thinking",
     },
     conversation_choices=BUBBLES_CONVERSATION_CHOICES,
     responses_by_category={
@@ -653,9 +673,11 @@ BUBBLES_PERSONALITY_PROFILE = PersonalityProfile(
         ),
         "proactive_sleep_reminder": (
             "Even bouncy slimes melt into puddle-naps late at night!! Rest soon, {user_or_friend}!",
+            "Yawn-pop! Way past splashy bedtime — cozy pillow calling soon!",
         ),
         "proactive_quiet_company": (
             "*quiet little jelly wobble* Staying super calm right beside your work!",
+            "Sparkles dimmed gently... hovering silently beside your desk!",
         ),
         "proactive_followup": (
             "Wait — did you finish that awesome thing from earlier?! Tell {buddy_name}!",
@@ -663,33 +685,43 @@ BUBBLES_PERSONALITY_PROFILE = PersonalityProfile(
         ),
         "unanswered_1": (
             "Oh... maybe you're busy right now? I'll keep my sparkles low!",
+            "Oops, caught you mid-splash? No hurry at all, {user_or_friend}!",
         ),
         "unanswered_2": (
             "I'll wait right here! Bounce back whenever you have time, {user_or_friend}!",
+            "Floating calmly in my spot — poke me anytime you want a bounce!",
         ),
         "unanswered_3": (
             "Hehe... settling into a squishy quiet puddle while I wait for you!",
+            "Taking a tiny jelly-nap near the edge of your screen until you're free!",
         ),
         "reconnected": (
             "YAAAY!! YOU'RE BACK!! Splashy happy bounce!!",
+            "BOING!! Missed your sparkles — so stoked you popped back in, {user_or_friend}!",
         ),
         "busy_confirmed": (
             "Zip! Mouth zipped, confetti tucked away! Focus strong — I'll cheer silently!!",
+            "Bouncy quiet shield engaged!! Go rock it — I'll behave!",
         ),
         "busy_ended": (
             "Woo! Quiet timer's up! High five whenever you take a breath!",
+            "Splash!! Busy timer done! Ready for wins or chill chat anytime!",
         ),
         "chat_sleepy": (
             "Goodnight squish vibes!! Go dream of giant fluffy clouds, {user_or_friend}!",
+            "Pop-pop... cozy blanket time! Sleep super well tonight!",
         ),
         "chat_thanks": (
             "WHEEE you're SO welcome!! Anytime!!",
+            "Aww shucks — infinite high fives for {user_or_friend}!!",
         ),
         "chat_curious_reply": (
             "Ooh what a cool question!! What do YOU think happens next?",
+            "Boing! Tell {buddy_name} the fun part you're noticing right now!",
         ),
         "chat_mood_status": (
             "I'm feeling super {mood} and shiny right now, {user_or_friend}!! How about you?!",
+            "Feeling {mood} this {time_of_day} and bubbling right beside you!!",
         ),
     },
 )
@@ -701,9 +733,11 @@ BOO_PERSONALITY_PROFILE = PersonalityProfile(
     tone_summary="Soft-spoken, peaceful moonlight ghost offering gentle encouragement with zero pressure.",
     proactive_frequency_multiplier=0.45,
     emotion_overrides={
-        "hug": "happy",
+        "greeting": "talking",
+        "pet": "listening",
         "play": "excited",
-        "compliment": "listening",
+        "hug": "happy",
+        "compliment": "thinking",
         "positive_share": "happy",
         "utility_focus_done": "happy",
         "utility_timer_done": "happy",
@@ -815,51 +849,67 @@ BOO_PERSONALITY_PROFILE = PersonalityProfile(
         ),
         "proactive_play_invite": (
             "Would you like a tiny quiet swirl or riddle whenever you pause?",
+            "Soft swirl offer: feel like a peaceful 10-second breather game?",
         ),
         "proactive_checkin": (
             "Soft {time_of_day} whisper: unclench your jaw and let your shoulders fall.",
+            "Quiet check-in, {user_or_friend}: keeping your tea or water close?",
         ),
         "proactive_focus_cheer": (
             "Your calm focus feels so steady... I'll drift quietly in the corner.",
+            "Steady rhythm... peaceful moonlight company right beside you.",
         ),
         "proactive_sleep_reminder": (
             "The moon hangs low... whenever you can, soft rest awaits you, {user_or_friend}.",
+            "Gentle bedtime whisper... close your tabs cleanly and drift soon.",
         ),
         "proactive_quiet_company": (
             "*peaceful mist drift* Resting silently beside you.",
+            "Floating pale lavender beside your desktop... zero noise needed.",
         ),
         "proactive_followup": (
             "Thinking gently about how your day feels right now, {user_or_friend}...",
+            "Currently feeling {mood} in my corner... always here if you want soft chat.",
         ),
         "unanswered_1": (
             "Oh... drifting silently, maybe you're busy right now?",
+            "Hush... caught you deep in thought? No pressure at all.",
         ),
         "unanswered_2": (
             "I'll wait softly in the corner. Return whenever you have time.",
+            "Floating patiently... tap me calmly whenever you get a breath.",
         ),
         "unanswered_3": (
             "Hehe... quietly floating by until you're ready to speak.",
+            "Tucking gently into quiet mist until you want company again.",
         ),
         "reconnected": (
             "Oh... welcome back, {user_or_friend}. Always peaceful hearing from you.",
+            "Soft glow! I waited quietly — glad to talk again.",
         ),
         "busy_confirmed": (
             "Silent mist settled... take all the uninterrupted time you need, {user_or_friend}.",
+            "Whisper-quiet mode active... rest easy, I won't disturb you.",
         ),
         "busy_ended": (
             "Quiet watch ended softly. Right here if you want gentle company.",
+            "Your peaceful focus window finished cleanly — hope it went gently.",
         ),
         "chat_sleepy": (
             "Drift gently into cozy dreams tonight, {user_or_friend}...",
+            "Soft blankets and starlight await you whenever you rest.",
         ),
         "chat_thanks": (
             "*soft lavender glow* Anytime, gently...",
+            "Always honored to float peacefully beside you, {user_or_friend}.",
         ),
         "chat_curious_reply": (
             "What a thoughtful question... take a slow breath and see what feels truest to you.",
+            "Hmm... floating around that idea gently — what part intrigues you most?",
         ),
         "chat_mood_status": (
             "I'm floating through a {mood} mood this {time_of_day}... calm as mist.",
+            "Feeling {mood} right now, {user_or_friend}... glad to drift calmly with you.",
         ),
     },
 )
