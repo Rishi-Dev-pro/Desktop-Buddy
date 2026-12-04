@@ -6,6 +6,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 
 from desktop_buddy.core.constants import DEFAULT_BUDDY_DISPLAY_NAME, DEFAULT_INTERACTION_PREFERENCE
 from desktop_buddy.interaction.events import (
@@ -13,6 +14,8 @@ from desktop_buddy.interaction.events import (
     InteractionEvent,
     normalize_interaction_category,
 )
+from desktop_buddy.interaction.mood import CompanionMood, MoodEngine
+from desktop_buddy.interaction.tracker import BusyModeManager, BusyStatus, UnansweredTracker
 from desktop_buddy.onboarding.profile import normalize_interaction_preference
 
 
@@ -94,16 +97,25 @@ class InteractionContextManager:
         buddy_display_name: str = DEFAULT_BUDDY_DISPLAY_NAME,
         interaction_preference: str = DEFAULT_INTERACTION_PREFERENCE,
         monotonic_fn: Callable[[], float] | None = None,
+        wall_utc_fn: Callable[[], datetime] | None = None,
         is_focus_active_fn: Callable[[], bool] | None = None,
+        is_quiet_hours_fn: Callable[[], bool] | None = None,
+        mood_engine: MoodEngine | None = None,
+        busy_manager: BusyModeManager | None = None,
+        unanswered_tracker: UnansweredTracker | None = None,
     ) -> None:
         self._monotonic = monotonic_fn or time.monotonic
         self._is_focus_active = is_focus_active_fn or (lambda: False)
+        self._is_quiet_hours = is_quiet_hours_fn or (lambda: False)
+        self._mood_engine = mood_engine or MoodEngine(monotonic_fn=self._monotonic)
+        self._busy_manager = busy_manager or BusyModeManager(wall_utc_fn=wall_utc_fn)
+        self._unanswered_tracker = unanswered_tracker or UnansweredTracker(monotonic_fn=self._monotonic)
         self._user_name = user_name.strip()
         self._buddy_display_name = buddy_display_name.strip() or DEFAULT_BUDDY_DISPLAY_NAME
         self._preference = normalize_interaction_preference(interaction_preference)
 
-        self._recent_messages: deque[str] = deque(maxlen=8)
-        self._recent_categories: deque[str] = deque(maxlen=8)
+        self._recent_messages: deque[str] = deque(maxlen=12)
+        self._recent_categories: deque[str] = deque(maxlen=12)
         self._last_category_at: dict[str, float] = {}
         self._suppressed_until: dict[str, float] = {}
         self._unsolicited_timestamps: deque[float] = deque()
@@ -112,6 +124,8 @@ class InteractionContextManager:
         self._active_bubble_expires_at: float = 0.0
         self._buddy_visible: bool = True
         self._menu_open: bool = False
+        self._chat_open: bool = False
+        self._typing_active: bool = False
         self._is_dragging: bool = False
         self._onboarding_active: bool = False
         self._user_activity_state: str = "active_working"
@@ -128,6 +142,8 @@ class InteractionContextManager:
         self._affection_bubbles_enabled: bool = True
         self._suppress_proactive_during_focus: bool = True
         self._conversation_history_enabled: bool = True
+        self._idle_sleep_enabled: bool = True
+        self._typing_reaction_enabled: bool = True
 
     @property
     def user_name(self) -> str:
@@ -189,6 +205,8 @@ class InteractionContextManager:
         *,
         buddy_visible: bool | None = None,
         menu_open: bool | None = None,
+        chat_open: bool | None = None,
+        typing_active: bool | None = None,
         is_dragging: bool | None = None,
         onboarding_active: bool | None = None,
         user_activity_state: str | None = None,
@@ -198,6 +216,10 @@ class InteractionContextManager:
             self._buddy_visible = bool(buddy_visible)
         if menu_open is not None:
             self._menu_open = bool(menu_open)
+        if chat_open is not None:
+            self._chat_open = bool(chat_open)
+        if typing_active is not None:
+            self._typing_active = bool(typing_active)
         if is_dragging is not None:
             self._is_dragging = bool(is_dragging)
         if onboarding_active is not None:
@@ -232,7 +254,7 @@ class InteractionContextManager:
             return False
         if not self._buddy_visible or self._onboarding_active or self.is_interaction_busy():
             return False
-        if self._dnd_enabled:
+        if self._dnd_enabled or self._busy_manager.active or self.is_in_quiet_hours():
             return False
         if self.is_suppressed(InteractionCategory.USER_RETURNED.value) or self.is_suppressed(
             InteractionCategory.BUDDY_INITIATED.value
@@ -282,8 +304,13 @@ class InteractionContextManager:
         affection_bubbles_enabled: bool | None = None,
         suppress_proactive_during_focus: bool | None = None,
         conversation_history_enabled: bool | None = None,
+        dynamic_moods_enabled: bool | None = None,
+        mood_sensitivity: float | str | None = None,
+        unanswered_reactions_enabled: bool | None = None,
+        idle_sleep_enabled: bool | None = None,
+        typing_reaction_enabled: bool | None = None,
     ) -> None:
-        """Apply Phase 09 interaction, bubble visibility, focus suppression, and history controls."""
+        """Apply Phase 09 & 10 interaction, mood, typing, focus suppression, and history controls."""
         if proactive_enabled is not None:
             self._proactive_enabled = bool(proactive_enabled)
         if cooldown_scale is not None:
@@ -298,6 +325,81 @@ class InteractionContextManager:
             self._suppress_proactive_during_focus = bool(suppress_proactive_during_focus)
         if conversation_history_enabled is not None:
             self._conversation_history_enabled = bool(conversation_history_enabled)
+        if dynamic_moods_enabled is not None or mood_sensitivity is not None:
+            self._mood_engine.set_policy(
+                enabled=dynamic_moods_enabled,
+                sensitivity=mood_sensitivity,
+            )
+        if unanswered_reactions_enabled is not None:
+            self._unanswered_tracker.set_enabled(bool(unanswered_reactions_enabled))
+        if idle_sleep_enabled is not None:
+            self._idle_sleep_enabled = bool(idle_sleep_enabled)
+        if typing_reaction_enabled is not None:
+            self._typing_reaction_enabled = bool(typing_reaction_enabled)
+
+    @property
+    def mood_engine(self) -> MoodEngine:
+        return self._mood_engine
+
+    @property
+    def current_mood(self) -> CompanionMood:
+        return self._mood_engine.current.mood
+
+    @property
+    def busy_manager(self) -> BusyModeManager:
+        return self._busy_manager
+
+    @property
+    def unanswered_tracker(self) -> UnansweredTracker:
+        return self._unanswered_tracker
+
+    @property
+    def idle_sleep_enabled(self) -> bool:
+        return self._idle_sleep_enabled
+
+    @property
+    def typing_reaction_enabled(self) -> bool:
+        return self._typing_reaction_enabled
+
+    @property
+    def chat_open(self) -> bool:
+        return self._chat_open
+
+    @property
+    def typing_active(self) -> bool:
+        return self._typing_active
+
+    def is_busy_mode_active(self) -> bool:
+        return self._busy_manager.active
+
+    def busy_status(self) -> BusyStatus:
+        return self._busy_manager.status()
+
+    def is_in_quiet_hours(self) -> bool:
+        try:
+            return bool(self._is_quiet_hours())
+        except Exception:
+            return False
+
+    def is_focus_active(self) -> bool:
+        try:
+            return bool(self._is_focus_active())
+        except Exception:
+            return False
+
+    def is_protected_for_unanswered(self) -> bool:
+        """Return True when companion must never guilt/escalate unanswered prompts."""
+        return (
+            not self._buddy_visible
+            or self._onboarding_active
+            or self._busy_manager.active
+            or self._dnd_enabled
+            or self.is_in_quiet_hours()
+            or self._user_activity_state == "extended_inactive"
+            or self._preference == "quiet"
+            or (self._suppress_proactive_during_focus and self.is_focus_active())
+            or self._chat_open
+        )
 
     @property
     def proactive_interactions_enabled(self) -> bool:
@@ -350,9 +452,17 @@ class InteractionContextManager:
                 InteractionCategory.UTILITY_BREAK_REMINDER,
                 InteractionCategory.UTILITY_TASK_COMPLETE,
                 InteractionCategory.BUDDY_INITIATED,
+                InteractionCategory.UNANSWERED_PROMPT,
                 InteractionCategory.GREETING,
             }:
                 return False
+        if self._busy_manager.active and category in {
+            InteractionCategory.BUDDY_INITIATED,
+            InteractionCategory.UNANSWERED_PROMPT,
+            InteractionCategory.USER_RETURNED,
+            InteractionCategory.UTILITY_BREAK_REMINDER,
+        }:
+            return False
         if category in {
             InteractionCategory.UTILITY_TIMER_DONE,
             InteractionCategory.UTILITY_ALARM_DONE,
@@ -409,8 +519,12 @@ class InteractionContextManager:
         if category == InteractionCategory.BUDDY_INITIATED:
             if not self._proactive_enabled or not policy.proactive_enabled:
                 return False, "proactive_disabled", 0.0
+            if self._busy_manager.active:
+                return False, "busy_mode", 0.0
             if self._dnd_enabled:
                 return False, "dnd", 0.0
+            if self.is_in_quiet_hours():
+                return False, "quiet_hours", 0.0
             if self._suppress_proactive_during_focus and self._is_focus_active():
                 return False, "focus_active", 0.0
             if not self._buddy_visible or self._onboarding_active:
@@ -419,6 +533,8 @@ class InteractionContextManager:
                 return False, "user_inactive", 0.0
             if self._menu_open or self._is_dragging:
                 return False, "user_busy", 0.0
+            if self._chat_open:
+                return False, "chat_open", 0.0
             if self.is_speaking():
                 return False, "already_speaking", 0.0
             if self.is_suppressed(InteractionCategory.BUDDY_INITIATED.value):
@@ -434,7 +550,18 @@ class InteractionContextManager:
                 return False, "rate_limited", effective_proactive_cooldown
             return True, "", effective_proactive_cooldown
 
+        if category == InteractionCategory.UNANSWERED_PROMPT:
+            if not self._unanswered_tracker.enabled:
+                return False, "unanswered_disabled", 0.0
+            if self.is_protected_for_unanswered() and not event.force:
+                return False, "protected", 0.0
+            if not self._speech_bubbles_enabled or self.is_speaking():
+                return False, "unavailable", 0.0
+            return True, "", 0.0
+
         if category == InteractionCategory.ACTIVITY_SLEEP:
+            if not self._idle_sleep_enabled:
+                return False, "idle_sleep_disabled", 0.0
             if not self._buddy_visible or self._onboarding_active:
                 return False, "buddy_inactive", 0.0
             if self.is_interaction_busy():

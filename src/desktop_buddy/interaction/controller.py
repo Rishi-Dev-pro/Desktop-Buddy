@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections import deque
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, QTimer, Signal
@@ -21,6 +22,9 @@ from desktop_buddy.interaction.history import (
     ConversationHistoryStore,
     should_record_interaction,
 )
+from desktop_buddy.interaction.mood import CompanionMood, MoodSnapshot
+from desktop_buddy.interaction.tracker import BusyStatus
+from desktop_buddy.personality.conversation import OfflineConversationEngine
 from desktop_buddy.personality.models import ConversationChoice, PersonalityProfile
 from desktop_buddy.personality.profiles import load_personality_profile
 from desktop_buddy.personality.selector import ResponseSelector
@@ -38,6 +42,10 @@ class InteractionController(QObject):
     bubble_requested = Signal(str, int, str)
     bubble_dismiss_requested = Signal()
     history_updated = Signal()
+    mood_changed = Signal(object)
+    busy_state_changed = Signal(object)
+    visual_feedback_requested = Signal(str, int)
+    chat_reply_ready = Signal(object)
 
     def __init__(
         self,
@@ -47,6 +55,7 @@ class InteractionController(QObject):
         context_manager: InteractionContextManager | None = None,
         history_store: ConversationHistoryStore | None = None,
         selector: ResponseSelector | None = None,
+        conversation_engine: OfflineConversationEngine | None = None,
         enable_proactive_timer: bool = True,
         parent: QObject | None = None,
     ) -> None:
@@ -61,8 +70,12 @@ class InteractionController(QObject):
         self._context = context_manager or InteractionContextManager(
             buddy_display_name=self._profile.default_display_name
         )
+        self._context.mood_engine.set_character(self._profile.character_id, self._profile)
+        self._last_emitted_mood: CompanionMood = self._context.current_mood
         self._history = history_store
         self._selector = selector or ResponseSelector()
+        self._conversation_engine = conversation_engine or OfflineConversationEngine(selector=self._selector)
+        self._recent_user_messages: deque[str] = deque(maxlen=6)
         self._enable_proactive_timer = bool(enable_proactive_timer)
 
         self._active: bool = False
@@ -129,8 +142,20 @@ class InteractionController(QObject):
     def set_personality_profile(self, profile: PersonalityProfile) -> None:
         """Swap character personality profile cleanly without rebuilding controller."""
         self._profile = profile
+        snap = self._context.mood_engine.set_character(profile.character_id, profile)
+        self._emit_mood_if_changed(snap)
         if self._active and self._enable_proactive_timer:
             self._schedule_next_proactive_tick()
+
+    @property
+    def current_mood(self) -> MoodSnapshot:
+        """Return active MoodSnapshot cleanly."""
+        return self._context.mood_engine.current
+
+    def _emit_mood_if_changed(self, snap: MoodSnapshot) -> None:
+        if snap.mood != self._last_emitted_mood:
+            self._last_emitted_mood = snap.mood
+            self.mood_changed.emit(snap)
 
     def start(self) -> None:
         """Activate controlled buddy-initiated interaction scheduling when visible."""
@@ -212,6 +237,13 @@ class InteractionController(QObject):
         self._followup_timer.stop()
         self._expected_temporary_state = None
 
+        had_unanswered = False
+        if event.source == InteractionSource.USER:
+            had_unanswered = self._context.unanswered_tracker.mark_user_replied()
+
+        snap = self._context.mood_engine.record_interaction(category)
+        self._emit_mood_if_changed(snap)
+
         animation_accepted = self._animation_controller.request_state(
             target_state,
             force=bool(
@@ -221,6 +253,11 @@ class InteractionController(QObject):
         )
 
         restore_ms = spec.restore_to_idle_after_ms
+        if animation_accepted and restore_ms is None and category != InteractionCategory.ACTIVITY_SLEEP:
+            manifest = self._animation_controller.manifest
+            anim_def = manifest.get_animation(target_state) if manifest is not None else None
+            if anim_def is not None and anim_def.loop and target_state != AnimationState.IDLE.value:
+                restore_ms = 2600
         if animation_accepted and restore_ms is not None and restore_ms > 0:
             self._expected_temporary_state = target_state
             self._followup_timer.start(restore_ms)
@@ -230,17 +267,51 @@ class InteractionController(QObject):
             if show_bubble
             else 0
         )
-        message = (
-            self._selector.select_response(
+        proactive_subcat: str = ""
+        if not show_bubble:
+            message = ""
+        elif category == InteractionCategory.BUDDY_INITIATED:
+            proactive_subcat, message = self._conversation_engine.select_proactive_category_and_text(
+                self._profile,
+                mood=self._context.current_mood,
+                user_name=self._context.user_name,
+                buddy_display_name=self._context.buddy_display_name,
+                user_activity_state=self._context.user_activity_state,
+                is_typing=self._context.typing_active,
+                is_focus_active=self._context.is_focus_active(),
+                recent_messages=self._context.recent_messages,
+                recent_categories=self._context.recent_categories,
+            )
+        elif category == InteractionCategory.UNANSWERED_PROMPT:
+            stage = int(event.metadata.get("stage", 1))
+            stage_cat = f"unanswered_{min(3, max(1, stage))}"
+            message = self._selector.select_response(
+                self._profile,
+                stage_cat if stage_cat in self._profile.responses_by_category else "buddy_initiated",
+                user_name=self._context.user_name,
+                buddy_display_name=self._context.buddy_display_name,
+                recent_messages=self._context.recent_messages,
+                mood=self._context.current_mood.value,
+            )
+        elif had_unanswered and category == InteractionCategory.GREETING and "reconnected" in self._profile.responses_by_category:
+            message = self._selector.select_response(
+                self._profile,
+                "reconnected",
+                user_name=self._context.user_name,
+                buddy_display_name=self._context.buddy_display_name,
+                recent_messages=self._context.recent_messages,
+                mood=self._context.current_mood.value,
+            )
+        else:
+            message = self._selector.select_response(
                 self._profile,
                 category.value,
                 user_name=self._context.user_name,
                 buddy_display_name=self._context.buddy_display_name,
                 recent_messages=self._context.recent_messages,
+                mood=self._context.current_mood.value,
             )
-            if show_bubble
-            else ""
-        )
+
         if category == InteractionCategory.USER_RETURNED and show_bubble:
             self._context.record_return_greeting()
 
@@ -249,6 +320,10 @@ class InteractionController(QObject):
             bubble_text=message if show_bubble else "",
             bubble_duration_ms=duration_ms if show_bubble else 0,
         )
+        if proactive_subcat:
+            self._context._recent_categories.append(proactive_subcat)
+        if category == InteractionCategory.BUDDY_INITIATED and show_bubble and not self._context.is_protected_for_unanswered():
+            self._context.unanswered_tracker.mark_invitation_sent()
 
         recorded = False
         if (
@@ -282,6 +357,8 @@ class InteractionController(QObject):
             visual_feedback=spec.visual_feedback,
         )
 
+        if spec.visual_feedback and animation_accepted and not self._context.dnd_enabled:
+            self.visual_feedback_requested.emit(spec.visual_feedback, 1650)
         if show_bubble:
             self.bubble_requested.emit(message, duration_ms, category.value)
         self.reaction_ready.emit(reaction)
@@ -352,8 +429,236 @@ class InteractionController(QObject):
         }
 
     def handle_activity_state_change(self, new_state: str) -> None:
-        """Keep interaction context aligned with coarse desktop activity state."""
+        """Keep interaction context aligned with coarse desktop activity state and mood."""
         self._context.set_runtime_flags(user_activity_state=new_state)
+        self.tick_lifecycle()
+
+    def handle_typing_started(self) -> bool:
+        """Transition buddy cleanly into typing (or fallback) animation on user typing burst."""
+        if not self._context.typing_reaction_enabled or self._context.dnd_enabled:
+            return False
+        if not self._active:
+            return False
+        self._context.set_runtime_flags(typing_active=True)
+        snap = self._context.mood_engine.mark_meaningful_activity(reason="typing")
+        self._emit_mood_if_changed(snap)
+
+        cur = self._animation_controller.current_state
+        resolved_typing = self._animation_controller.resolve_state(AnimationState.TYPING.value)
+        if self.is_busy_with_user() or cur in {
+            AnimationState.SLEEPING.value,
+            AnimationState.HUGGING.value,
+            AnimationState.EXCITED.value,
+            AnimationState.HAPPY.value,
+            AnimationState.SAD.value,
+            AnimationState.LISTENING.value,
+        }:
+            return False
+        if cur == resolved_typing:
+            return True
+        return self._animation_controller.request_state(AnimationState.TYPING)
+
+    def handle_typing_stopped(self) -> bool:
+        """Return smoothly from typing animation back to idle once typing stops."""
+        self._context.set_runtime_flags(typing_active=False)
+        cur = self._animation_controller.current_state
+        resolved_typing = self._animation_controller.resolve_state(AnimationState.TYPING.value)
+        if resolved_typing and cur == resolved_typing and cur != AnimationState.IDLE.value:
+            return self._animation_controller.request_state(AnimationState.IDLE)
+        return False
+
+    def tick_lifecycle(self) -> None:
+        """Evaluate busy expiry, gentle unanswered escalation, and gradual mood drift cleanly."""
+        if self._context.busy_manager.check_expiry():
+            status = self._context.busy_status()
+            self.busy_state_changed.emit(status)
+            snap = self._context.mood_engine.evaluate(
+                is_busy=False,
+                is_dnd=self._context.dnd_enabled,
+                is_focus_active=self._context.is_focus_active(),
+                is_sleeping=(self._animation_controller.current_state == AnimationState.SLEEPING.value),
+                is_typing=self._context.typing_active,
+                is_user_active=(self._context.user_activity_state != "extended_inactive"),
+            )
+            self._emit_mood_if_changed(snap)
+            if self._active and self._enable_proactive_timer:
+                self._schedule_next_proactive_tick()
+            # Optional single polite greeting after timed busy ends (zero missed-message backlog).
+            if (
+                self._active
+                and not self._context.dnd_enabled
+                and not self._context.is_in_quiet_hours()
+                and self._context.interaction_preference != "quiet"
+                and self._context.speech_bubbles_enabled
+                and not self._context.is_speaking()
+                and not self._context.chat_open
+                and "busy_ended" in self._profile.responses_by_category
+            ):
+                msg = self._selector.select_response(
+                    self._profile,
+                    "busy_ended",
+                    user_name=self._context.user_name,
+                    buddy_display_name=self._context.buddy_display_name,
+                    recent_messages=self._context.recent_messages,
+                )
+                self._context.record_reaction(
+                    InteractionCategory.GREETING,
+                    bubble_text=msg,
+                    bubble_duration_ms=3400,
+                )
+                self.bubble_requested.emit(msg, 3400, InteractionCategory.GREETING.value)
+            return
+
+        if self._active:
+            stage = self._context.unanswered_tracker.evaluate(
+                is_protected=self._context.is_protected_for_unanswered()
+            )
+            if stage is not None:
+                snap = self._context.mood_engine.apply_unanswered_escalation(
+                    stage,
+                    is_protected=self._context.is_protected_for_unanswered(),
+                )
+                self._emit_mood_if_changed(snap)
+                self.handle_event(
+                    InteractionEvent(
+                        category=InteractionCategory.UNANSWERED_PROMPT,
+                        source=InteractionSource.BUDDY,
+                        metadata={"stage": stage},
+                    )
+                )
+
+        snap = self._context.mood_engine.evaluate(
+            is_busy=self._context.is_busy_mode_active(),
+            is_dnd=self._context.dnd_enabled,
+            is_focus_active=self._context.is_focus_active(),
+            is_sleeping=(self._animation_controller.current_state == AnimationState.SLEEPING.value),
+            is_typing=self._context.typing_active,
+            is_user_active=(self._context.user_activity_state == "active_working"),
+        )
+        self._emit_mood_if_changed(snap)
+
+    def send_user_chat_message(self, user_text: str) -> InteractionReaction:
+        """Process a user's written chat message offline with context, mood recovery, and history."""
+        cleaned = str(user_text or "").strip()
+        if not cleaned:
+            return InteractionReaction(accepted=False, category="conversation_reply", rejection_reason="empty_message")
+
+        had_unanswered = self._context.unanswered_tracker.mark_user_replied()
+        self._recent_user_messages.append(cleaned)
+
+        reply = self._conversation_engine.generate_reply(
+            cleaned,
+            self._profile,
+            mood=self._context.current_mood,
+            user_name=self._context.user_name,
+            buddy_display_name=self._context.buddy_display_name,
+            recent_messages=self._context.recent_messages,
+            recent_user_messages=tuple(self._recent_user_messages),
+            had_unanswered=had_unanswered,
+            is_busy=self._context.is_busy_mode_active(),
+        )
+
+        snap = self._context.mood_engine.record_interaction(reply.category, is_chat=True)
+        self._emit_mood_if_changed(snap)
+
+        anim_accepted = self._animation_controller.request_state(reply.preferred_animation, force=True)
+        if anim_accepted and reply.preferred_animation != AnimationState.IDLE.value:
+            self._expected_temporary_state = self._animation_controller.current_state
+            self._followup_timer.start(3000)
+
+        self._context.record_reaction(
+            reply.category,
+            bubble_text=reply.text,
+            bubble_duration_ms=0 if self._context.chat_open else 3800,
+        )
+
+        recorded = False
+        if self._history is not None and self._context.conversation_history_enabled:
+            try:
+                self._history.append(
+                    category="user_chat",
+                    message=cleaned,
+                    speaker="user",
+                    topic_tag=reply.intent_tag,
+                )
+                self._history.append(
+                    category=reply.category.value,
+                    message=reply.text,
+                    speaker="buddy",
+                    topic_tag=reply.intent_tag,
+                )
+                recorded = True
+                self.history_updated.emit()
+            except OSError as exc:
+                logger.warning("Failed to record chat conversation (%s).", type(exc).__name__)
+
+        reaction = InteractionReaction(
+            accepted=True,
+            category=reply.category.value,
+            animation_state=self._animation_controller.current_state,
+            animation_accepted=anim_accepted,
+            followup_state=AnimationState.IDLE.value,
+            bubble_text=reply.text,
+            bubble_duration_ms=0 if self._context.chat_open else 3800,
+            show_bubble=not self._context.chat_open and self._context.speech_bubbles_enabled,
+            record_history=recorded,
+            visual_feedback=reply.visual_feedback,
+        )
+        if reply.visual_feedback and anim_accepted and not self._context.dnd_enabled:
+            self.visual_feedback_requested.emit(reply.visual_feedback, 1550)
+        if reaction.show_bubble:
+            self.bubble_requested.emit(reply.text, 3800, reply.category.value)
+        self.chat_reply_ready.emit(reaction)
+        self.reaction_ready.emit(reaction)
+        return reaction
+
+    def activate_busy_mode(self, minutes: int | None) -> tuple[BusyStatus, str]:
+        """Enable respectful timed/indefinite Busy mode and reply warmly without guilt."""
+        status = self._context.busy_manager.enable(minutes)
+        self._context.unanswered_tracker.reset()
+        snap = self._context.mood_engine.apply_busy_or_calm_state(reason="busy_mode")
+        self._emit_mood_if_changed(snap)
+        self.busy_state_changed.emit(status)
+
+        confirmation = self._selector.select_response(
+            self._profile,
+            "busy_confirmed",
+            user_name=self._context.user_name,
+            buddy_display_name=self._context.buddy_display_name,
+            recent_messages=self._context.recent_messages,
+        )
+        if self._history is not None and self._context.conversation_history_enabled:
+            try:
+                self._history.append(
+                    category="busy_confirmed",
+                    message=confirmation,
+                    speaker="buddy",
+                    topic_tag="busy_mode",
+                )
+                self.history_updated.emit()
+            except OSError:
+                pass
+        if not self._context.chat_open and self._context.speech_bubbles_enabled:
+            self.bubble_requested.emit(confirmation, 3400, InteractionCategory.BUSY_CONFIRMED.value)
+        return status, confirmation
+
+    def cancel_busy_mode(self) -> BusyStatus:
+        """Manually end Busy mode and restore normal proactive cadence without backlog."""
+        status = self._context.busy_manager.cancel()
+        self._context.unanswered_tracker.reset()
+        snap = self._context.mood_engine.evaluate(
+            is_busy=False,
+            is_dnd=self._context.dnd_enabled,
+            is_focus_active=self._context.is_focus_active(),
+            is_sleeping=(self._animation_controller.current_state == AnimationState.SLEEPING.value),
+            is_typing=self._context.typing_active,
+            is_user_active=(self._context.user_activity_state == "active_working"),
+        )
+        self._emit_mood_if_changed(snap)
+        self.busy_state_changed.emit(status)
+        if self._active and self._enable_proactive_timer:
+            self._schedule_next_proactive_tick()
+        return status
 
     def handle_activity_sleep(self) -> InteractionReaction:
         """Transition Mochi gently into silent sleeping animation on extended inactivity."""
@@ -423,6 +728,7 @@ class InteractionController(QObject):
         if not self._active:
             return
         self._startup_phase_pending = False
+        self.tick_lifecycle()
         self.try_buddy_initiated_interaction()
         if self._active and self._enable_proactive_timer:
             self._schedule_next_proactive_tick()

@@ -29,6 +29,8 @@ class ResponseSelector:
         user_name: str = "",
         buddy_display_name: str = "",
         recent_messages: Sequence[str] = (),
+        mood: str = "calm",
+        time_of_day: str = "day",
     ) -> str:
         """Pick a varied response matching ``category`` while avoiding recently shown lines."""
         templates = profile.templates_for(category)
@@ -38,6 +40,8 @@ class ResponseSelector:
             user_name=clean_user or "friend",
             user_or_friend=clean_user or "friend",
             buddy_name=clean_buddy,
+            mood=mood or "calm",
+            time_of_day=time_of_day or "day",
         )
 
         rendered_candidates = [tpl.format_map(context_map) for tpl in templates]

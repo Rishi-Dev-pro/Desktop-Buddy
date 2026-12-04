@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRect, QSize, Qt
-from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen, QPixmap
+import math
+import time
+
+from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QHideEvent, QPainter, QPainterPath, QPaintEvent, QPen, QPixmap
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from desktop_buddy.core.constants import BUDDY_DEFAULT_HEIGHT, BUDDY_DEFAULT_WIDTH
@@ -45,6 +48,15 @@ class BuddySurface(QWidget):
         self._scaled_cache_key: tuple[int, int, int, float] | None = None
         self._scaled_pixmap: QPixmap | None = None
         self._repaint_count: int = 0
+
+        # Lightweight single-timer interaction motion & accent overlay (idle = stopped)
+        self._effects_enabled: bool = True
+        self._fx_kind: str = ""
+        self._fx_started_at: float = 0.0
+        self._fx_duration_s: float = 0.0
+        self._fx_timer = QTimer(self)
+        self._fx_timer.setInterval(33)
+        self._fx_timer.timeout.connect(self._on_fx_tick)
 
     def sizeHint(self) -> QSize:
         """Return default surface dimensions."""
@@ -155,6 +167,125 @@ class BuddySurface(QWidget):
         smile_h = max(10, body_rect.height() // 6)
         painter.drawArc(QRect(cx - smile_w // 2, cy + 2, smile_w, smile_h), 200 * 16, 140 * 16)
 
+    @property
+    def active_feedback(self) -> str:
+        """Return currently running visual reaction key, or empty string."""
+        return self._fx_kind
+
+    def set_effects_enabled(self, enabled: bool) -> None:
+        """Toggle subtle interaction bounce & floating hearts/sparkles overlays."""
+        self._effects_enabled = bool(enabled)
+        if not self._effects_enabled:
+            self.clear_feedback()
+
+    def play_feedback(self, kind: str, *, duration_ms: int = 1650) -> None:
+        """Trigger a short, self-stopping visual micro-reaction (wave/pet/hop/hug)."""
+        cleaned = str(kind or "").strip().lower()
+        if not self._effects_enabled or not cleaned:
+            self.clear_feedback()
+            return
+        if cleaned not in {"warm_wave", "blush_pet", "playful_hop", "warm_hug", "happy_blush", "celebrate"}:
+            return
+        self._fx_kind = cleaned
+        self._fx_started_at = time.monotonic()
+        self._fx_duration_s = max(0.3, min(4.0, duration_ms / 1000.0))
+        if not self._fx_timer.isActive():
+            self._fx_timer.start()
+        self.update()
+
+    def clear_feedback(self) -> None:
+        """Stop active interaction overlay immediately cleanly."""
+        self._fx_timer.stop()
+        if self._fx_kind:
+            self._fx_kind = ""
+            self.update()
+
+    def _on_fx_tick(self) -> None:
+        if not self._fx_kind:
+            self._fx_timer.stop()
+            return
+        if (time.monotonic() - self._fx_started_at) >= self._fx_duration_s:
+            self.clear_feedback()
+            return
+        self.update()
+
+    def _current_fx_progress(self) -> float | None:
+        if not self._fx_kind or self._fx_duration_s <= 0.0:
+            return None
+        p = (time.monotonic() - self._fx_started_at) / self._fx_duration_s
+        if p < 0.0 or p >= 1.0:
+            return None
+        return p
+
+    def _compute_fx_offset(self, progress: float) -> tuple[int, int]:
+        fade = math.sin(math.pi * progress)
+        if self._fx_kind == "playful_hop":
+            hop = abs(math.sin(progress * math.pi * 3.0))
+            return int(round(math.sin(progress * math.pi * 3.0) * 4 * fade)), -int(round(hop * 11))
+        if self._fx_kind == "warm_wave":
+            return int(round(math.sin(progress * math.pi * 4.0) * 4 * fade)), -int(round(abs(math.sin(progress * math.pi * 2.0)) * 4))
+        if self._fx_kind == "blush_pet":
+            return int(round(math.sin(progress * math.pi * 2.0) * 2 * fade)), int(round(math.sin(progress * math.pi * 2.0) * 2))
+        if self._fx_kind in {"warm_hug", "happy_blush"}:
+            return 0, -int(round(math.sin(progress * math.pi) * 4))
+        if self._fx_kind == "celebrate":
+            return 0, -int(round(abs(math.sin(progress * math.pi * 3.0)) * 8))
+        return 0, 0
+
+    @staticmethod
+    def _draw_tiny_heart(painter: QPainter, cx: float, cy: float, size: float, fill: QColor) -> None:
+        path = QPainterPath()
+        path.moveTo(cx, cy + size * 0.72)
+        path.cubicTo(cx - size * 1.15, cy + size * 0.12, cx - size * 1.05, cy - size * 0.75, cx, cy - size * 0.22)
+        path.cubicTo(cx + size * 1.05, cy - size * 0.75, cx + size * 1.15, cy + size * 0.12, cx, cy + size * 0.72)
+        painter.save()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(fill)
+        painter.drawPath(path)
+        painter.restore()
+
+    @staticmethod
+    def _draw_tiny_star(painter: QPainter, cx: float, cy: float, r: float, fill: QColor) -> None:
+        path = QPainterPath()
+        inner = r * 0.36
+        pts = [
+            QPointF(cx, cy - r), QPointF(cx + inner, cy - inner),
+            QPointF(cx + r, cy), QPointF(cx + inner, cy + inner),
+            QPointF(cx, cy + r), QPointF(cx - inner, cy + inner),
+            QPointF(cx - r, cy), QPointF(cx - inner, cy - inner),
+        ]
+        path.moveTo(pts[0])
+        for pt in pts[1:]:
+            path.lineTo(pt)
+        path.closeSubpath()
+        painter.save()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(fill)
+        painter.drawPath(path)
+        painter.restore()
+
+    def _paint_fx_particles(self, painter: QPainter, target: QRect, progress: float) -> None:
+        alpha = int(round(235 * math.sin(math.pi * progress)))
+        if alpha <= 8:
+            return
+        rise = progress * 14.0
+        if self._fx_kind in {"blush_pet", "warm_hug", "happy_blush"}:
+            c1 = QColor(244, 114, 182, alpha)
+            c2 = QColor(251, 182, 206, alpha)
+            self._draw_tiny_heart(painter, target.center().x() - target.width() * 0.24, target.top() + 18 - rise, 6.0, c1)
+            if self._fx_kind in {"warm_hug", "blush_pet"}:
+                self._draw_tiny_heart(painter, target.center().x() + target.width() * 0.25, target.top() + 24 - rise * 0.75, 4.8, c2)
+        elif self._fx_kind in {"playful_hop", "celebrate", "warm_wave"}:
+            c1 = QColor(250, 204, 21, alpha)
+            c2 = QColor(96, 165, 250, alpha)
+            self._draw_tiny_star(painter, target.left() + 20, target.top() + 20 - rise * 0.6, 5.5, c1)
+            self._draw_tiny_star(painter, target.right() - 20, target.top() + 26 - rise * 0.8, 4.8, c2)
+
+    def hideEvent(self, event: QHideEvent) -> None:
+        """Stop reaction overlay timer whenever surface is hidden."""
+        self.clear_feedback()
+        super().hideEvent(event)
+
     def paintEvent(self, event: QPaintEvent) -> None:
         """Draw the active scaled character frame centered on a transparent canvas."""
         del event
@@ -166,11 +297,16 @@ class BuddySurface(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
 
+        progress = self._current_fx_progress()
+        dx, dy = self._compute_fx_offset(progress) if progress is not None else (0, 0)
+
         if self.has_character_frame():
             target = self.render_rect()
             scaled = self._get_scaled_pixmap(target.size())
             if scaled is not None:
-                painter.drawPixmap(target.topLeft(), scaled)
+                painter.drawPixmap(target.translated(dx, dy).topLeft(), scaled)
+                if progress is not None:
+                    self._paint_fx_particles(painter, target, progress)
                 return
 
         self._paint_fallback(painter)

@@ -154,6 +154,14 @@ class BuddyWindow(QWidget):
         """Forward a character frame to the rendering surface."""
         self.surface.set_frame(pixmap)
 
+    def play_visual_feedback(self, kind: str, *, duration_ms: int = 1650) -> None:
+        """Play a brief interaction micro-effect overlay on the buddy surface."""
+        self.surface.play_feedback(kind, duration_ms=duration_ms)
+
+    def set_visual_effects_enabled(self, enabled: bool) -> None:
+        """Enable or disable interaction bounce and particle overlays."""
+        self.surface.set_effects_enabled(enabled)
+
     def apply_character_scale(self, scale: float) -> None:
         """Resize the floating buddy window proportionally using a valid positive scale."""
         if isinstance(scale, bool) or not isinstance(scale, (int, float)) or scale <= 0:
@@ -280,6 +288,7 @@ class BuddyWindow(QWidget):
     def closeEvent(self, event: QCloseEvent) -> None:
         """Clean up drag state and notify listeners when closing gracefully."""
         self._reset_drag_state()
+        self.surface.clear_feedback()
         if self._animation_controller is not None:
             self._animation_controller.shutdown()
         self.closed.emit()

@@ -26,30 +26,30 @@ class EmotionSpec:
 
 EMOTION_MAPPINGS: dict[InteractionCategory, EmotionSpec] = {
     InteractionCategory.GREETING: EmotionSpec(
-        preferred_state=AnimationState.HAPPY,
-        fallback_state=AnimationState.IDLE,
-        restore_to_idle_after_ms=None,
+        preferred_state=AnimationState.TALKING,
+        fallback_state=AnimationState.HAPPY,
+        restore_to_idle_after_ms=2600,
         bubble_duration_ms=3600,
         visual_feedback="warm_wave",
     ),
     InteractionCategory.PET: EmotionSpec(
         preferred_state=AnimationState.HAPPY,
         fallback_state=AnimationState.IDLE,
-        restore_to_idle_after_ms=None,
+        restore_to_idle_after_ms=2600,
         bubble_duration_ms=3600,
         visual_feedback="blush_pet",
     ),
     InteractionCategory.HUG: EmotionSpec(
         preferred_state=AnimationState.HUGGING,
         fallback_state=AnimationState.EXCITED,
-        restore_to_idle_after_ms=None,
+        restore_to_idle_after_ms=2800,
         bubble_duration_ms=4000,
         visual_feedback="warm_hug",
     ),
     InteractionCategory.PLAY: EmotionSpec(
         preferred_state=AnimationState.HAPPY,
-        fallback_state=AnimationState.IDLE,
-        restore_to_idle_after_ms=None,
+        fallback_state=AnimationState.EXCITED,
+        restore_to_idle_after_ms=2600,
         bubble_duration_ms=3600,
         visual_feedback="playful_hop",
     ),
@@ -108,6 +108,20 @@ EMOTION_MAPPINGS: dict[InteractionCategory, EmotionSpec] = {
         restore_to_idle_after_ms=3400,
         bubble_duration_ms=4000,
         visual_feedback="friendly_checkin",
+    ),
+    InteractionCategory.UNANSWERED_PROMPT: EmotionSpec(
+        preferred_state=AnimationState.SAD,
+        fallback_state=AnimationState.THINKING,
+        restore_to_idle_after_ms=4000,
+        bubble_duration_ms=4600,
+        visual_feedback="empathy",
+    ),
+    InteractionCategory.BUSY_CONFIRMED: EmotionSpec(
+        preferred_state=AnimationState.HAPPY,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=2200,
+        bubble_duration_ms=3400,
+        visual_feedback="warm_wave",
     ),
     InteractionCategory.ACTIVITY_SLEEP: EmotionSpec(
         preferred_state=AnimationState.SLEEPING,
