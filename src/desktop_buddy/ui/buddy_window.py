@@ -14,6 +14,7 @@ from desktop_buddy.core.constants import (
     BUDDY_DEFAULT_HEIGHT,
     BUDDY_DEFAULT_WIDTH,
     BUDDY_DRAG_THRESHOLD,
+    DEFAULT_BUDDY_DISPLAY_NAME,
 )
 from desktop_buddy.ui.buddy_surface import BuddySurface
 from desktop_buddy.ui.positioning import (
@@ -63,9 +64,11 @@ class BuddyWindow(QWidget):
         self._press_global_pos: QPoint | None = None
         self._drag_offset: QPoint | None = None
         self._dragging: bool = False
+        self._display_name: str = DEFAULT_BUDDY_DISPLAY_NAME
 
         self.setObjectName("buddyWindow")
         self.setWindowTitle(APP_NAME)
+        self.set_display_name(DEFAULT_BUDDY_DISPLAY_NAME)
         self.setWindowFlags(build_buddy_window_flags(always_on_top=self._always_on_top))
 
         # True per-pixel transparency and non-focus-stealing appearance on Windows.
@@ -94,6 +97,18 @@ class BuddyWindow(QWidget):
     def always_on_top(self) -> bool:
         """Return whether WindowStaysOnTopHint is currently enabled."""
         return self._always_on_top
+
+    @property
+    def buddy_display_name(self) -> str:
+        """Return the personalized display name used in tooltips and accessibility."""
+        return self._display_name
+
+    def set_display_name(self, name: str) -> None:
+        """Set the buddy's display name while preserving the internal window title."""
+        cleaned = str(name).strip() if isinstance(name, str) else ""
+        self._display_name = cleaned or DEFAULT_BUDDY_DISPLAY_NAME
+        self.setToolTip(self._display_name)
+        self.setAccessibleName(self._display_name)
 
     @property
     def is_dragging(self) -> bool:

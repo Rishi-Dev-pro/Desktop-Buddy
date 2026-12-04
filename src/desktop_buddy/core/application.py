@@ -21,6 +21,7 @@ from desktop_buddy.core.constants import (
     APP_ORG_DOMAIN,
     APP_ORG_NAME,
     APP_VERSION,
+    DEFAULT_BUDDY_DISPLAY_NAME,
     DEFAULT_CHARACTER_ID,
 )
 from desktop_buddy.logging.logger import (
@@ -29,6 +30,12 @@ from desktop_buddy.logging.logger import (
     log_startup,
     shutdown_logging,
 )
+from desktop_buddy.onboarding.controller import OnboardingController
+from desktop_buddy.onboarding.profile import (
+    is_onboarding_completed,
+    load_onboarding_profile,
+)
+from desktop_buddy.onboarding.window import OnboardingWindow
 from desktop_buddy.ui.buddy_window import BuddyWindow
 from desktop_buddy.ui.main_window import MainWindow
 from desktop_buddy.ui.positioning import ScreenBounds, serialize_position
@@ -47,6 +54,55 @@ class ApplicationContext:
     buddy_window: BuddyWindow
     animation_controller: AnimationController
     app_data_dir: Path
+    onboarding_window: OnboardingWindow | None = None
+
+    def needs_onboarding(self) -> bool:
+        """Return True when first-time onboarding has not yet been completed."""
+        return not is_onboarding_completed(self.settings)
+
+    def create_onboarding_window(self, *, enable_transitions: bool = True) -> OnboardingWindow:
+        """Create and wire the 6-screen onboarding flow sharing our animation controller."""
+        controller = OnboardingController(
+            self.settings_manager,
+            initial_settings=self.settings,
+        )
+        window = OnboardingWindow(
+            controller,
+            animation_controller=self.animation_controller,
+            enable_transitions=enable_transitions,
+        )
+        window.onboarding_finished.connect(self.complete_onboarding_transition)
+        window.onboarding_canceled.connect(self._on_onboarding_canceled)
+        self.onboarding_window = window
+        return window
+
+    def complete_onboarding_transition(self, updated_settings: dict[str, Any]) -> None:
+        """Apply completed onboarding choices and transition seamlessly into BuddyWindow."""
+        self.settings.update(updated_settings)
+        display_name = str(
+            updated_settings.get("character_display_name", DEFAULT_BUDDY_DISPLAY_NAME)
+        )
+        self.buddy_window.set_display_name(display_name)
+        always_on_top = _coerce_bool_setting(
+            updated_settings.get("always_on_top", True),
+            default=True,
+            key="always_on_top",
+            app_logger=self.logger,
+        )
+        self.buddy_window.set_always_on_top(always_on_top)
+        self.set_animation_state(AnimationState.IDLE, force=True)
+        self.show_buddy()
+        self.logger.info(
+            "Onboarding finished; showing buddy '%s' (%s).",
+            self.buddy_window.buddy_display_name,
+            self.settings.get("character_id", DEFAULT_CHARACTER_ID),
+        )
+
+    def _on_onboarding_canceled(self) -> None:
+        """Log incomplete onboarding dismissal without setting completion."""
+        self.logger.info(
+            "Onboarding closed before completion; onboarding_completed remains False."
+        )
 
     def persist_setting(self, key: str, value: Any) -> None:
         """Persist a single runtime setting cleanly without crashing on I/O errors."""
@@ -192,7 +248,13 @@ def initialize_application(
     qt_app = _get_or_create_qt_application(argv)
     main_window = MainWindow(settings=settings)
 
-    target_character_id = character_id or DEFAULT_CHARACTER_ID
+    raw_character_id = settings.get("character_id")
+    configured_character_id = (
+        raw_character_id.strip()
+        if isinstance(raw_character_id, str) and raw_character_id.strip()
+        else DEFAULT_CHARACTER_ID
+    )
+    target_character_id = character_id or configured_character_id
     manifest = load_character_by_id(target_character_id, characters_dir=characters_dir)
     asset_loader = CharacterAssetLoader()
     animation_controller = AnimationController(manifest, asset_loader=asset_loader)
@@ -208,6 +270,8 @@ def initialize_application(
         screens_provider=screens_provider,
         animation_controller=animation_controller,
     )
+    profile = load_onboarding_profile(settings)
+    buddy_window.set_display_name(profile.character_display_name)
     if manifest is not None:
         buddy_window.apply_character_scale(manifest.default_scale)
 
@@ -277,7 +341,15 @@ def run_application(
             context.logger.info(
                 "Buddy visibility was false in saved settings; showing buddy window on startup."
             )
-        context.show_buddy()
+            context.persist_setting("buddy_visible", True)
+        if context.needs_onboarding():
+            onboarding_window = context.create_onboarding_window()
+            context.logger.info("First-launch onboarding started.")
+            onboarding_window.show()
+            onboarding_window.raise_()
+            onboarding_window.activateWindow()
+        else:
+            context.show_buddy()
         exit_code = int(context.qt_app.exec())
         return exit_code
     except Exception as exc:
@@ -292,6 +364,8 @@ def run_application(
     finally:
         if context is not None:
             context.animation_controller.shutdown()
+            if context.onboarding_window is not None and context.onboarding_window.isVisible():
+                context.onboarding_window.close()
             if context.buddy_window.isVisible():
                 context.buddy_window.close()
             else:
