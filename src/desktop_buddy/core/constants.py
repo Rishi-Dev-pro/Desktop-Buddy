@@ -23,11 +23,19 @@ LOG_FILENAME: str = "desktop_buddy.log"
 LOG_MAX_BYTES: int = 1_048_576  # 1 MiB per log file
 LOG_BACKUP_COUNT: int = 5
 
+BUDDY_DEFAULT_WIDTH: int = 160
+BUDDY_DEFAULT_HEIGHT: int = 160
+BUDDY_EDGE_MARGIN: int = 24
+BUDDY_DRAG_THRESHOLD: int = 4
+
 DEFAULT_SETTINGS: dict[str, Any] = {
     "schema_version": 1,
     "log_level": "INFO",
     "window_width": 480,
     "window_height": 320,
+    "always_on_top": True,
+    "buddy_visible": True,
+    "buddy_position": None,
 }
 
 
