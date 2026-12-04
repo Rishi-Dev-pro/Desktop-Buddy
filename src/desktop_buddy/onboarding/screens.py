@@ -1,0 +1,449 @@
+"""Individual screen widgets for the 6-step Desktop Buddy onboarding experience."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QCheckBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QRadioButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from desktop_buddy.core.constants import (
+    DEFAULT_BUDDY_DISPLAY_NAME,
+    DEFAULT_CHARACTER_ID,
+    USER_NAME_MAX_LENGTH,
+)
+from desktop_buddy.onboarding.controller import CharacterOption
+from desktop_buddy.onboarding.profile import OnboardingProfile
+
+
+class WelcomeScreen(QWidget):
+    """Screen 1 — Warm introduction to Desktop Buddy and Mochi."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("welcomeScreen")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setSpacing(10)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+
+        self.heading_label = QLabel("Hey there! Welcome to Desktop Buddy!", self)
+        self.heading_label.setObjectName("welcomeHeading")
+        self.heading_label.setProperty("role", "heading")
+        self.heading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.heading_label.setWordWrap(True)
+
+        self.body_label = QLabel(
+            "I'm Mochi! I'll be keeping you company while you work, study, or relax.",
+            self,
+        )
+        self.body_label.setObjectName("welcomeBody")
+        self.body_label.setProperty("role", "subtitle")
+        self.body_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.body_label.setWordWrap(True)
+
+        self.hint_label = QLabel("Let's get acquainted in just a few quick steps.", self)
+        self.hint_label.setObjectName("welcomeHint")
+        self.hint_label.setProperty("role", "muted")
+        self.hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.hint_label.setWordWrap(True)
+
+        layout.addWidget(self.heading_label)
+        layout.addWidget(self.body_label)
+        layout.addWidget(self.hint_label)
+
+
+class UserNameScreen(QWidget):
+    """Screen 2 — Ask the user for their name or nickname."""
+
+    submit_requested = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("userNameScreen")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setSpacing(10)
+
+        self.heading_label = QLabel("First things first... what should I call you?", self)
+        self.heading_label.setObjectName("userNameHeading")
+        self.heading_label.setProperty("role", "heading")
+        self.heading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.heading_label.setWordWrap(True)
+
+        self.prompt_label = QLabel("A first name or nickname works great!", self)
+        self.prompt_label.setProperty("role", "muted")
+        self.prompt_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.name_input = QLineEdit(self)
+        self.name_input.setObjectName("userNameInput")
+        self.name_input.setPlaceholderText("Enter your name or nickname")
+        self.name_input.setAccessibleName("Your name or nickname")
+        self.name_input.setMaxLength(USER_NAME_MAX_LENGTH * 2)
+        self.prompt_label.setBuddy(self.name_input)
+
+        self.error_label = QLabel("", self)
+        self.error_label.setObjectName("userNameError")
+        self.error_label.setProperty("role", "error")
+        self.error_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.error_label.setWordWrap(True)
+        self.error_label.setVisible(False)
+
+        self.name_input.textChanged.connect(lambda _text: self.clear_error())
+        self.name_input.returnPressed.connect(self.submit_requested.emit)
+
+        layout.addWidget(self.heading_label)
+        layout.addWidget(self.prompt_label)
+        layout.addWidget(self.name_input)
+        layout.addWidget(self.error_label)
+
+    def set_value(self, value: str) -> None:
+        """Populate saved draft user name without triggering spurious errors."""
+        self.name_input.setText(value)
+        self.clear_error()
+
+    def value(self) -> str:
+        """Return current raw text from the name field."""
+        return self.name_input.text()
+
+    def show_error(self, message: str) -> None:
+        """Display inline validation feedback cleanly."""
+        self.error_label.setText(message)
+        self.error_label.setVisible(True)
+
+    def clear_error(self) -> None:
+        """Hide inline validation message."""
+        if self.error_label.isVisible():
+            self.error_label.clear()
+            self.error_label.setVisible(False)
+
+
+class ChooseBuddyScreen(QWidget):
+    """Screen 3 — Companion selection with Mochi active and extensible layout."""
+
+    def __init__(self, options: Sequence[CharacterOption], parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("chooseBuddyScreen")
+        self._selected_id: str = DEFAULT_CHARACTER_ID
+        self._option_buttons: dict[str, QPushButton] = {}
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 6, 12, 6)
+        layout.setSpacing(10)
+
+        self.heading_label = QLabel("Choose Your Buddy", self)
+        self.heading_label.setObjectName("chooseBuddyHeading")
+        self.heading_label.setProperty("role", "heading")
+        self.heading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.subtitle_label = QLabel(
+            "Mochi is ready to hang out! More buddies will join in future updates.",
+            self,
+        )
+        self.subtitle_label.setProperty("role", "muted")
+        self.subtitle_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.subtitle_label.setWordWrap(True)
+
+        layout.addWidget(self.heading_label)
+        layout.addWidget(self.subtitle_label)
+
+        cards_row = QHBoxLayout()
+        cards_row.setSpacing(10)
+
+        self._thumbnail_labels: dict[str, QLabel] = {}
+        for option in options:
+            card = QPushButton(self)
+            card.setObjectName(f"buddyOption_{option.character_id}")
+            card.setProperty("role", "characterCard")
+            card.setCheckable(True)
+            card.setChecked(option.character_id == self._selected_id)
+            card.setAccessibleName(f"{option.display_name} — {option.tagline}")
+            card.setMinimumHeight(112)
+
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(10, 8, 10, 8)
+            card_layout.setSpacing(4)
+
+            thumb = QLabel(card)
+            thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            thumb.setFixedHeight(44)
+            self._thumbnail_labels[option.character_id] = thumb
+
+            title = QLabel(f"{option.display_name}  (Selected)", card)
+            title.setObjectName(f"buddyTitle_{option.character_id}")
+            title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            title.setProperty("role", "cardTitle")
+
+            desc = QLabel(option.tagline, card)
+            desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            desc.setProperty("role", "mutedSmall")
+            desc.setWordWrap(True)
+
+            card_layout.addWidget(thumb)
+            card_layout.addWidget(title)
+            card_layout.addWidget(desc)
+            card.clicked.connect(lambda _checked=False, cid=option.character_id: self.set_selected_id(cid))
+
+            self._option_buttons[option.character_id] = card
+            cards_row.addWidget(card)
+
+        coming_soon = QFrame(self)
+        coming_soon.setObjectName("comingSoonCard")
+        coming_soon.setProperty("role", "comingSoonCard")
+        coming_soon.setEnabled(False)
+        coming_soon.setMinimumHeight(112)
+        soon_layout = QVBoxLayout(coming_soon)
+        soon_layout.setContentsMargins(10, 12, 10, 12)
+        soon_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        soon_title = QLabel("More Buddies Soon", coming_soon)
+        soon_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        soon_title.setProperty("role", "muted")
+        soon_desc = QLabel("Future companions coming in later updates.", coming_soon)
+        soon_desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        soon_desc.setProperty("role", "mutedSmall")
+        soon_desc.setWordWrap(True)
+        soon_layout.addWidget(soon_title)
+        soon_layout.addWidget(soon_desc)
+        cards_row.addWidget(coming_soon)
+
+        layout.addLayout(cards_row)
+
+    def set_character_thumbnail(self, character_id: str, pixmap: QPixmap | None) -> None:
+        """Display a scaled preview icon inside the matching companion card."""
+        label = self._thumbnail_labels.get(character_id)
+        if label is None or pixmap is None or pixmap.isNull():
+            return
+        scaled = pixmap.scaled(42, 42, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        label.setPixmap(scaled)
+
+    def set_selected_id(self, character_id: str) -> None:
+        """Select an available character card cleanly."""
+        if character_id not in self._option_buttons:
+            return
+        self._selected_id = character_id
+        for cid, button in self._option_buttons.items():
+            button.setChecked(cid == character_id)
+
+    def selected_id(self) -> str:
+        """Return currently selected character ID."""
+        return self._selected_id
+
+
+class NameBuddyScreen(QWidget):
+    """Screen 4 — Customize Mochi's display name while keeping character_id intact."""
+
+    submit_requested = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("nameBuddyScreen")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setSpacing(10)
+
+        self.heading_label = QLabel("Do you want to give me a special name?", self)
+        self.heading_label.setObjectName("nameBuddyHeading")
+        self.heading_label.setProperty("role", "heading")
+        self.heading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.heading_label.setWordWrap(True)
+
+        self.hint_label = QLabel(
+            f"Keep '{DEFAULT_BUDDY_DISPLAY_NAME}' or pick any nickname you like!",
+            self,
+        )
+        self.hint_label.setProperty("role", "muted")
+        self.hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.hint_label.setWordWrap(True)
+
+        self.buddy_name_input = QLineEdit(self)
+        self.buddy_name_input.setObjectName("buddyNameInput")
+        self.buddy_name_input.setText(DEFAULT_BUDDY_DISPLAY_NAME)
+        self.buddy_name_input.setPlaceholderText(DEFAULT_BUDDY_DISPLAY_NAME)
+        self.buddy_name_input.setAccessibleName("Buddy display name")
+        self.buddy_name_input.setMaxLength(USER_NAME_MAX_LENGTH * 2)
+        self.hint_label.setBuddy(self.buddy_name_input)
+
+        self.error_label = QLabel("", self)
+        self.error_label.setObjectName("buddyNameError")
+        self.error_label.setProperty("role", "error")
+        self.error_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.error_label.setWordWrap(True)
+        self.error_label.setVisible(False)
+
+        self.buddy_name_input.textChanged.connect(lambda _text: self.clear_error())
+        self.buddy_name_input.returnPressed.connect(self.submit_requested.emit)
+
+        layout.addWidget(self.heading_label)
+        layout.addWidget(self.hint_label)
+        layout.addWidget(self.buddy_name_input)
+        layout.addWidget(self.error_label)
+
+    def set_value(self, value: str) -> None:
+        """Populate buddy display name cleanly."""
+        self.buddy_name_input.setText(value or DEFAULT_BUDDY_DISPLAY_NAME)
+        self.clear_error()
+
+    def value(self) -> str:
+        """Return raw buddy display name text."""
+        return self.buddy_name_input.text()
+
+    def show_error(self, message: str) -> None:
+        """Show inline validation feedback."""
+        self.error_label.setText(message)
+        self.error_label.setVisible(True)
+
+    def clear_error(self) -> None:
+        """Clear validation error label."""
+        if self.error_label.isVisible():
+            self.error_label.clear()
+            self.error_label.setVisible(False)
+
+
+class PreferencesScreen(QWidget):
+    """Screen 5 — Minimal Phase 04 companion preferences."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("preferencesScreen")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 4, 12, 4)
+        layout.setSpacing(8)
+
+        self.heading_label = QLabel("A few quick preferences", self)
+        self.heading_label.setObjectName("preferencesHeading")
+        self.heading_label.setProperty("role", "heading")
+        self.heading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.start_with_windows_cb = QCheckBox("Start with Windows", self)
+        self.start_with_windows_cb.setObjectName("startWithWindowsCheckbox")
+        self.start_with_windows_cb.setChecked(False)
+
+        start_hint = QLabel(
+            "Saves your preference now — you can change this anytime, and OS startup integration arrives in a later phase.",
+            self,
+        )
+        start_hint.setProperty("role", "mutedSmall")
+        start_hint.setWordWrap(True)
+        start_hint.setContentsMargins(24, 0, 0, 2)
+
+        self.always_on_top_cb = QCheckBox("Keep buddy above other windows", self)
+        self.always_on_top_cb.setObjectName("alwaysOnTopCheckbox")
+        self.always_on_top_cb.setChecked(True)
+
+        aot_hint = QLabel(
+            "Keeps your companion visible gently on top of everyday apps.",
+            self,
+        )
+        aot_hint.setProperty("role", "mutedSmall")
+        aot_hint.setWordWrap(True)
+        aot_hint.setContentsMargins(24, 0, 0, 2)
+
+        interaction_label = QLabel("Companion interaction style:", self)
+        interaction_label.setProperty("role", "sectionLabel")
+
+        self.interaction_group = QButtonGroup(self)
+        self.radio_buttons: dict[str, QRadioButton] = {}
+        options = [
+            ("quiet", "Quiet — calm & minimal reactions"),
+            ("balanced", "Balanced — friendly occasional reactions (Default)"),
+            ("very_interactive", "Very Interactive — playful & expressive"),
+        ]
+
+        layout.addWidget(self.heading_label)
+        layout.addWidget(self.start_with_windows_cb)
+        layout.addWidget(start_hint)
+        layout.addWidget(self.always_on_top_cb)
+        layout.addWidget(aot_hint)
+        layout.addWidget(interaction_label)
+
+        for key, text in options:
+            rb = QRadioButton(text, self)
+            rb.setObjectName(f"interaction_{key}")
+            if key == "balanced":
+                rb.setChecked(True)
+            self.interaction_group.addButton(rb)
+            self.radio_buttons[key] = rb
+            layout.addWidget(rb)
+
+    def load_from_profile(self, profile: OnboardingProfile) -> None:
+        """Populate controls from draft profile."""
+        self.start_with_windows_cb.setChecked(profile.start_with_windows)
+        self.always_on_top_cb.setChecked(profile.always_on_top)
+        target = self.radio_buttons.get(profile.interaction_preference, self.radio_buttons["balanced"])
+        target.setChecked(True)
+
+    def selected_interaction_preference(self) -> str:
+        """Return the currently selected interaction preference key."""
+        for key, rb in self.radio_buttons.items():
+            if rb.isChecked():
+                return key
+        return "balanced"
+
+
+class MeetBuddyScreen(QWidget):
+    """Screen 6 — Personalized celebration greeting before launching BuddyWindow."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("meetBuddyScreen")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setSpacing(10)
+
+        self.heading_label = QLabel("Yay! It's official!", self)
+        self.heading_label.setObjectName("meetHeading")
+        self.heading_label.setProperty("role", "heading")
+        self.heading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.heading_label.setWordWrap(True)
+
+        self.body_label = QLabel("", self)
+        self.body_label.setObjectName("meetBody")
+        self.body_label.setProperty("role", "subtitle")
+        self.body_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.body_label.setWordWrap(True)
+
+        self.summary_label = QLabel("", self)
+        self.summary_label.setObjectName("meetSummary")
+        self.summary_label.setProperty("role", "mutedSmall")
+        self.summary_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.summary_label.setWordWrap(True)
+
+        layout.addWidget(self.heading_label)
+        layout.addWidget(self.body_label)
+        layout.addWidget(self.summary_label)
+
+    def update_greeting(self, profile: OnboardingProfile) -> None:
+        """Render personalized final greeting using the user's and buddy's chosen names."""
+        user_display = profile.user_name or "friend"
+        buddy_display = profile.character_display_name or DEFAULT_BUDDY_DISPLAY_NAME
+        pref_labels = {
+            "quiet": "Quiet",
+            "balanced": "Balanced",
+            "very_interactive": "Very Interactive",
+        }
+        pref_text = pref_labels.get(profile.interaction_preference, "Balanced")
+        aot_text = "Always on top" if profile.always_on_top else "Normal window layer"
+
+        self.heading_label.setText(f"Yay! It's official, {user_display}!")
+        self.body_label.setText(
+            f"I'm {buddy_display}, your new little desktop companion!\n"
+            "Let's spend some time together!"
+        )
+        self.summary_label.setText(f"{pref_text} mode  •  {aot_text}")
