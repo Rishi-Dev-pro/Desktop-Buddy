@@ -174,12 +174,13 @@ class ChooseBuddyScreen(QWidget):
         scroll_area.setWidgetResizable(True)
         scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll_area.setStyleSheet("QScrollArea, QWidget#buddyGridContainer { background: transparent; border: none; }")
+        self._scroll_area = scroll_area
 
         grid_container = QWidget(scroll_area)
         grid_container.setObjectName("buddyGridContainer")
         cards_grid = QGridLayout(grid_container)
         cards_grid.setContentsMargins(0, 0, 4, 0)
-        cards_grid.setSpacing(8)
+        cards_grid.setSpacing(6)
         cards_grid.setColumnStretch(0, 1)
         cards_grid.setColumnStretch(1, 1)
 
@@ -193,15 +194,15 @@ class ChooseBuddyScreen(QWidget):
             is_sel = option.character_id == self._selected_id
             card.setChecked(is_sel)
             card.setAccessibleName(f"{option.display_name} — {option.tagline}")
-            card.setMinimumHeight(86)
+            card.setMinimumHeight(84)
 
             card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(8, 6, 8, 6)
+            card_layout.setContentsMargins(8, 4, 8, 4)
             card_layout.setSpacing(2)
 
             thumb = QLabel(card)
             thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            thumb.setFixedHeight(36)
+            thumb.setFixedHeight(32)
             self._thumbnail_labels[option.character_id] = thumb
 
             title_suffix = " (Selected)" if is_sel else ""
@@ -257,6 +258,7 @@ class ChooseBuddyScreen(QWidget):
             opt = self._options_by_id.get(cid)
             if lbl is not None and opt is not None:
                 lbl.setText(f"{opt.display_name} (Selected)" if is_sel else opt.display_name)
+        self._scroll_area.ensureWidgetVisible(self._option_buttons[character_id])
 
     def selected_id(self) -> str:
         """Return currently selected character ID."""

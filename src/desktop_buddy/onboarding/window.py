@@ -178,8 +178,8 @@ class OnboardingWindow(QWidget):
         self.setObjectName("onboardingWindow")
         self.setWindowTitle(f"{APP_NAME} — Welcome")
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, True)
-        self.setMinimumSize(500, 560)
-        self.resize(520, 580)
+        self.setMinimumSize(520, 620)
+        self.resize(560, 660)
         self.setStyleSheet(_ONBOARDING_STYLESHEET)
 
         root_layout = QVBoxLayout(self)
