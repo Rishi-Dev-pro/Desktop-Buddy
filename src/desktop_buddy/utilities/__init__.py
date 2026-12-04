@@ -20,6 +20,12 @@ from desktop_buddy.utilities.models import (
     normalize_task_priority,
     parse_utility_settings,
 )
+from desktop_buddy.utilities.task_manager import (
+    MAX_TASK_TITLE_LENGTH,
+    TASKS_FILENAME,
+    TaskManager,
+    TaskValidationError,
+)
 from desktop_buddy.utilities.timer import (
     MAX_TIMER_SECONDS,
     AlarmScheduler,
@@ -38,10 +44,14 @@ __all__ = [
     "FocusPhase",
     "FocusPreset",
     "FocusSessionManager",
+    "MAX_TASK_TITLE_LENGTH",
     "MAX_TIMER_SECONDS",
+    "TASKS_FILENAME",
     "TIMER_PRESET_MINUTES",
     "TaskItem",
+    "TaskManager",
     "TaskPriority",
+    "TaskValidationError",
     "TimerState",
     "TimerValidationError",
     "UtilitySettings",
