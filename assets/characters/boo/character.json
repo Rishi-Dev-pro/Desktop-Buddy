@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "character_id": "boo",
+  "display_name": "Boo",
+  "description": "Gentle, quiet moonlight ghost offering soft encouragement.",
+  "tagline": "Quiet & soothing ghost who keeps company softly.",
+  "author": "Desktop Buddy",
+  "art_style": "pastel_ghost_2d",
+  "asset_version": "0.1.0",
+  "canvas_width": 256,
+  "canvas_height": 256,
+  "default_scale": 0.95,
+  "default_animation": "idle",
+  "state_fallbacks": {
+    "hugging": "happy",
+    "watching": "listening",
+    "typing": "talking",
+    "walking": "idle"
+  },
+  "supported_states": [
+    "idle",
+    "happy",
+    "sad",
+    "thinking",
+    "sleeping",
+    "excited",
+    "talking",
+    "listening"
+  ],
+  "animations": {
+    "idle": {
+      "frames": [
+        "idle/frame_001.png",
+        "idle/frame_002.png",
+        "idle/frame_003.png",
+        "idle/frame_004.png"
+      ],
+      "frame_duration_ms": 320,
+      "loop": true,
+      "priority": 0,
+      "interruptible": true,
+      "next_state": null
+    },
+    "happy": {
+      "frames": [
+        "happy/frame_001.png",
+        "happy/frame_002.png",
+        "happy/frame_003.png",
+        "happy/frame_004.png"
+      ],
+      "frame_duration_ms": 160,
+      "loop": false,
+      "priority": 20,
+      "interruptible": true,
+      "next_state": "idle"
+    },
+    "sad": {
+      "frames": [
+        "sad/frame_001.png",
+        "sad/frame_002.png",
+        "sad/frame_003.png",
+        "sad/frame_004.png"
+      ],
+      "frame_duration_ms": 300,
+      "loop": true,
+      "priority": 15,
+      "interruptible": true,
+      "next_state": null
+    },
+    "thinking": {
+      "frames": [
+        "thinking/frame_001.png",
+        "thinking/frame_002.png",
+        "thinking/frame_003.png",
+        "thinking/frame_004.png"
+      ],
+      "frame_duration_ms": 270,
+      "loop": true,
+      "priority": 10,
+      "interruptible": true,
+      "next_state": null
+    },
+    "sleeping": {
+      "frames": [
+        "sleeping/frame_001.png",
+        "sleeping/frame_002.png",
+        "sleeping/frame_003.png",
+        "sleeping/frame_004.png"
+      ],
+      "frame_duration_ms": 400,
+      "loop": true,
+      "priority": 5,
+      "interruptible": true,
+      "next_state": null
+    },
+    "excited": {
+      "frames": [
+        "excited/frame_001.png",
+        "excited/frame_002.png",
+        "excited/frame_003.png",
+        "excited/frame_004.png"
+      ],
+      "frame_duration_ms": 130,
+      "loop": false,
+      "priority": 30,
+      "interruptible": false,
+      "next_state": "idle"
+    },
+    "talking": {
+      "frames": [
+        "talking/frame_001.png",
+        "talking/frame_002.png",
+        "talking/frame_003.png",
+        "talking/frame_004.png"
+      ],
+      "frame_duration_ms": 160,
+      "loop": true,
+      "priority": 10,
+      "interruptible": true,
+      "next_state": null
+    },
+    "listening": {
+      "frames": [
+        "listening/frame_001.png",
+        "listening/frame_002.png",
+        "listening/frame_003.png",
+        "listening/frame_004.png"
+      ],
+      "frame_duration_ms": 260,
+      "loop": true,
+      "priority": 10,
+      "interruptible": true,
+      "next_state": null
+    }
+  }
+}
