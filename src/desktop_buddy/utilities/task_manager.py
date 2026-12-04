@@ -51,6 +51,7 @@ class TaskManager(QObject):
         super().__init__(parent)
         self._app_data_dir = get_app_data_dir(app_data_dir)
         self._tasks_path = self._app_data_dir / TASKS_FILENAME
+        self._custom_clocks = today_fn is not None or now_utc_fn is not None
         self._today_fn = today_fn or date.today
         self._now_utc_fn = now_utc_fn or (lambda: datetime.now(timezone.utc))
         self._tasks: dict[str, TaskItem] = {}
@@ -114,6 +115,20 @@ class TaskManager(QObject):
         ]
         return sorted(items, key=lambda t: (priority_rank.get(t.priority, 1), t.created_at_utc))
 
+    def _task_completed_date_iso(self, task: TaskItem) -> str:
+        raw = task.completed_at_utc or ""
+        if not raw:
+            return task.created_date
+        if self._custom_clocks:
+            return raw[:10]
+        try:
+            dt = datetime.fromisoformat(raw)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone().date().isoformat()
+        except ValueError:
+            return raw[:10] or task.created_date
+
     def completed_tasks(
         self,
         *,
@@ -129,7 +144,7 @@ class TaskManager(QObject):
             if not include_archived and task.archived_date is not None:
                 continue
             if target_iso is not None:
-                comp_date = (task.completed_at_utc or "")[:10] or task.created_date
+                comp_date = self._task_completed_date_iso(task)
                 if comp_date != target_iso:
                     continue
             items.append(task)
@@ -296,7 +311,7 @@ class TaskManager(QObject):
         for tid, task in list(self._tasks.items()):
             if not task.completed or task.archived_date is not None:
                 continue
-            comp_day = (task.completed_at_utc or "")[:10] or task.created_date
+            comp_day = self._task_completed_date_iso(task)
             if comp_day < today_iso:
                 self._tasks[tid] = TaskItem(
                     task_id=task.task_id,
