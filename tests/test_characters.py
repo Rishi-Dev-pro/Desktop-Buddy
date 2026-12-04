@@ -233,3 +233,37 @@ def test_registry_discovers_and_loads_character_safely(tmp_path: Path) -> None:
 
     assert load_character_by_id("broken", characters_dir=tmp_path) is None
     assert load_character_by_id("nonexistent", characters_dir=tmp_path) is None
+
+
+def test_default_mochi_character_assets_and_all_seven_states_validate() -> None:
+    """Built-in Mochi character pack passes full validation across all 7 required states."""
+    _ensure_qt_app()
+    from desktop_buddy.animation.animation_state import AnimationState
+    from desktop_buddy.characters.registry import load_default_character
+
+    manifest = load_default_character()
+    assert manifest is not None
+    assert manifest.character_id == "default_buddy"
+    assert manifest.display_name == "Mochi"
+    assert manifest.default_animation == "idle"
+
+    expected_states = {
+        AnimationState.IDLE.value,
+        AnimationState.HAPPY.value,
+        AnimationState.SAD.value,
+        AnimationState.THINKING.value,
+        AnimationState.SLEEPING.value,
+        AnimationState.EXCITED.value,
+        AnimationState.TALKING.value,
+    }
+    assert expected_states.issubset(set(manifest.supported_states))
+
+    loader = CharacterAssetLoader()
+    for state in expected_states:
+        clip = loader.load_animation(manifest, state)
+        assert clip is not None, f"Failed to load Mochi state '{state}'"
+        assert clip.frame_count >= 2
+        for frame in clip.frames:
+            assert frame.width() == manifest.canvas_width
+            assert frame.height() == manifest.canvas_height
+    loader.clear_cache()

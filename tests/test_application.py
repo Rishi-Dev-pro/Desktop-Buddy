@@ -6,7 +6,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QRect, QTimer
+from PySide6.QtCore import QRect, QTimer, Qt
 
 from desktop_buddy import APP_NAME as PACKAGE_APP_NAME
 from desktop_buddy import __version__
@@ -64,6 +64,7 @@ def test_initialize_application_uses_temp_dir_and_creates_ui(tmp_path: Path) -> 
         assert APP_VERSION in window.version_label.text()
         assert "Welcome to Desktop Buddy" in window.welcome_label.text()
     finally:
+        context.buddy_window.close()
         context.main_window.close()
         shutdown_logging()
 
@@ -263,5 +264,116 @@ def test_close_buddy_when_hidden_quits_cleanly(tmp_path: Path) -> None:
         exit_code = context.qt_app.exec()
         assert exit_code == 0
     finally:
+        context.main_window.close()
+        shutdown_logging()
+
+
+def test_mochi_loads_lazily_animates_all_states_and_cleans_up_on_shutdown(
+    tmp_path: Path,
+) -> None:
+    """App loads Mochi lazily in idle, switches states into BuddySurface, drags, and shuts down cleanly."""
+    from PySide6.QtCore import QEvent, QPoint, QPointF
+    from PySide6.QtGui import QMouseEvent
+
+    screens = [
+        ScreenBounds(
+            name="DISPLAY1",
+            geometry=QRect(0, 0, 1920, 1080),
+            available_geometry=QRect(0, 0, 1920, 1040),
+            is_primary=True,
+        )
+    ]
+
+    context = initialize_application(
+        argv=["desktop-buddy"],
+        app_data_dir=tmp_path,
+        screens_provider=lambda: screens,
+    )
+    try:
+        assert context.animation_controller.manifest is not None
+        assert context.animation_controller.manifest.display_name == "Mochi"
+        assert context.current_animation_state() == "idle"
+        assert context.animation_controller.player.timer_active is True
+        assert context.buddy_window.surface.has_character_frame() is True
+
+        # Lazy loading: only idle clip cached at startup.
+        assert context.animation_controller.asset_loader.cached_states("default_buddy") == ("idle",)
+
+        # Trigger every required Phase 03 animation state and verify renderer updates.
+        for state in ("happy", "sad", "thinking", "sleeping", "excited", "talking", "idle"):
+            assert context.set_animation_state(state, force=True) is True
+            assert context.current_animation_state() == state
+            assert context.buddy_window.surface.current_pixmap is context.animation_controller.current_pixmap()
+
+        # Show pauses/resumes timer cleanly on hide/restore.
+        context.show_buddy()
+        assert context.animation_controller.player.timer_active is True
+        context.hide_buddy()
+        assert context.animation_controller.player.timer_active is False
+        context.show_buddy()
+        assert context.animation_controller.player.timer_active is True
+
+        # Dragging while Mochi is animating still moves and persists position.
+        start = context.buddy_window.pos()
+        press_global = start + QPoint(60, 60)
+        move_global = press_global + QPoint(-100, -80)
+        context.buddy_window.mousePressEvent(
+            QMouseEvent(
+                QEvent.Type.MouseButtonPress,
+                QPointF(60, 60),
+                QPointF(60, 60),
+                QPointF(press_global),
+                Qt.MouseButton.LeftButton,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+        )
+        context.buddy_window.mouseMoveEvent(
+            QMouseEvent(
+                QEvent.Type.MouseMove,
+                QPointF(60, 60),
+                QPointF(60, 60),
+                QPointF(move_global),
+                Qt.MouseButton.NoButton,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+        )
+        context.buddy_window.mouseReleaseEvent(
+            QMouseEvent(
+                QEvent.Type.MouseButtonRelease,
+                QPointF(60, 60),
+                QPointF(60, 60),
+                QPointF(move_global),
+                Qt.MouseButton.LeftButton,
+                Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+        )
+        assert context.buddy_window.pos() == start + QPoint(-100, -80)
+        persisted = SettingsManager(app_data_dir=tmp_path).load()
+        assert persisted["buddy_position"]["x"] == start.x() - 100
+        assert persisted["buddy_position"]["y"] == start.y() - 80
+    finally:
+        context.buddy_window.close()
+        context.main_window.close()
+        assert context.animation_controller.player.timer_active is False
+        assert context.animation_controller.asset_loader.cached_states() == ()
+        shutdown_logging()
+
+
+def test_missing_character_falls_back_gracefully_without_crashing(tmp_path: Path) -> None:
+    """Application starts safely with fallback surface if configured character is missing."""
+    context = initialize_application(
+        argv=["desktop-buddy"],
+        app_data_dir=tmp_path,
+        character_id="missing_character",
+    )
+    try:
+        assert context.animation_controller.manifest is None
+        assert context.buddy_window.surface.has_character_frame() is False
+        assert not context.buddy_window.surface.grab().isNull()
+    finally:
+        context.buddy_window.close()
         context.main_window.close()
         shutdown_logging()
