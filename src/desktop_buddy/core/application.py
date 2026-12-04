@@ -21,8 +21,23 @@ from desktop_buddy.animation.animation_controller import AnimationController
 from desktop_buddy.animation.animation_state import AnimationState
 from desktop_buddy.characters.asset_loader import CharacterAssetLoader
 from desktop_buddy.characters.registry import CharacterRegistry
-from desktop_buddy.config.preferences import validate_settings_dict
-from desktop_buddy.config.settings import SettingsManager
+from desktop_buddy.config import (
+    AppDataOverview,
+    BackupPreview,
+    ResetResult,
+    RestoreResult,
+    SettingsManager,
+    clear_tasks_data,
+    create_backup_archive,
+    inspect_app_data_overview,
+    inspect_backup_archive,
+    remove_all_custom_characters,
+    reset_all_application_data,
+    reset_settings_to_defaults,
+    restore_backup_archive,
+    section_default_updates,
+    validate_settings_dict,
+)
 from desktop_buddy.core.constants import (
     APP_NAME,
     APP_ORG_DOMAIN,
@@ -588,6 +603,97 @@ class ApplicationContext:
         else:
             ConversationHistoryStore(app_data_dir=self.app_data_dir).clear()
         self.logger.info("Cleared local conversation history at user request.")
+
+    def inspect_data_overview(self) -> AppDataOverview:
+        """Return safe non-mutating overview of files inside ``app_data_dir``."""
+        return inspect_app_data_overview(self.app_data_dir)
+
+    def create_backup(self, destination_path: Path | str) -> Path:
+        """Export a validated local backup ZIP without interrupting timers/animations."""
+        include_history = bool(self.settings.get("conversation_history_enabled", True))
+        return create_backup_archive(
+            destination_path,
+            app_data_dir=self.app_data_dir,
+            include_history=include_history,
+            process_events_fn=self.qt_app.processEvents,
+        )
+
+    def preview_backup(self, archive_path: Path | str) -> BackupPreview:
+        """Validate and summarize a backup archive cleanly before user confirmation."""
+        builtin_dir = self.character_registry.builtin_dir if self.character_registry is not None else None
+        return inspect_backup_archive(archive_path, builtin_dir=builtin_dir)
+
+    def restore_from_backup(self, archive_path: Path | str) -> RestoreResult:
+        """Atomically restore verified backup archive and resynchronize live runtime state."""
+        builtin_dir = self.character_registry.builtin_dir if self.character_registry is not None else None
+        result = restore_backup_archive(
+            archive_path,
+            app_data_dir=self.app_data_dir,
+            builtin_dir=builtin_dir,
+        )
+        self._resync_runtime_after_storage_change()
+        return result
+
+    def clear_tasks_data_store(self) -> ResetResult:
+        """Clear daily tasks cleanly on disk and refresh live TaskManager views."""
+        res = clear_tasks_data(self.app_data_dir)
+        if self.task_manager is not None:
+            self.task_manager.load()
+            self.task_manager.tasks_changed.emit()
+        return res
+
+    def remove_custom_characters_store(self) -> ResetResult:
+        """Switch away from custom buddy if active, then remove custom character packs."""
+        active_manifest = self.animation_controller.manifest
+        if active_manifest is not None and not active_manifest.is_builtin:
+            self.switch_character(DEFAULT_CHARACTER_ID, persist=True, custom_display_name=DEFAULT_BUDDY_DISPLAY_NAME)
+        res = remove_all_custom_characters(self.app_data_dir)
+        if self.character_library is not None:
+            self.character_library.refresh_catalog()
+        return res
+
+    def reset_settings(self, *, section_key: str | None = None) -> dict[str, Any]:
+        """Reset either one settings category or all settings cleanly to defaults."""
+        if section_key is not None:
+            defaults = section_default_updates(section_key)
+            return self.apply_settings_updates(defaults, persist=True)
+        reset_settings_to_defaults(self.app_data_dir, section_key=None, preserve_onboarding=True)
+        return self._resync_runtime_after_storage_change()
+
+    def reset_all_personal_data(self) -> ResetResult:
+        """Safely reset user settings, tasks, history, and custom packs inside AppData."""
+        active_manifest = self.animation_controller.manifest
+        if active_manifest is not None and not active_manifest.is_builtin:
+            self.switch_character(
+                DEFAULT_CHARACTER_ID,
+                persist=False,
+                custom_display_name=DEFAULT_BUDDY_DISPLAY_NAME,
+            )
+        result = reset_all_application_data(self.app_data_dir, preserve_onboarding=False)
+        if self.interaction_controller is not None:
+            self.interaction_controller.context.clear_recent_memory()
+            self.interaction_controller.history_updated.emit()
+        self._resync_runtime_after_storage_change()
+        return result
+
+    def _resync_runtime_after_storage_change(self) -> dict[str, Any]:
+        reloaded = self.settings_manager.load()
+        desired_char = str(reloaded.get("character_id", DEFAULT_CHARACTER_ID)).strip() or DEFAULT_CHARACTER_ID
+        desired_name = str(reloaded.get("character_display_name", DEFAULT_BUDDY_DISPLAY_NAME))
+
+        if self.character_registry is not None:
+            if not self.switch_character(desired_char, persist=False, custom_display_name=desired_name):
+                self.switch_character(
+                    DEFAULT_CHARACTER_ID,
+                    persist=False,
+                    custom_display_name=DEFAULT_BUDDY_DISPLAY_NAME,
+                )
+        if self.character_library is not None:
+            self.character_library.refresh_catalog()
+        if self.task_manager is not None:
+            self.task_manager.load()
+            self.task_manager.tasks_changed.emit()
+        return self.apply_settings_updates(reloaded, persist=False)
 
     def _reposition_active_bubble(self) -> None:
         if self.speech_bubble is not None and self.speech_bubble.isVisible():

@@ -1,5 +1,28 @@
-"""Configuration package for Desktop Buddy."""
+"""Configuration, backup, and safe data reset package for Desktop Buddy."""
 
+from desktop_buddy.config.backup import (
+    BACKUP_FORMAT_VERSION,
+    AppDataOverview,
+    BackupCompatibilityError,
+    BackupError,
+    BackupPreview,
+    BackupSecurityError,
+    DataCategoryOverview,
+    RestoreResult,
+    create_backup_archive,
+    inspect_app_data_overview,
+    inspect_backup_archive,
+    restore_backup_archive,
+)
+from desktop_buddy.config.data_reset import (
+    DataResetError,
+    ResetResult,
+    clear_conversation_history_data,
+    clear_tasks_data,
+    remove_all_custom_characters,
+    reset_all_application_data,
+    reset_settings_to_defaults,
+)
 from desktop_buddy.config.preferences import (
     AppearancePreferences,
     GeneralPreferences,
@@ -16,16 +39,35 @@ from desktop_buddy.config.preferences import (
 from desktop_buddy.config.settings import SettingsManager
 
 __all__ = [
+    "AppDataOverview",
     "AppearancePreferences",
+    "BACKUP_FORMAT_VERSION",
+    "BackupCompatibilityError",
+    "BackupError",
+    "BackupPreview",
+    "BackupSecurityError",
+    "DataCategoryOverview",
+    "DataResetError",
     "GeneralPreferences",
     "InteractionPreferences",
     "PrivacyPreferences",
+    "ResetResult",
+    "RestoreResult",
     "SettingsManager",
+    "clear_conversation_history_data",
+    "clear_tasks_data",
+    "create_backup_archive",
+    "inspect_app_data_overview",
+    "inspect_backup_archive",
     "migrate_settings_dict",
     "parse_appearance_preferences",
     "parse_general_preferences",
     "parse_interaction_preferences",
     "parse_privacy_preferences",
+    "remove_all_custom_characters",
+    "reset_all_application_data",
+    "reset_settings_to_defaults",
+    "restore_backup_archive",
     "section_default_updates",
     "validate_settings_dict",
 ]
