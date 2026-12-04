@@ -11,12 +11,17 @@ from typing import Any
 
 from PySide6.QtWidgets import QApplication
 
+from desktop_buddy.animation.animation_controller import AnimationController
+from desktop_buddy.animation.animation_state import AnimationState
+from desktop_buddy.characters.asset_loader import CharacterAssetLoader
+from desktop_buddy.characters.registry import load_character_by_id
 from desktop_buddy.config.settings import SettingsManager
 from desktop_buddy.core.constants import (
     APP_NAME,
     APP_ORG_DOMAIN,
     APP_ORG_NAME,
     APP_VERSION,
+    DEFAULT_CHARACTER_ID,
 )
 from desktop_buddy.logging.logger import (
     configure_logging,
@@ -40,6 +45,7 @@ class ApplicationContext:
     logger: logging.Logger
     main_window: MainWindow
     buddy_window: BuddyWindow
+    animation_controller: AnimationController
     app_data_dir: Path
 
     def persist_setting(self, key: str, value: Any) -> None:
@@ -54,7 +60,12 @@ class ApplicationContext:
                 type(exc).__name__,
             )
 
-    def persist_buddy_position(self, x: int | None = None, y: int | None = None, screen_name: str | None = None) -> None:
+    def persist_buddy_position(
+        self,
+        x: int | None = None,
+        y: int | None = None,
+        screen_name: str | None = None,
+    ) -> None:
         """Persist current or specified buddy window coordinates via SettingsManager."""
         pos = self.buddy_window.pos()
         resolved_x = pos.x() if x is None else int(x)
@@ -65,6 +76,7 @@ class ApplicationContext:
 
     def show_buddy(self, *, persist: bool = True) -> None:
         """Show or restore the floating buddy window without stealing focus."""
+        self.animation_controller.resume()
         self.buddy_window.show_buddy()
         if persist:
             self.persist_setting("buddy_visible", True)
@@ -73,8 +85,9 @@ class ApplicationContext:
         self.logger.info("Buddy window shown.")
 
     def hide_buddy(self, *, persist: bool = True) -> None:
-        """Hide the floating buddy window while keeping the session running."""
+        """Hide the floating buddy window and pause animation timers to save resources."""
         self.buddy_window.hide_buddy()
+        self.animation_controller.pause()
         if persist:
             self.persist_setting("buddy_visible", False)
         else:
@@ -96,10 +109,28 @@ class ApplicationContext:
         self.persist_setting("always_on_top", desired)
         self.logger.info("Buddy always_on_top set to %s.", desired)
 
+    def set_animation_state(
+        self,
+        state: str | AnimationState,
+        *,
+        force: bool = False,
+    ) -> bool:
+        """Request a character animation state transition."""
+        return self.animation_controller.request_state(state, force=force)
+
+    def current_animation_state(self) -> str:
+        """Return the active animation state name."""
+        return self.animation_controller.current_state
+
+    def available_animations(self) -> tuple[str, ...]:
+        """Return animation states supported by the loaded character."""
+        return self.animation_controller.available_states
+
     def close_buddy(self) -> None:
-        """Persist position and close the floating buddy gracefully."""
+        """Persist position, shut down animations, and close the floating buddy gracefully."""
         self.persist_buddy_position()
         was_hidden = not self.buddy_window.isVisible()
+        self.animation_controller.shutdown()
         self.buddy_window.close()
         if was_hidden:
             self.qt_app.quit()
@@ -134,8 +165,10 @@ def initialize_application(
     app_data_dir: Path | str | None = None,
     enable_console_logging: bool = False,
     screens_provider: Callable[[], Sequence[ScreenBounds]] | None = None,
+    characters_dir: Path | str | None = None,
+    character_id: str | None = None,
 ) -> ApplicationContext:
-    """Initialize configuration, logging, Qt application, and windows."""
+    """Initialize configuration, logging, Qt application, character engine, and windows."""
     resolved_data_dir = get_app_data_dir(app_data_dir)
     settings_manager = SettingsManager(app_data_dir=resolved_data_dir)
 
@@ -159,6 +192,11 @@ def initialize_application(
     qt_app = _get_or_create_qt_application(argv)
     main_window = MainWindow(settings=settings)
 
+    target_character_id = character_id or DEFAULT_CHARACTER_ID
+    manifest = load_character_by_id(target_character_id, characters_dir=characters_dir)
+    asset_loader = CharacterAssetLoader()
+    animation_controller = AnimationController(manifest, asset_loader=asset_loader)
+
     always_on_top = _coerce_bool_setting(
         settings.get("always_on_top", True),
         default=True,
@@ -168,7 +206,11 @@ def initialize_application(
     buddy_window = BuddyWindow(
         always_on_top=always_on_top,
         screens_provider=screens_provider,
+        animation_controller=animation_controller,
     )
+    if manifest is not None:
+        buddy_window.apply_character_scale(manifest.default_scale)
+
     resolved_x, resolved_y, screen_name = buddy_window.apply_position(settings.get("buddy_position"))
     app_logger.info(
         "Positioned buddy window at (%d, %d) on screen=%s",
@@ -177,6 +219,19 @@ def initialize_application(
         screen_name or "unknown",
     )
 
+    if animation_controller.start() and manifest is not None:
+        app_logger.info(
+            "Loaded character '%s' (%s), initial_state=%s",
+            manifest.display_name,
+            manifest.character_id,
+            animation_controller.current_state,
+        )
+    else:
+        app_logger.warning(
+            "Character '%s' unavailable or failed idle load; using fallback visual.",
+            target_character_id,
+        )
+
     context = ApplicationContext(
         qt_app=qt_app,
         settings_manager=settings_manager,
@@ -184,6 +239,7 @@ def initialize_application(
         logger=app_logger,
         main_window=main_window,
         buddy_window=buddy_window,
+        animation_controller=animation_controller,
         app_data_dir=resolved_data_dir,
     )
 
@@ -201,6 +257,8 @@ def run_application(
     app_data_dir: Path | str | None = None,
     enable_console_logging: bool = False,
     screens_provider: Callable[[], Sequence[ScreenBounds]] | None = None,
+    characters_dir: Path | str | None = None,
+    character_id: str | None = None,
 ) -> int:
     """Initialize Desktop Buddy, show the floating buddy, and start the Qt loop."""
     context: ApplicationContext | None = None
@@ -212,6 +270,8 @@ def run_application(
             app_data_dir=app_data_dir,
             enable_console_logging=enable_console_logging,
             screens_provider=screens_provider,
+            characters_dir=characters_dir,
+            character_id=character_id,
         )
         if context.settings.get("buddy_visible") is False:
             context.logger.info(
@@ -231,6 +291,7 @@ def run_application(
         return 1
     finally:
         if context is not None:
+            context.animation_controller.shutdown()
             if context.buddy_window.isVisible():
                 context.buddy_window.close()
             else:

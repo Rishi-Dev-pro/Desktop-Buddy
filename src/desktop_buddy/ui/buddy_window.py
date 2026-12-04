@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtGui import QCloseEvent, QHideEvent, QMouseEvent, QShowEvent
+from PySide6.QtGui import QCloseEvent, QHideEvent, QMouseEvent, QPixmap, QShowEvent
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from desktop_buddy.core.constants import (
@@ -23,6 +23,9 @@ from desktop_buddy.ui.positioning import (
     get_qt_screen_bounds,
     resolve_window_position,
 )
+
+if TYPE_CHECKING:
+    from desktop_buddy.animation.animation_controller import AnimationController
 
 
 def build_buddy_window_flags(*, always_on_top: bool = True) -> Qt.WindowType:
@@ -49,11 +52,13 @@ class BuddyWindow(QWidget):
         *,
         always_on_top: bool = True,
         screens_provider: Callable[[], Sequence[ScreenBounds]] | None = None,
+        animation_controller: AnimationController | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._always_on_top = bool(always_on_top)
         self._screens_provider = screens_provider or get_qt_screen_bounds
+        self._animation_controller: AnimationController | None = None
 
         self._press_global_pos: QPoint | None = None
         self._drag_offset: QPoint | None = None
@@ -71,7 +76,8 @@ class BuddyWindow(QWidget):
         self.setAutoFillBackground(False)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
-        self.setFixedSize(BUDDY_DEFAULT_WIDTH, BUDDY_DEFAULT_HEIGHT)
+        self.setMinimumSize(64, 64)
+        self.resize(BUDDY_DEFAULT_WIDTH, BUDDY_DEFAULT_HEIGHT)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -79,6 +85,10 @@ class BuddyWindow(QWidget):
 
         self.surface = BuddySurface(self)
         layout.addWidget(self.surface)
+        layout.activate()
+
+        if animation_controller is not None:
+            self.bind_animation_controller(animation_controller)
 
     @property
     def always_on_top(self) -> bool:
@@ -89,6 +99,36 @@ class BuddyWindow(QWidget):
     def is_dragging(self) -> bool:
         """Return whether a pointer drag gesture is actively in progress."""
         return self._dragging
+
+    @property
+    def animation_controller(self) -> AnimationController | None:
+        """Return the currently bound animation controller, if any."""
+        return self._animation_controller
+
+    def bind_animation_controller(self, controller: AnimationController) -> None:
+        """Connect an AnimationController's frame stream to BuddySurface."""
+        if self._animation_controller is controller:
+            return
+        if self._animation_controller is not None:
+            try:
+                self._animation_controller.frame_ready.disconnect(self.set_character_frame)
+            except (RuntimeError, TypeError):
+                pass
+        self._animation_controller = controller
+        controller.frame_ready.connect(self.set_character_frame)
+        self.set_character_frame(controller.current_pixmap())
+
+    def set_character_frame(self, pixmap: QPixmap | None) -> None:
+        """Forward a character frame to the rendering surface."""
+        self.surface.set_frame(pixmap)
+
+    def apply_character_scale(self, scale: float) -> None:
+        """Resize the floating buddy window proportionally using a valid positive scale."""
+        if isinstance(scale, bool) or not isinstance(scale, (int, float)) or scale <= 0:
+            return
+        width = max(64, round(BUDDY_DEFAULT_WIDTH * float(scale)))
+        height = max(64, round(BUDDY_DEFAULT_HEIGHT * float(scale)))
+        self.resize(width, height)
 
     def set_always_on_top(self, enabled: bool) -> None:
         """Toggle always-on-top flag cleanly without unnecessary recreation."""
@@ -187,7 +227,9 @@ class BuddyWindow(QWidget):
         self.visibility_changed.emit(False)
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        """Notify listeners when the buddy window closes gracefully."""
+        """Clean up drag state and notify listeners when closing gracefully."""
         self._reset_drag_state()
+        if self._animation_controller is not None:
+            self._animation_controller.shutdown()
         self.closed.emit()
         super().closeEvent(event)
