@@ -5,56 +5,61 @@ This document records key technical decisions across Desktop Buddy phases.
 ## Phase 01 Decisions
 
 ### 1. Selection of PySide6
-
-- **Decision:** Use PySide6 (Qt for Python) as the desktop GUI framework.
-- **Rationale:** Official Qt bindings with LGPL licensing, native support on Windows for frameless/transparent layered windows and future system tray integration, and reliable PyInstaller bundling.
-- **Consequences:** GUI dependencies remain isolated in `ui/` and `core/application.py`.
+- **Decision:** Use PySide6 (Qt for Python) under LGPL licensing for Windows desktop UI and future PyInstaller packaging.
 
 ### 2. Using JSON Configuration Initially (and Deferring SQLite Schema)
-
-- **Decision:** Use a simple JSON file (`settings.json`) managed by `SettingsManager` for early configuration while keeping Python 3.12's built-in `sqlite3` ready for future structured persistence.
-- **Rationale:** Small key-value settings stay human-readable and zero-dependency; avoids premature schema migrations before companion data models exist.
-- **Consequences:** Atomic writes and `.corrupt` backup recovery keep configuration safe.
+- **Decision:** Store flat settings in `%LOCALAPPDATA%/DesktopBuddy/settings.json` while keeping Python 3.12 stdlib `sqlite3` ready for later structured data.
 
 ### 3. Storing User Data Outside the Installation Directory
-
-- **Decision:** Store configuration (`settings.json`) and logs (`logs/desktop_buddy.log`) in `%LOCALAPPDATA%/DesktopBuddy/` on Windows (with macOS/POSIX fallbacks).
-- **Rationale:** Windows installer directories under `Program Files` are read-only for standard users, and separating user state protects settings across upgrades and keeps local data out of Git.
-- **Consequences:** All path resolution flows through `desktop_buddy.utils.paths` with `app_data_dir` injection for isolated tests.
+- **Decision:** Keep user config and rotating logs in `%LOCALAPPDATA%/DesktopBuddy/` (with macOS/POSIX fallbacks and `app_data_dir` injection for tests).
 
 ### 4. Modular Architecture (`src/` Layout)
-
-- **Decision:** Organize the package under `src/desktop_buddy/` (`core/`, `config/`, `logging/`, `ui/`, `utils/`).
-- **Rationale:** Prevents accidental root-directory imports and maintains clear unit-testable module boundaries.
+- **Decision:** Separate `core/`, `config/`, `logging/`, `ui/`, `utils/` (and in Phase 03 `characters/` and `animation/`).
 
 ---
 
 ## Phase 02 Decisions
 
 ### 5. Qt Window Flags, Windows Transparency, and `WA_QuitOnClose`
-
-- **Decision:** Configure `BuddyWindow` with `FramelessWindowHint | Tool | NoDropShadowWindowHint` plus conditional `WindowStaysOnTopHint`, combined with `WA_TranslucentBackground`, `WA_ShowWithoutActivating`, `setAutoFillBackground(False)`, and explicit `WA_QuitOnClose=True`.
-- **Rationale:**
-  - `WA_TranslucentBackground` with `FramelessWindowHint` and `NoDropShadowWindowHint` enables true per-pixel alpha transparency (`WS_EX_LAYERED` on Windows) without DWM drop shadows or opaque stylesheets.
-  - `Tool` avoids cluttering the Windows taskbar with a floating companion button.
-  - Testing PySide6 empirically showed that Qt defaults `Qt.WindowType.Tool` windows to `WA_QuitOnClose=False`, which would leave `QApplication.exec()` hanging after closing the buddy window; explicitly setting `WA_QuitOnClose=True` ensures `close()` / `WM_CLOSE` exits cleanly while `hide()` keeps the session alive.
-  - `WA_ShowWithoutActivating` and `NoFocus` ensure appearing or restoring the buddy does not steal keyboard focus from active user applications.
-- **Consequences:** Clean, Qt-native Windows 10/11 behaviour with zero Win32 window-hack overrides needed.
+- **Decision:** Configure `BuddyWindow` with `FramelessWindowHint | Tool | NoDropShadowWindowHint`, conditional `WindowStaysOnTopHint`, `WA_TranslucentBackground`, `WA_ShowWithoutActivating`, and explicit `WA_QuitOnClose=True` so closing exits `QApplication.exec()` cleanly.
 
 ### 6. Position Persistence Format
-
-- **Decision:** Store `buddy_position` in `settings.json` as `{"x": int, "y": int, "screen_name": str}` via the existing `SettingsManager`.
-- **Rationale:** Including `screen_name` alongside global virtual-desktop coordinates allows startup positioning to identify the previously selected monitor even across multi-monitor coordinate shifts or disconnections, while reusing `SettingsManager` avoids introducing a second persistence mechanism.
-- **Consequences:** Existing Phase 01 `settings.json` files without `buddy_position` remain compatible because `SettingsManager.load()` merges defaults in memory without rewriting valid files unnecessarily.
+- **Decision:** Persist `buddy_position` as `{"x": int, "y": int, "screen_name": str}` via `SettingsManager`.
 
 ### 7. Multi-Monitor Recovery & Seam-Safe Drag Clamping
+- **Decision:** Use `ScreenBounds` snapshots of `availableGeometry`, per-screen clamping/primary fallback, and union-coverage drag clamping to prevent monitor seam jumps.
 
-- **Decision:** Isolate positioning math in `desktop_buddy.ui.positioning` using `ScreenBounds` snapshots of `availableGeometry`, clamping startup placement per matched monitor (or falling back to the primary monitor if disconnected), and allowing cross-monitor dragging whenever the candidate window rectangle lies inside the union of available screen rectangles.
-- **Rationale:** Clamping to a single screen during active dragging causes an abrupt jump when the buddy's center crosses a monitor seam. Checking exact rectangle coverage across the union of `availableGeometry` rectangles permits smooth pixel-by-pixel crossing between adjacent monitors (including negative coordinates) while preventing the window from dangling into dead space in uneven L-shaped monitor layouts.
-- **Consequences:** Multi-monitor edge cases are deterministically testable without multi-monitor hardware attached.
+### 8. Temporary Placeholder Separation
+- **Decision:** Isolate rendering inside `BuddySurface` so Phase 03 replaces only surface painting without altering window mechanics.
 
-### 8. Temporary Placeholder Implementation (`BuddySurface`)
+---
 
-- **Decision:** Separate surface drawing into `BuddySurface`, painting a centered static `QPainter` circle badge with minimal eyes/smile and zero animation.
-- **Rationale:** Keeps Phase 02 free of sprite loading, GIF decoding, or Phase 03 character-state logic while providing a visually clear, centered, mouse-interactive target on transparent margins that can be swapped cleanly in Phase 03.
-- **Consequences:** Phase 03 can replace or extend `BuddySurface` without rewriting window flags, positioning, or drag handling in `BuddyWindow`.
+## Phase 03 Decisions
+
+### 9. Chosen Image Format: Individual `256x256` RGBA PNG Frames
+- **Decision:** Store character animations as individual `256x256` transparent RGBA PNG files organized by state directory rather than packed sprite sheets.
+- **Rationale:** Enables lazy per-state loading at startup (only `idle` frames decode on launch), eliminates sub-rect UV bleed during `SmoothTransformation` scaling, and keeps future character authoring straightforward with standard PNG tools.
+- **Consequences:** Slightly more files per character pack (~28 files for 7 states x 4 frames), easily cached per file path in `CharacterAssetLoader`.
+
+### 10. Animation Metadata Format (`character.json`)
+- **Decision:** Define character metadata, canvas dimensions, supported states, frame lists, durations (`frame_duration_ms`), `loop`, `priority`, `interruptible`, and `next_state` in a validated JSON manifest (`character.json`).
+- **Rationale:** Reuses Python's built-in `json` parser with zero extra dependencies, allows strict upfront schema + path-containment validation before touching image files, and forbids executing any scripts from character folders.
+- **Consequences:** Future character packs require only valid PNG frames and `character.json` with no engine code changes.
+
+### 11. Frame Timing Approach (Single `QTimer`, Zero Background Threads)
+- **Decision:** Drive frame progression inside `AnimationPlayer` using a single `QTimer` on the Qt GUI thread, pausing automatically when hidden and skipping timer ticks on single-frame loops.
+- **Rationale:** Avoids thread synchronization complexity, race conditions on `QPixmap` (which is GUI-thread-bound in Qt), busy loops, and timer duplication; keeps tests deterministic via direct `advance_frame()` stepping alongside `QTest.qWait` checks.
+- **Consequences:** Frame ticks stay lightweight (measured `0.75–2.63 ms` for warm transitions).
+
+### 12. State Transition Behaviour & Priority Rules
+- **Decision:** Default to `idle`, suppress redundant restarts when the target state is already active, block lower-priority interruptions while `interruptible=False` states run (unless `force=True`), and automatically return to `next_state` (`idle`) when temporary non-looping animations finish.
+- **Rationale:** Prevents clipped reaction bursts (such as `excited`) and eliminates jittery frame resets when callers repeatedly request the current state, while allowing looping states (`thinking`, `talking`, `sleeping`, `sad`) to return to `idle` cleanly.
+
+### 13. Two-Level Asset & Scaled Frame Caching Strategy
+- **Decision:** Cache decoded `QPixmap` frames by resolved path and `AnimationClip` objects by `(character_id, state)` in `CharacterAssetLoader`, and cache the DPR-aware smoothly scaled `QPixmap` in `BuddySurface`.
+- **Rationale:** Prevents re-reading/re-decoding PNGs on state switches and avoids repeating `SmoothTransformation` scaling across identical repaints.
+- **Consequences:** `clear_cache()` and `animation_controller.shutdown()` release cached pixmaps cleanly on exit.
+
+### 14. Error Fallback Strategy
+- **Decision:** Handle missing manifests, invalid JSON, unsafe paths, missing/corrupt PNGs, dimension mismatches, and unsupported states by logging actionable diagnostics via `desktop_buddy.characters` / `desktop_buddy.animation` and degrading gracefully (`state -> default idle -> BuddySurface static fallback silhouette`).
+- **Rationale:** Ensures corrupt or partial custom character packs never crash the desktop companion or modify user files during recovery.

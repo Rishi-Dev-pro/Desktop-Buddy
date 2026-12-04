@@ -6,42 +6,60 @@
 D-buddy/
 ├── src/
 │   └── desktop_buddy/
-│       ├── __init__.py          # Package version and name exports
-│       ├── __main__.py          # `python -m desktop_buddy` entry wrapper
-│       ├── main.py              # CLI / GUI entry point (`main()`)
+│       ├── __init__.py                   # Package version and name exports
+│       ├── __main__.py                   # `python -m desktop_buddy` entry wrapper
+│       ├── main.py                       # CLI / GUI entry point (`main()`)
+│       ├── animation/
+│       │   ├── __init__.py
+│       │   ├── animation_controller.py   # State machine, priority, idle fallback
+│       │   ├── animation_definition.py   # AnimationDefinition & AnimationClip models
+│       │   ├── animation_player.py       # Single-QTimer frame playback & pause/resume
+│       │   └── animation_state.py        # Canonical AnimationState enum & normalizer
+│       ├── characters/
+│       │   ├── __init__.py
+│       │   ├── asset_loader.py           # Lazy QPixmap decoding, validation, caching
+│       │   ├── manifest.py               # JSON schema & path-containment validation
+│       │   ├── models.py                 # CharacterManifest & CharacterValidationError
+│       │   └── registry.py               # Built-in character pack discovery
 │       ├── core/
 │       │   ├── __init__.py
-│       │   ├── application.py   # Lifecycle orchestration & buddy controller methods
-│       │   └── constants.py     # App metadata, defaults, buddy sizing, platform constants
+│       │   ├── application.py            # Lifecycle orchestration & runtime controllers
+│       │   └── constants.py              # App metadata, defaults, sizing, default character
 │       ├── config/
 │       │   ├── __init__.py
-│       │   └── settings.py      # JSON SettingsManager with atomic writes
+│       │   └── settings.py               # JSON SettingsManager with atomic writes
 │       ├── logging/
 │       │   ├── __init__.py
-│       │   └── logger.py        # RotatingFileHandler setup & lifecycle logs
+│       │   └── logger.py                 # RotatingFileHandler setup & lifecycle logs
 │       ├── ui/
 │       │   ├── __init__.py
-│       │   ├── buddy_surface.py # Centered static Phase 02 placeholder surface
-│       │   ├── buddy_window.py  # Frameless, transparent, draggable floating window
-│       │   ├── main_window.py   # Preserved Phase 01 welcome QMainWindow
-│       │   └── positioning.py   # Multi-monitor bounds, clamping, and recovery logic
+│       │   ├── buddy_surface.py          # Aspect-ratio-preserving character renderer
+│       │   ├── buddy_window.py           # Frameless, transparent, draggable floating window
+│       │   ├── main_window.py            # Preserved Phase 01 welcome QMainWindow
+│       │   └── positioning.py            # Multi-monitor bounds, clamping, recovery
 │       └── utils/
 │           ├── __init__.py
-│           └── paths.py         # Platform-aware user data path resolution
+│           └── paths.py                  # Platform-aware user data path resolution
 ├── assets/
-│   ├── characters/              # Reserved for Phase 03+ character assets
-│   ├── icons/                   # Reserved for future application icons
-│   └── sounds/                  # Reserved for future notification sounds
-├── data/                        # Placeholder for dev data fixtures (ignored except .gitkeep)
-├── scripts/                     # Reserved for build/packaging helper scripts
+│   ├── characters/
+│   │   └── default_buddy/                # Mochi demo character (character.json + 7 states)
+│   ├── icons/                            # Reserved for future application icons
+│   └── sounds/                           # Reserved for future notification sounds
+├── data/                                 # Placeholder for dev data fixtures
+├── scripts/
+│   ├── generate_mochi_assets.py          # Deterministic QPainter generator for Mochi PNGs
+│   └── preview_animations.py             # Dev-only animation state preview harness
 ├── tests/
-│   ├── __init__.py
-│   ├── conftest.py              # Offscreen Qt config and handler cleanup fixture
-│   ├── test_application.py      # Metadata, lifecycle, persistence, Phase 01 compatibility
-│   ├── test_buddy_window.py     # Window flags, transparency, placeholder, dragging
-│   ├── test_config.py           # Path resolution, defaults, updates, corrupt JSON
-│   ├── test_logging.py          # Log creation, rotation, invalid levels, cleanup
-│   └── test_positioning.py      # Multi-monitor defaults, clamping, negative coords, recovery
+│   ├── conftest.py
+│   ├── test_animation_controller.py
+│   ├── test_animation_player.py
+│   ├── test_application.py
+│   ├── test_buddy_window.py
+│   ├── test_characters.py
+│   ├── test_config.py
+│   ├── test_logging.py
+│   ├── test_positioning.py
+│   └── test_renderer.py
 ├── .gitignore
 ├── pyproject.toml
 ├── requirements.txt
@@ -51,27 +69,28 @@ D-buddy/
 └── DECISIONS.md
 ```
 
-## Module Responsibilities
+## Phase 03 Subsystems
 
-- **`desktop_buddy.core.constants`**: Single source of truth for `APP_NAME`, `APP_VERSION`, `APP_IDENTIFIER`, platform support metadata, log rotation limits, buddy window dimensions (`160x160`, `24px` margin, `4px` drag threshold), and `DEFAULT_SETTINGS`.
-- **`desktop_buddy.utils.paths`**: Resolves user-data paths (`%LOCALAPPDATA%/DesktopBuddy` on Windows, `~/Library/Application Support/DesktopBuddy` on macOS, `$XDG_DATA_HOME/DesktopBuddy` or `~/.local/share/DesktopBuddy` on Linux/POSIX) and supports explicit `app_data_dir` injection for testing.
-- **`desktop_buddy.config.settings`**: Provides `SettingsManager` to create missing config files, read valid config without unnecessary rewrites, safely merge updates using atomic file replacement, and recover cleanly from malformed JSON.
-- **`desktop_buddy.logging.logger`**: Configures rotating file logging (`desktop_buddy.log` under `<app_data_dir>/logs/`) using `RotatingFileHandler`, logs startup/shutdown/window events without personal/sensitive data, and provides `shutdown_logging()` to cleanly release file handles.
-- **`desktop_buddy.ui.positioning`**: Pure, Qt-geometry-backed positioning layer (`ScreenBounds`, `get_qt_screen_bounds`, `calculate_default_position`, `clamp_position_to_rect`, `clamp_drag_position`, `resolve_window_position`, `parse_saved_position`, `serialize_position`) independent of widget instances.
-- **`desktop_buddy.ui.buddy_surface`**: Minimal `QWidget` painting a static centered placeholder silhouette with transparent margins so Phase 03 can replace only the surface renderer.
-- **`desktop_buddy.ui.buddy_window`**: Top-level floating `BuddyWindow` configuring frameless, transparent, tool-window, and optional always-on-top flags (`WA_TranslucentBackground`, `WA_ShowWithoutActivating`, `WA_QuitOnClose`), handling thresholded cursor-offset dragging, clamping within desktop screens, and emitting `position_changed`, `visibility_changed`, and `closed`.
-- **`desktop_buddy.ui.main_window`**: Preserved Phase 01 welcome `QMainWindow` retained for foundation compatibility.
-- **`desktop_buddy.core.application`**: Coordinates initialization order, builds `ApplicationContext` with both `main_window` and `buddy_window`, resolves startup placement, connects position persistence signals, exposes `show_buddy()`, `hide_buddy()`, `toggle_buddy_visibility()`, `set_always_on_top()`, and `close_buddy()`, starts `qt_app.exec()`, and ensures clean shutdown logging and handler cleanup.
-- **`desktop_buddy.main`**: Exposes `main()` used by `python -m desktop_buddy.main` and the `desktop-buddy` GUI entry point.
+### 1. Character Manifest Architecture (`desktop_buddy.characters.manifest`, `models`, `registry`)
+- Characters live in self-contained folders under `assets/characters/<character_id>/` with a `character.json` manifest and per-state PNG frame directories.
+- `load_character_manifest()` validates JSON syntax, metadata fields (`schema_version`, `character_id`, `display_name`, `asset_version`, positive `canvas_width`/`canvas_height`/`default_scale`), `default_animation`, `supported_states`, positive `frame_duration_ms`, boolean `loop`/`interruptible`, valid `next_state` references, and strict path safety (only relative `.png` paths contained inside `character_root`, rejecting `..` traversal, absolute paths, and scripts).
+- `registry.py` discovers valid character packs and loads `default_buddy` (`Mochi`) safely without crashing startup if files are missing or malformed.
 
-## Floating Window, Positioning & Persistence Flow
+### 2. Asset Loading & Caching (`desktop_buddy.characters.asset_loader`)
+- `CharacterAssetLoader` loads animations **lazily per state** on demand so unused states incur zero startup decode cost.
+- Individual decoded `QPixmap` instances are cached by resolved file path, and assembled `AnimationClip` sequences are cached by `(character_id, state)`.
+- Missing files, unreadable/corrupt images (`image.isNull()`), and dimension mismatches (`!= canvas_width x canvas_height`) log warnings/errors and reject the invalid frame safely rather than crashing.
 
-1. `initialize_application()` configures logging and loads settings via `SettingsManager.load()` (merging defaults cleanly with existing Phase 01 config files).
-2. `BuddyWindow` initializes with `always_on_top` (default `True`), `FramelessWindowHint | Tool | NoDropShadowWindowHint`, `WA_TranslucentBackground`, `WA_ShowWithoutActivating`, and `WA_QuitOnClose=True`.
-3. `buddy_window.apply_position(settings.get("buddy_position"))` resolves startup placement via `resolve_window_position()`:
-   - **First launch / invalid data:** places the buddy at the bottom-right of the primary screen's `available_geometry` inset by `BUDDY_EDGE_MARGIN` (`24px`), clearing the Windows taskbar.
-   - **Saved position on connected monitor:** matches `screen_name` and clamps `(x, y)` inside that monitor's `available_geometry` (handling resolution changes and negative coordinates).
-   - **Disconnected monitor:** detects absent `screen_name` and recovers onto the primary available screen clamped inside its work area.
-4. During left-button dragging, `BuddyWindow` ignores movement below `BUDDY_DRAG_THRESHOLD` (`4px`), preserves the exact pointer offset inside the window, and validates proposed coordinates with `clamp_drag_position()` across the union of active screens' `available_geometry`.
-5. When a drag finishes (`position_changed`) or the buddy closes (`closed`), `ApplicationContext.persist_buddy_position()` saves `{"x": int, "y": int, "screen_name": str}` through `SettingsManager`.
-6. In `run_application()`, `context.show_buddy()` displays the floating companion (recovering automatically if `buddy_visible` was saved `False` because no system tray restore control exists yet in Phase 02). During runtime, `hide_buddy()` hides the window without quitting the Qt event loop, and `show_buddy()` restores it in place without restarting.
+### 3. Animation Player (`desktop_buddy.animation.animation_player`)
+- `AnimationPlayer` uses a single Qt `QTimer` (no background threads, no timer duplication) to step through `AnimationClip` frames.
+- Emits `frame_changed(int)`, `pixmap_changed(QPixmap | None)`, `animation_finished(str)`, and `state_restarted(str)`.
+- Supports looping and non-looping playback, `pause()`, `resume()`, `restart()`, `set_speed(multiplier)`, and deterministic `advance_frame()` testing. Single-frame looping clips skip spinning a timer to prevent redundant repaints.
+
+### 4. Animation Controller (`desktop_buddy.animation.animation_controller`)
+- UI-independent state machine coordinating `CharacterManifest`, `CharacterAssetLoader`, and `AnimationPlayer`.
+- Starts in `manifest.default_animation` (`"idle"`), ignores redundant requests when the requested state is already playing, enforces `interruptible` + `priority` rules, automatically transitions back to `next_state` (`"idle"`) when temporary non-looping states complete, and falls back to `idle` or `None` (static surface fallback) if states are unsupported or fail to load.
+
+### 5. Renderer Integration & Resource Lifecycle (`BuddySurface`, `BuddyWindow`, `ApplicationContext`)
+- `AnimationController.frame_ready` connects to `BuddyWindow.set_character_frame()`, which forwards the `QPixmap` to `BuddySurface.set_frame()`.
+- `BuddySurface` ignores duplicate frame updates (no unnecessary `update()` calls), preserves aspect ratio (`KeepAspectRatio`) centered within widget bounds, caches DPR-aware `SmoothTransformation` scaled pixmaps by `(cacheKey, width, height, dpr)`, maintains alpha-0 transparent margins, and paints a static fallback silhouette if no character frame is available.
+- `ApplicationContext.hide_buddy()` pauses `AnimationController` timers while hidden, `show_buddy()` resumes them, and `BuddyWindow.closeEvent` / `ApplicationContext.close_buddy()` / `run_application()` `finally:` call `animation_controller.shutdown()` to stop timers and clear cached pixmaps.

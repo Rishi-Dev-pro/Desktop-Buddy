@@ -8,9 +8,9 @@ Desktop Buddy is designed to become an approachable, resource-conscious Windows 
 
 ## Current Development Status
 
-**Current Phase:** Phase 02 — Floating Desktop Buddy Engine (Completed)
+**Current Phase:** Phase 03 — Character & Animation Engine (Completed)
 
-Phase 02 implements the frameless, transparent, always-on-top floating companion window (`BuddyWindow`), static placeholder surface (`BuddySurface`), cursor-offset desktop dragging, multi-monitor positioning and recovery (`positioning.py`), position persistence, and show/hide lifecycle controls. Character artwork, animations, onboarding, system tray integration, timers, and packaging belong to Phase 03+ and have not been started.
+Phase 03 adds a reusable character manifest/asset loader (`characters/`), frame-based animation player and state controller (`animation/`), aspect-ratio-preserving transparent renderer (`BuddySurface`), and the initial **Mochi** demonstration character (`assets/characters/default_buddy/`) with 7 animated states (`idle`, `happy`, `sad`, `thinking`, `sleeping`, `excited`, `talking`). Onboarding, character selection UI, timers, system tray, AI integration, and packaging belong to Phase 04+ and have not been started.
 
 ## Technology Stack
 
@@ -60,7 +60,13 @@ Or via the installed GUI script entry point:
 desktop-buddy
 ```
 
-On first launch on Windows, Desktop Buddy automatically creates `%LOCALAPPDATA%\DesktopBuddy\settings.json` and `%LOCALAPPDATA%\DesktopBuddy\logs\desktop_buddy.log`, and launches the floating desktop buddy near the bottom-right corner of the primary monitor.
+On first launch on Windows, Desktop Buddy automatically creates `%LOCALAPPDATA%\DesktopBuddy\settings.json` and `%LOCALAPPDATA%\DesktopBuddy\logs\desktop_buddy.log`, and launches the animated **Mochi** floating companion near the bottom-right corner of the primary monitor.
+
+To preview all Phase 03 animation states during development:
+
+```powershell
+python scripts/preview_animations.py
+```
 
 ## Running Tests
 
