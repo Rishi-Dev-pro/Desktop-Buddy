@@ -144,22 +144,35 @@ def test_typing_pipeline_reaches_all_five_characters_stops_after_idle_and_honors
             assert ctx.interaction_controller is not None
             assert len(ctx.activity_monitor.findChildren(QTimer)) == 1
 
-            # 1. Sustained rapid HID samples trigger keyboard_activity_detected -> typing state cleanly
+            # 1. Mouse clicks/idle oscillation MUST NOT trigger typing
             sim_idle = 0.2
             ctx.activity_monitor.poll_once()
-            sim_idle = 0.1
-            ctx.activity_monitor.poll_once()
-            assert ctx.activity_state_manager.is_typing is True
-            expected_state = "typing" if cid == "cutie_gadhi" else "talking"
-            assert ctx.current_animation_state() == expected_state
-
-            # 2. Stopping keyboard activity (idle exceeds typing_timeout) restores calm idle cleanly
-            sim_idle = 6.0
+            sim_idle = 0.05
             ctx.activity_monitor.poll_once()
             assert ctx.activity_state_manager.is_typing is False
             assert ctx.current_animation_state() == "idle"
 
-            # 3. Privacy audit: monitor exposes zero keystrokes, clipboard, or window titles
+            # 2. Qualifying sustained keyboard burst triggers deliberate non-talking typing state across all 5 built-ins
+            clock_ts = 100.0
+            ctx.activity_monitor.notify_keyboard_activity(clock_ts)
+            ctx.activity_monitor.notify_keyboard_activity(clock_ts + 0.07)
+            ctx.activity_monitor.notify_keyboard_activity(clock_ts + 0.16)
+            assert ctx.activity_state_manager.is_typing is True
+            expected_map = {
+                "default_buddy": "thinking",
+                "byte": "watching",
+                "bubbles": "thinking",
+                "boo": "listening",
+                "cutie_gadhi": "typing",
+            }
+            assert ctx.current_animation_state() == expected_map[cid]
+
+            # 3. Stopping keyboard activity past cutoff (~0.80s) restores calm idle cleanly
+            ctx.activity_state_manager.check_typing_timeout(clock_ts + 1.05)
+            assert ctx.activity_state_manager.is_typing is False
+            assert ctx.current_animation_state() == "idle"
+
+            # 4. Privacy audit: monitor exposes zero keystrokes, clipboard, or window titles
             dump = json.dumps(
                 {k: v for k, v in ctx.activity_monitor.__dict__.items() if isinstance(v, (int, float, str, bool, list, dict))}
             )
@@ -167,17 +180,21 @@ def test_typing_pipeline_reaches_all_five_characters_stops_after_idle_and_honors
             assert "clipboard" not in dump.lower()
             assert "window_title" not in dump.lower()
 
-            # 4. Priority guard: hugging / sleeping / DND / disabled typing setting must NOT be overridden
+            # 5. Priority guard: hugging / sleeping / DND / disabled typing setting must NOT be overridden
             ctx.interaction_controller.hug(force=True)
             held_state = ctx.current_animation_state()
-            ctx.activity_monitor.notify_keyboard_activity()
+            for dt in (0.0, 0.08, 0.16):
+                ctx.activity_monitor.notify_keyboard_activity(200.0 + dt)
             assert ctx.current_animation_state() == held_state
 
-            # 5. DND / typing toggle disables typing mirror cleanly
+            # 6. DND / typing toggle disables typing mirror cleanly
+            ctx.activity_state_manager.notify_direct_buddy_interaction()
+            ctx.interaction_controller.cancel_character_transient_state()
             ctx.set_animation_state(AnimationState.IDLE, force=True)
             ctx.interaction_controller.context.clear_active_bubble()
             ctx.apply_settings_updates({"typing_reaction_enabled": False}, persist=True)
-            ctx.activity_monitor.notify_keyboard_activity()
+            for dt in (0.0, 0.08, 0.16):
+                ctx.activity_monitor.notify_keyboard_activity(300.0 + dt)
             assert ctx.current_animation_state() == "idle"
         finally:
             ctx.close_buddy()
