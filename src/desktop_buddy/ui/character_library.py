@@ -6,7 +6,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from PySide6.QtCore import QRect, QSize, Qt, Signal
-from PySide6.QtGui import QCloseEvent, QIcon, QKeyEvent, QMouseEvent, QPixmap
+from PySide6.QtGui import QCloseEvent, QKeyEvent, QMouseEvent, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -97,9 +97,8 @@ QPushButton[role="charCard"] {
     color: #3D2B1F;
     border: 1.5px solid #E5D6C3;
     border-radius: 10px;
-    padding: 6px 8px;
+    padding: 0px;
     text-align: left;
-    font-size: 11px;
 }
 QPushButton[role="charCard"]:hover {
     background-color: #FFF4E6;
@@ -108,6 +107,23 @@ QPushButton[role="charCard"]:hover {
 QPushButton[role="charCard"]:checked {
     background-color: #EEF2FF;
     border-color: #4F46E5;
+}
+QLabel[role="cardTitle"] {
+    color: #3D2B1F;
+    font-size: 11px;
+    font-weight: 700;
+    background: transparent;
+}
+QPushButton[role="charCard"]:checked QLabel[role="cardTitle"] {
+    color: #312E81;
+}
+QLabel[role="cardSub"] {
+    color: #7A6352;
+    font-size: 10px;
+    background: transparent;
+}
+QPushButton[role="charCard"]:checked QLabel[role="cardSub"] {
+    color: #4338CA;
 }
 QPushButton[role="panelBtn"] {
     background-color: #FFFFFF;
@@ -165,8 +181,20 @@ QComboBox {
     color: #3D2B1F;
     border: 1px solid #DFCEBA;
     border-radius: 7px;
-    padding: 3px 6px;
+    padding: 3px 8px;
+    min-height: 22px;
     font-size: 11px;
+}
+QComboBox:hover {
+    border-color: #D9A066;
+}
+QComboBox QAbstractItemView {
+    background-color: #FFFFFF;
+    color: #3D2B1F;
+    selection-background-color: #EEF2FF;
+    selection-color: #312E81;
+    border: 1px solid #DFCEBA;
+    outline: none;
 }
 QFrame#subCard {
     background-color: #FFFFFF;
@@ -176,6 +204,25 @@ QFrame#subCard {
 QScrollArea, QWidget#libraryListContainer {
     border: none;
     background-color: transparent;
+}
+QScrollBar:vertical {
+    background: transparent;
+    width: 6px;
+    margin: 2px 0px;
+}
+QScrollBar::handle:vertical {
+    background: #D9C7B2;
+    border-radius: 3px;
+    min-height: 24px;
+}
+QScrollBar::handle:vertical:hover {
+    background: #C4A98B;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+    background: transparent;
 }
 """
 
@@ -230,7 +277,7 @@ class BuddyCharacterLibrary(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setFixedSize(464, 468)
+        self.setFixedSize(486, 476)
 
         self._build_ui()
         self._preview_player.pixmap_changed.connect(self.preview_surface.set_frame)
@@ -276,14 +323,15 @@ class BuddyCharacterLibrary(QWidget):
 
         self._list_scroll = QScrollArea(self._card)
         self._list_scroll.setWidgetResizable(True)
-        self._list_scroll.setFixedWidth(196)
+        self._list_scroll.setFixedWidth(214)
+        self._list_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._list_scroll.viewport().setStyleSheet("background-color: transparent;")
         self._list_container = QWidget(self._list_scroll)
         self._list_container.setObjectName("libraryListContainer")
         self._list_container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self._list_layout = QVBoxLayout(self._list_container)
-        self._list_layout.setContentsMargins(0, 0, 4, 0)
-        self._list_layout.setSpacing(5)
+        self._list_layout.setContentsMargins(0, 0, 5, 0)
+        self._list_layout.setSpacing(6)
         self._list_layout.addStretch(1)
         self._list_scroll.setWidget(self._list_container)
         left_col.addWidget(self._list_scroll, 1)
@@ -474,19 +522,62 @@ class BuddyCharacterLibrary(QWidget):
             btn.setObjectName(f"libraryCard_{summary.character_id}")
             btn.setProperty("role", "charCard")
             btn.setCheckable(True)
+            btn.setFixedWidth(200)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
 
             kind_label = "Active" if summary.character_id == self._active_character_id else (
                 "Built-in" if summary.is_builtin else "Custom"
             )
-            btn.setText(f"{summary.display_name}  [{kind_label}]\n{summary.tagline}")
             btn.setAccessibleName(f"{summary.display_name}, {kind_label}")
+            btn.setToolTip(f"{summary.display_name} ({kind_label})\n{summary.tagline}")
 
+            card_inner = QHBoxLayout(btn)
+            card_inner.setContentsMargins(9, 8, 9, 8)
+            card_inner.setSpacing(8)
+
+            thumb_label = QLabel(btn)
+            thumb_label.setFixedSize(34, 34)
+            thumb_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            thumb_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            thumb_label.setStyleSheet("background: transparent;")
             if summary.preview_path is not None:
                 thumb = self._preview_loader.load_frame(summary.preview_path)
                 if thumb is not None and not thumb.isNull():
-                    btn.setIcon(QIcon(thumb))
-                    btn.setIconSize(QSize(34, 34))
+                    thumb_label.setPixmap(
+                        thumb.scaled(
+                            34,
+                            34,
+                            Qt.AspectRatioMode.KeepAspectRatio,
+                            Qt.TransformationMode.SmoothTransformation,
+                        )
+                    )
+            card_inner.addWidget(thumb_label)
+
+            text_col = QVBoxLayout()
+            text_col.setContentsMargins(0, 0, 0, 0)
+            text_col.setSpacing(2)
+
+            title_lbl = QLabel(f"{summary.display_name} • {kind_label}", btn)
+            title_lbl.setProperty("role", "cardTitle")
+            title_lbl.setTextFormat(Qt.TextFormat.PlainText)
+            title_lbl.setWordWrap(True)
+            title_lbl.setFixedWidth(136)
+            title_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
+            sub_lbl = QLabel(summary.tagline, btn)
+            sub_lbl.setProperty("role", "cardSub")
+            sub_lbl.setTextFormat(Qt.TextFormat.PlainText)
+            sub_lbl.setWordWrap(True)
+            sub_lbl.setFixedWidth(136)
+            sub_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
+            text_col.addWidget(title_lbl)
+            text_col.addWidget(sub_lbl)
+            card_inner.addLayout(text_col, 1)
+
+            title_h = max(title_lbl.sizeHint().height(), title_lbl.heightForWidth(136))
+            sub_h = max(sub_lbl.sizeHint().height(), sub_lbl.heightForWidth(136))
+            btn.setFixedHeight(max(52, 8 + title_h + 2 + sub_h + 8 + 4))
 
             btn.clicked.connect(
                 lambda _checked=False, cid=summary.character_id: self.preview_character(cid)
