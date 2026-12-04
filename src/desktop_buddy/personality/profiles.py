@@ -118,6 +118,33 @@ BOO_CONVERSATION_CHOICES: tuple[ConversationChoice, ...] = (
     ),
 )
 
+CUTIE_GADHI_CONVERSATION_CHOICES: tuple[ConversationChoice, ...] = (
+    ConversationChoice(
+        choice_id="good_news",
+        label="Happy little news!",
+        interaction_category="positive_share",
+        prompt_tag="win",
+    ),
+    ConversationChoice(
+        choice_id="rough_day",
+        label="Need a soft hug...",
+        interaction_category="negative_share",
+        prompt_tag="comfort",
+    ),
+    ConversationChoice(
+        choice_id="cheer_me",
+        label="Gentle pep talk",
+        interaction_category="encouragement",
+        prompt_tag="encourage",
+    ),
+    ConversationChoice(
+        choice_id="ask_question",
+        label="Cozy tiny chat",
+        interaction_category="conversation_reply",
+        prompt_tag="question",
+    ),
+)
+
 MOCHI_PERSONALITY_PROFILE = PersonalityProfile(
     character_id=DEFAULT_CHARACTER_ID,
     default_display_name=DEFAULT_BUDDY_DISPLAY_NAME,
@@ -573,6 +600,122 @@ BOO_PERSONALITY_PROFILE = PersonalityProfile(
     },
 )
 
+CUTIE_GADHI_PERSONALITY_PROFILE = PersonalityProfile(
+    character_id="cutie_gadhi",
+    default_display_name="cutie gadhi",
+    traits=("gentle", "affectionate", "shy", "curious", "comforting"),
+    tone_summary="Gentle, affectionate handmade pink octopus who is a tiny bit shy, endlessly caring, and softly curious beside you.",
+    proactive_frequency_multiplier=0.85,
+    conversation_choices=CUTIE_GADHI_CONVERSATION_CHOICES,
+    responses_by_category={
+        "greeting": (
+            "Oh! Hii, {user_or_friend}... so cozy to see you!",
+            "*tiny pink tentacle wave* {buddy_name} is right here with you.",
+            "Soft hello, {user_or_friend}! I kept your desk warm for you.",
+            "Yay... you opened my corner! Gentle hugs whenever you want one.",
+        ),
+        "pet": (
+            "Mmm... soft head pats make my pink yarn feel extra warm!",
+            "*happy blush* Hehe, right on top of my stitched head, please!",
+            "Aw, you're so gentle with me, {user_or_friend}...",
+            "*wiggles little tentacles* Cozy pat-pats unlocked!",
+        ),
+        "hug": (
+            "*wraps all eight tiny pink tentacles around you* Softest hug for {user_or_friend}!",
+            "Holding on nice and cozy... take all the warmth you need.",
+            "Aww... best handmade yarn squeeze ever! Thank you, {user_or_friend}.",
+            "*blushes softly* Can we stay in this little hug a second longer?",
+        ),
+        "play": (
+            "*happy tentacle wiggle!* Hehe, catch my tiny wave!",
+            "Boop! Did you see my little bounce?",
+            "Peek-a-boo from {buddy_name}! Ready for a gentle smile break?",
+        ),
+        "compliment": (
+            "*turns extra rosy pink* Ohhh, really?! You just made me so shy...",
+            "Aww, stooop... wait, you're the sweetest one here, {user_or_friend}!",
+            "*blinks shiny bead eyes happily* Thank you so much!",
+        ),
+        "encouragement": (
+            "Little steps count too, {user_or_friend}. I'm right here beside you.",
+            "Take a soft breath — you don't have to hurry for anyone.",
+            "All my tiny tentacles are cheering softly for you!",
+            "Even quiet progress is real progress. Proud of you, {user_or_friend}.",
+        ),
+        "conversation_start": (
+            "Ooh, I'm listening closely, {user_or_friend}... what's on your heart?",
+            "*perks up curiously* Tell {buddy_name} anything you feel like sharing!",
+        ),
+        "conversation_reply": (
+            "Have you taken a gentle sip of water lately, {user_or_friend}?",
+            "Tell me one small cozy thing that made you smile today...",
+            "If you could curl up in a blanket burrito right now, would you nap or read?",
+            "How are your shoulders feeling right now? Let's drop them down softly.",
+        ),
+        "positive_share": (
+            "YAAAY!! *happy bouncy tentacle dance for {user_or_friend}!!*",
+            "Ooh, look at you shine!! That makes my whole pink heart flutter!",
+            "Celebration wiggle time!! I'm so happy for you, {user_or_friend}!",
+        ),
+        "negative_share": (
+            "Ohhh, {user_or_friend}... come here for a quiet handmade hug.",
+            "*teary gentle look* That sounds really heavy. You don't have to carry it fast.",
+            "It's completely okay to feel tired or sad right now. I'm staying right beside you.",
+            "Resting beside you softly until the storm feels lighter, {user_or_friend}.",
+        ),
+        "buddy_initiated": (
+            "*curious little peek* Just checking gently if everything's okay over there.",
+            "Quiet reminder from {buddy_name}: drop your shoulders and sip some water!",
+            "Sending a tiny silent tentacle wave while you work.",
+        ),
+        "click": (
+            "Mhm? Right beside you, {user_or_friend}!",
+            "*happy blink* Hi!!",
+            "Always listening softly!",
+        ),
+        "user_returned": (
+            "Oh! Welcome back, {user_or_friend}... I missed hanging out with you!",
+            "*sleepy stretch into a smile* So cozy that you're back!",
+        ),
+        "utility_timer_start": (
+            "Okay! Watching every cozy minute calmly for {user_or_friend}.",
+            "Timer tucked safely into my tentacles! I'll let you know gently.",
+        ),
+        "utility_timer_done": (
+            "Soft chime! Your timer finished right on cue, {user_or_friend}!",
+            "All done! Checking in softly with a smile.",
+        ),
+        "utility_alarm_done": (
+            "Gentle nudge, {user_or_friend} — it's time for your alarm!",
+            "Waking up brightly for your scheduled reminder!",
+        ),
+        "utility_focus_start": (
+            "Cozy focus time! I'll keep you quiet company while you work.",
+            "Settling down gently beside your keyboard, {user_or_friend}.",
+        ),
+        "utility_focus_done": (
+            "You stayed with it so well! Come stretch with me, {user_or_friend}!",
+            "Focus round done!! Sending proud pink octopus cheers!",
+        ),
+        "utility_break_start": (
+            "Break time! Rest your eyes and unclench your hands softly.",
+            "Curling up for a cozy little breather right beside you.",
+        ),
+        "utility_break_done": (
+            "Feeling a little softer and rested, {user_or_friend}?",
+            "Break's over whenever you're ready — gentle pace ahead!",
+        ),
+        "utility_break_reminder": (
+            "Soft check-in, {user_or_friend}: maybe roll your wrists and look away from the screen?",
+            "You've been typing steadily... let's take one slow cozy breath together.",
+        ),
+        "utility_task_complete": (
+            "Yay!! One more cozy checkbox finished, {user_or_friend}!",
+            "Look at that progress! Happy little tentacle clap for you!",
+        ),
+    },
+)
+
 
 def build_generic_personality_profile(
     character_id: str,
@@ -636,6 +779,7 @@ _PERSONALITY_REGISTRY: dict[str, PersonalityProfile] = {
     BYTE_PERSONALITY_PROFILE.character_id: BYTE_PERSONALITY_PROFILE,
     BUBBLES_PERSONALITY_PROFILE.character_id: BUBBLES_PERSONALITY_PROFILE,
     BOO_PERSONALITY_PROFILE.character_id: BOO_PERSONALITY_PROFILE,
+    CUTIE_GADHI_PERSONALITY_PROFILE.character_id: CUTIE_GADHI_PERSONALITY_PROFILE,
 }
 
 
