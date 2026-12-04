@@ -69,24 +69,38 @@
   - Synced `SpeechBubble.cleared` with `InteractionContextManager` and integrated `ActivityMonitor`/`ActivityStateManager` into `core/constants.py` and `core/application.py` (`set_activity_awareness_enabled()`, `update_activity_settings()`, pause on hide, clean exit shutdown).
 - [x] Added Phase 06 automated test suites (`tests/test_activity_monitor.py`, `tests/test_activity_state.py`, `tests/test_activity_sync.py`) and documented results in `PHASE_06_PROGRESS.md`.
 
+### Phase 07 — Companion Utilities
+- [x] **Timer & Alarm engine (`src/desktop_buddy/utilities/timer.py`, `models.py`):**
+  - Implemented deadline-anchored `CountdownTimer` using `max(mono_elapsed, wall_elapsed)` for sleep/wake resilience, 8 quick presets `(1, 5, 10, 15, 25, 30, 45, 60)` minutes, custom duration/label, pause/resume/cancel/restart/dismiss, and single-shot completion signaling.
+  - Implemented `AlarmScheduler` supporting duration and 24-hour `HH:MM` clock alarms, `pending_alarms()` / `active_alarms()` queries, cancel/dismiss, and duplicate-trigger prevention. Active transient timers continue accurately while `BuddyWindow` is hidden and shut down cleanly when the application exits.
+- [x] **Focus Sessions (`src/desktop_buddy/utilities/focus_session.py`):**
+  - Implemented `FocusSessionManager` composing `CountdownTimer` with presets (`classic` 25/5, `long_focus` 50/10, `short_focus` 15/3, `custom` 1–240 / 1–120), pause/resume, skip break, early end, restart, cycle continuation, midpoint encouragement signal, and daily completed count.
+- [x] **Activity-aware Break Reminders & Quiet Policy (`src/desktop_buddy/utilities/break_reminder.py`):**
+  - Implemented `BreakReminderManager` integrated with Phase 06 `UserActivityState`, suppressing reminders during inactivity (`short_inactive` / `extended_inactive` / `disabled`), DND, midnight-wrapping quiet hours (`22:00`–`07:00`), active focus work (unless allowed), active bubble cooldowns, or pending prompts, and resetting work streaks naturally after sustained away rest.
+- [x] **Privacy-preserving Daily Tasks (`src/desktop_buddy/utilities/task_manager.py`):**
+  - Implemented atomic local `%LOCALAPPDATA%/DesktopBuddy/tasks.json` persistence with CRUD (`add_task`, `edit_task`, `delete_task`, `complete_task`, `uncomplete_task`, `toggle_task`), priority (`low`/`normal`/`high`), optional `HH:MM` due time, daily completed count, `archive_past_completed()`, malformed JSON / duplicate ID recovery, and zero task title logging.
+- [x] **Companion Menu, Tabbed Utility Panel & Lifecycle Integration (`ui/interaction_menu.py`, `ui/utility_panel.py`, `interaction/`, `personality/`, `core/application.py`):**
+  - Added compact 4-button utility strip (`Timer`, `Focus`, `Tasks`, `Breaks`) with drawn geometric icons to `BuddyInteractionMenu`, built compact anchored 4-tab `BuddyUtilityPanel` (`360x418`), added `UTILITY_*` interaction categories/emotions/responses, gated ambient bubbles via `allows_utility_bubble()` (respecting DND & notification toggles), added `open_utility_panel()` / `update_utility_settings()`, and verified clean `QTimer` teardown on exit.
+- [x] Added Phase 07 test suites (`tests/test_utilities_timer.py`, `tests/test_utilities_focus.py`, `tests/test_utilities_breaks.py`, `tests/test_utilities_tasks.py`, `tests/test_utilities_integration.py`).
+
 ## Pending Tasks
 
-- [ ] Phase 07+: Companion utilities/timers, character collection & custom imports, dedicated Settings UI, system tray integration, Windows OS startup registration, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 06).
+- [ ] Phase 08+: Character collection & custom imports, dedicated Settings UI, system tray integration, Windows OS startup registration, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 07).
 
 ## Automated Test Results
 
 - `python -m compileall -q src tests scripts`: **passed**.
-- `python -m pytest`: **89 passed** (`test_activity_monitor.py`: 1, `test_activity_state.py`: 2, `test_activity_sync.py`: 3, `test_animation_controller.py`: 5, `test_animation_player.py`: 5, `test_application.py`: 16, `test_buddy_window.py`: 6, `test_characters.py`: 6, `test_config.py`: 7, `test_interaction_engine.py`: 5, `test_interaction_ui.py`: 5, `test_logging.py`: 4, `test_onboarding_flow.py`: 3, `test_onboarding_profile.py`: 5, `test_personality.py`: 2, `test_positioning.py`: 9, `test_renderer.py`: 2, `test_speech_bubble.py`: 3) in Qt `offscreen` mode using isolated `tmp_path` directories.
+- `python -m pytest`: **103 passed** (Phases 01–06: 89 passed; Phase 07: `test_utilities_timer.py`: 3, `test_utilities_focus.py`: 2, `test_utilities_breaks.py`: 2, `test_utilities_tasks.py`: 2, `test_utilities_integration.py`: 5) in Qt `offscreen` mode using isolated `tmp_path` directories.
 - `%LOCALAPPDATA%/DesktopBuddy` remained untouched during automated tests.
 
 ## Live Windows Verification Results & Limitations
 
-- Verified Phase 03–06 runtime under live Windows QPA (`windows`) on `\\.\DISPLAY1` (`1536x816` available work area, `1.25` DPR):
+- Verified Phases 03–07 runtime under live Windows QPA (`windows`) on `\\.\DISPLAY1` (`1536x816` available work area, `1.25` DPR):
   - Phase 06 live `get_os_idle_seconds()` benchmark: 1,000 `poll_once()` queries measured `20.568 ms` total (`20.57 us` per poll = ~0.001% CPU at 0.5 Hz, `1,646 bytes` peak traced allocation).
-  - Live QPA extended inactivity transitioned Mochi cleanly to `sleeping` (`mochi_sleeping.png`), return resumed cleanly to `happy` + wake bubble (`11.77 ms` transition, `"Nap complete! Nice to see you back, Jordan!"`), disabling stopped timers immediately, and standalone `python -m desktop_buddy.main` exited cleanly (`0`) on `WM_CLOSE`.
+  - Phase 07 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `initialize_application` completed in `227.63 ms`, process working set `70.92 MB -> 85.24 MB` after all 4 utility tabs rendered, 500 `BreakReminderManager.check()` + `AlarmScheduler.check_alarms()` calls completed in `1.917 ms` (`~3.8 us` per check), live screenshots of `BuddyInteractionMenu` utility strip and all 4 `BuddyUtilityPanel` tabs (`360x418`) passed visual inspection, active countdown kept running accurately (`0.597s` delta over `0.6s`) while `BuddyWindow` was hidden, and standalone `python -m desktop_buddy.main` restarted with persisted `tasks.json` (3 tasks) and exited cleanly (`returncode == 0`, empty stderr, zero leaked task titles in `desktop_buddy.log`) on `WM_CLOSE`.
 - **Remaining Limitations:**
-  - Single physical monitor (`\\.\DISPLAY1`) and non-interactive session (`GetForegroundWindow() == 0`); real-time physical keyboard/mouse timing on an unlocked desktop should be spot-checked manually when running `python -m desktop_buddy.main`.
+  - Single physical monitor (`\\.\DISPLAY1`) and non-interactive session (`GetForegroundWindow() == 0`); real-time physical keyboard/mouse timing and OS sleep/wake resume should be spot-checked manually on an unlocked desktop when running `python -m desktop_buddy.main`.
 
 ## Next Phase
 
-**Phase 07** (Not Started): Companion Utilities / Tray & Settings UI (explicitly out of scope for Phase 06).
+**Phase 08** (Not Started): Character Collection & Custom Imports / Settings UI / System Tray (explicitly out of scope for Phase 07).

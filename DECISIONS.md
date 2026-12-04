@@ -119,3 +119,17 @@ This document records key technical decisions across Desktop Buddy phases.
 ### 27. Separating Visual Wake Transition From Return Greeting Cooldown
 - **Decision:** Always wake Mochi visually from `sleeping` on `USER_RETURNED`, while gating the optional return speech bubble separately on `return_greeting_enabled`, `interaction_preference != "quiet"`, dismissal suppression, and `return_greeting_cooldown_seconds`.
 - **Rationale:** Ensures cooldowns or quiet mode prevent repetitive wake-up bubbles without trapping Mochi permanently in `sleeping`.
+
+---
+
+## ADR-013: Deadline-Anchored Utility Timers & Separate Focus Engine Instance (Phase 07)
+- **Decision:** Compute `CountdownTimer` remaining time from monotonic + wall-clock deadlines (`max(mono_elapsed, wall_elapsed)`) rather than decrementing UI tick counters, and give `FocusSessionManager` its own composed `CountdownTimer` instance alongside the standalone user `utility_timer`.
+- **Rationale:** Prevents timer drift across Qt event-loop jitter or Windows sleep/wake transitions while ensuring running a standalone tea/kitchen timer never clobbers or cross-fires Focus Session completion events.
+
+## ADR-014: Dedicated Atomic `tasks.json` Store with Privacy-Preserving Logging (Phase 07)
+- **Decision:** Persist daily tasks cleanly in `%LOCALAPPDATA%/DesktopBuddy/tasks.json` via temporary file write + atomic replace rather than overloading `settings.json` or adding SQLite migrations in Phase 07, and never log `TaskItem.title`.
+- **Rationale:** Preserves backward compatibility with Phase 01–06 `settings.json` tests (avoiding spurious rewrites on load), recovers safely from malformed JSON, and keeps personal user task content out of rotating logs.
+
+## ADR-015: Transient In-Session Timer Lifetime Across Hide/Restore vs Exit (Phase 07)
+- **Decision:** Active timers, focus sessions, and alarms continue advancing while `BuddyWindow` is hidden (`hide_buddy()` pauses `BreakReminderManager` and `ActivityMonitor` polling only) and stop cleanly on application exit without synthesizing missed alarms on next launch.
+- **Rationale:** Matches user expectations (hiding the character to clear screen space must not silently kill an active timer, whereas closing the application completely should not trigger stale fake alarms on restart).

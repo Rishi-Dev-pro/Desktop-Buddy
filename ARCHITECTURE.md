@@ -177,3 +177,16 @@ D-buddy/
 ### 3. Sleep/Wake Companion Sync (`InteractionController`, `ApplicationContext`)
 - Extended inactivity transitions Mochi calmly into `sleeping` (`ACTIVITY_SLEEP`, zero bubble) and suppresses proactive check-ins; returning activity triggers `USER_RETURNED` (`happy` / `excited` + cooldown-gated return greeting, or silent `idle` in `quiet` mode).
 - `ApplicationContext` wires activity polling, `SpeechBubble.cleared`, `set_activity_awareness_enabled()`, and `update_activity_settings()`.
+
+## Phase 07 Subsystems
+
+### 1. Core Companion Utilities (`desktop_buddy.utilities`)
+- **`CountdownTimer` & `AlarmScheduler` (`timer.py`, `models.py`):** Deadline-anchored timekeeping computing `max(monotonic_elapsed, wall_elapsed)` so hibernation/sleep does not drift countdowns. Supports 8 presets `(1, 5, 10, 15, 25, 30, 45, 60)` minutes, custom durations/labels, pause/resume/cancel/restart/dismiss, duration/clock alarms (`active_alarms()`, `pending_alarms()`), single completion emission, and shutdown timer stop on app exit (continuing accurately when `BuddyWindow` is hidden).
+- **`FocusSessionManager` (`focus_session.py`):** Composes a dedicated `CountdownTimer` engine across `IDLE -> FOCUS -> BREAK -> PAUSED -> COMPLETED`, supporting presets (`classic`, `long_focus`, `short_focus`, `custom`), skip break, early end, restart, cycle continuation, and midpoint encouragement signal.
+- **`BreakReminderManager` (`break_reminder.py`):** Consumes Phase 06 `UserActivityState` transitions, accumulating continuous work intervals (`50m` default), resetting streaks naturally after extended away rests >= break duration, and gating delivery on DND, overnight-capable quiet hours (`is_in_quiet_hours`), active focus sessions, inactivity, and companion cooldowns.
+- **`TaskManager` (`task_manager.py`):** Atomic write-and-replace local persistence in `%LOCALAPPDATA%/DesktopBuddy/tasks.json` (`TaskItem`, `TaskPriority`, optional `HH:MM` due time, daily completed counter, `archive_past_completed()`, corrupt/duplicate recovery), strictly logging counts/IDs with zero task title logging.
+
+### 2. Companion Utility UI & Personality Wiring (`ui/`, `interaction/`, `core/`)
+- `BuddyInteractionMenu` adds a compact 2x2 utility strip (`Timer`, `Focus`, `Tasks`, `Breaks`) below `Talk with me...`, emitting `utility_requested(tab_key)` cleanly to `ApplicationContext.open_utility_panel()`.
+- `BuddyUtilityPanel` (`ui/utility_panel.py`, `360x418`) anchors beside `BuddyWindow` via `calculate_anchored_popup_position()` with `Escape` dismissal, header dragging, live 1s readout refresh while visible, inline task editor & validation, and DND / quiet-hours / notification controls synced via `ApplicationContext.update_utility_settings()`.
+- `InteractionCategory` / `EMOTION_MAPPINGS` / `MOCHI_PERSONALITY_PROFILE` handle all `UTILITY_*` lifecycle events, gated by `InteractionContextManager.allows_utility_bubble()` so DND and per-feature notification toggles suppress ambient speech cleanly while panel state updates accurately.

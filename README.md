@@ -8,9 +8,9 @@ Desktop Buddy is designed to become an approachable, resource-conscious Windows 
 
 ## Current Development Status
 
-**Current Phase:** Phase 06 — Keyboard & Activity Synchronization (Completed)
+**Current Phase:** Phase 07 — Companion Utilities (Completed)
 
-Desktop Buddy now includes the Phases 01–06 stack: configuration/logging foundation, frameless always-on-top `BuddyWindow` with multi-monitor positioning, lazy 7-state **Mochi** animation engine, 6-screen first-time onboarding, contextual interaction menu (`Pet`, `Hug`, `Hello`, `Play`, `Talk`) + non-activating `SpeechBubble` + Mochi personality engine, and privacy-preserving Win32 `GetLastInputInfo` desktop activity synchronization (short pause restraint, extended inactivity `sleeping`, and cooldown-gated wake-up greeting). Companion utilities, character collection imports, dedicated settings UI, system tray, and packaging belong to Phase 07+.
+Desktop Buddy now includes the Phases 01–07 stack: configuration/logging foundation, frameless always-on-top `BuddyWindow` with multi-monitor positioning, lazy 7-state **Mochi** animation engine, 6-screen first-time onboarding, contextual interaction menu + non-activating `SpeechBubble` + Mochi personality engine, privacy-preserving Win32 `GetLastInputInfo` desktop activity synchronization, and lightweight companion utilities (`Timer` & `Alarm`, `Focus` Pomodoro sessions, local `%LOCALAPPDATA%\DesktopBuddy\tasks.json` daily task manager, and `Breaks & DND` reminders with quiet hours). Character collection imports, dedicated settings UI, system tray, and packaging belong to Phase 08+.
 
 ## Technology Stack
 
