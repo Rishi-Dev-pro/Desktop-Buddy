@@ -1,5 +1,6 @@
 """Companion utilities: shared deadline timer, alarms, focus sessions, break reminders, and tasks."""
 
+from desktop_buddy.utilities.focus_session import FocusSessionManager, resolve_focus_preset
 from desktop_buddy.utilities.models import (
     DEFAULT_FOCUS_PRESETS,
     TIMER_PRESET_MINUTES,
@@ -29,6 +30,7 @@ __all__ = [
     "DEFAULT_FOCUS_PRESETS",
     "FocusPhase",
     "FocusPreset",
+    "FocusSessionManager",
     "MAX_TIMER_SECONDS",
     "TIMER_PRESET_MINUTES",
     "TaskItem",
@@ -40,4 +42,5 @@ __all__ = [
     "normalize_hhmm",
     "normalize_task_priority",
     "parse_utility_settings",
+    "resolve_focus_preset",
 ]
