@@ -6,7 +6,7 @@ from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtGui import QCloseEvent, QHideEvent, QMouseEvent, QPixmap, QShowEvent
+from PySide6.QtGui import QCloseEvent, QHideEvent, QMouseEvent, QMoveEvent, QPixmap, QShowEvent
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from desktop_buddy.core.constants import (
@@ -46,6 +46,9 @@ class BuddyWindow(QWidget):
 
     position_changed = Signal(int, int, str)
     visibility_changed = Signal(bool)
+    clicked = Signal(object)
+    drag_state_changed = Signal(bool)
+    moved = Signal(int, int)
     closed = Signal()
 
     def __init__(
@@ -212,6 +215,7 @@ class BuddyWindow(QWidget):
                 event.accept()
                 return
             self._dragging = True
+            self.drag_state_changed.emit(True)
 
         desired = global_pos - self._drag_offset
         screens = list(self._screens_provider())
@@ -220,16 +224,25 @@ class BuddyWindow(QWidget):
         event.accept()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
-        """Finish dragging and emit the updated position if the window was moved."""
+        """Finish dragging or emit click when released below drag threshold."""
         if event.button() == Qt.MouseButton.LeftButton and self._press_global_pos is not None:
             was_dragging = self._dragging
             self._reset_drag_state()
             if was_dragging:
+                self.drag_state_changed.emit(False)
                 pos = self.pos()
                 self.position_changed.emit(pos.x(), pos.y(), self.current_screen_name())
+            else:
+                self.clicked.emit(event.globalPosition().toPoint())
             event.accept()
             return
         super().mouseReleaseEvent(event)
+
+    def moveEvent(self, event: QMoveEvent) -> None:
+        """Notify anchored companions (speech bubbles/menus) when BuddyWindow moves."""
+        super().moveEvent(event)
+        pos = event.pos()
+        self.moved.emit(pos.x(), pos.y())
 
     def showEvent(self, event: QShowEvent) -> None:
         """Emit visibility change when the buddy window becomes visible."""
