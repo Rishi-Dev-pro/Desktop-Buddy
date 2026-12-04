@@ -152,3 +152,28 @@ def test_closing_onboarding_early_does_not_mark_completed(tmp_path: Path) -> Non
     saved = manager.load()
     assert is_onboarding_completed(saved) is False
     assert saved["user_name"] == ""
+
+
+def test_onboarding_submit_shortcut_validates_and_advances(tmp_path: Path) -> None:
+    """Pressing Enter inside name inputs validates empty entries and advances valid ones."""
+    _ensure_qt_app()
+    manager = SettingsManager(app_data_dir=tmp_path)
+    controller = OnboardingController(manager)
+    window = OnboardingWindow(controller, enable_transitions=False)
+
+    try:
+        window.show()
+        window.handle_next()
+        assert controller.current_step == OnboardingStep.USER_NAME
+
+        window.user_name_screen.name_input.setText("")
+        window.user_name_screen.submit_requested.emit()
+        assert controller.current_step == OnboardingStep.USER_NAME
+        assert window.user_name_screen.error_label.isVisible() is True
+
+        window.user_name_screen.name_input.setText("Kai")
+        window.user_name_screen.submit_requested.emit()
+        assert controller.current_step == OnboardingStep.CHOOSE_BUDDY
+        assert controller.profile.user_name == "Kai"
+    finally:
+        window.close()

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QRect, QTimer, Qt
+from PySide6.QtWidgets import QApplication
 
 from desktop_buddy import APP_NAME as PACKAGE_APP_NAME
 from desktop_buddy import __version__
@@ -17,12 +20,14 @@ from desktop_buddy.core.constants import (
     APP_NAME,
     APP_VERSION,
     BUDDY_EDGE_MARGIN,
+    DEFAULT_BUDDY_DISPLAY_NAME,
     DEFAULT_SETTINGS,
     PRIMARY_PLATFORM,
     SUPPORTED_PLATFORMS,
     get_platform_info,
 )
 from desktop_buddy.logging.logger import shutdown_logging
+from desktop_buddy.onboarding.window import OnboardingWindow
 from desktop_buddy.ui.buddy_window import BuddyWindow
 from desktop_buddy.ui.main_window import MainWindow
 from desktop_buddy.ui.positioning import ScreenBounds, serialize_position
@@ -377,3 +382,165 @@ def test_missing_character_falls_back_gracefully_without_crashing(tmp_path: Path
         context.buddy_window.close()
         context.main_window.close()
         shutdown_logging()
+
+
+def test_first_launch_onboarding_transitions_into_configured_floating_buddy(tmp_path: Path) -> None:
+    """Completing 6-screen onboarding transitions smoothly into BuddyWindow with saved settings."""
+    context = initialize_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
+    onboarding = context.create_onboarding_window(enable_transitions=False)
+    try:
+        assert context.needs_onboarding() is True
+        onboarding.show()
+        assert onboarding.isVisible() is True
+        assert context.buddy_window.isVisible() is False
+        assert onboarding.preview_surface.has_character_frame() is True
+
+        # Screen 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> Finish
+        onboarding.handle_next()
+        onboarding.user_name_screen.name_input.setText("  Jordan  ")
+        onboarding.handle_next()
+        onboarding.handle_next()
+        onboarding.name_buddy_screen.buddy_name_input.setText("  Mochi Jr  ")
+        onboarding.handle_next()
+        onboarding.preferences_screen.start_with_windows_cb.setChecked(True)
+        onboarding.preferences_screen.always_on_top_cb.setChecked(False)
+        onboarding.preferences_screen.radio_buttons["quiet"].setChecked(True)
+        onboarding.handle_next()
+        assert "Jordan" in onboarding.meet_buddy_screen.heading_label.text()
+        assert "Mochi Jr" in onboarding.meet_buddy_screen.body_label.text()
+
+        onboarding.handle_next()
+
+        assert context.buddy_window.isVisible() is True
+        assert context.buddy_window.windowTitle() == APP_NAME
+        assert context.buddy_window.buddy_display_name == "Mochi Jr"
+        assert context.buddy_window.toolTip() == "Mochi Jr"
+        assert context.buddy_window.always_on_top is False
+        assert context.current_animation_state() == "idle"
+        assert context.animation_controller.player.timer_active is True
+
+        saved = SettingsManager(app_data_dir=tmp_path).load()
+        assert saved["onboarding_completed"] is True
+        assert saved["user_name"] == "Jordan"
+        assert saved["character_id"] == "default_buddy"
+        assert saved["character_display_name"] == "Mochi Jr"
+        assert saved["start_with_windows"] is True
+        assert saved["always_on_top"] is False
+        assert saved["interaction_preference"] == "quiet"
+    finally:
+        if onboarding.isVisible():
+            onboarding.close()
+        context.animation_controller.shutdown()
+        context.buddy_window.close()
+        context.main_window.close()
+        shutdown_logging()
+
+
+def test_returning_launch_skips_onboarding_and_shows_buddy_directly(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Returning users with onboarding_completed=True launch directly into BuddyWindow."""
+    SettingsManager(app_data_dir=tmp_path).update(
+        {
+            "onboarding_completed": True,
+            "user_name": "Sam",
+            "character_id": "default_buddy",
+            "character_display_name": "Pebble",
+            "start_with_windows": True,
+            "always_on_top": False,
+            "interaction_preference": "very_interactive",
+        }
+    )
+
+    observed: dict[str, object] = {}
+
+    def fake_exec(self: QApplication) -> int:
+        visible_onboarding = [
+            w for w in QApplication.topLevelWidgets() if isinstance(w, OnboardingWindow) and w.isVisible()
+        ]
+        visible_buddies = [
+            w for w in QApplication.topLevelWidgets() if isinstance(w, BuddyWindow) and w.isVisible()
+        ]
+        observed["onboarding_count"] = len(visible_onboarding)
+        observed["buddy_count"] = len(visible_buddies)
+        if visible_buddies:
+            observed["display_name"] = visible_buddies[0].buddy_display_name
+            observed["always_on_top"] = visible_buddies[0].always_on_top
+        return 0
+
+    monkeypatch.setattr(QApplication, "exec", fake_exec)
+    exit_code = run_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
+
+    assert exit_code == 0
+    assert observed["onboarding_count"] == 0
+    assert observed["buddy_count"] == 1
+    assert observed["display_name"] == "Pebble"
+    assert observed["always_on_top"] is False
+
+
+def test_pre_existing_phase_03_settings_without_onboarding_preserves_position(tmp_path: Path) -> None:
+    """Existing pre-Phase-04 settings run onboarding while keeping saved position and flags."""
+    SettingsManager(app_data_dir=tmp_path).update(
+        {
+            "buddy_position": serialize_position(220, 140, "DISPLAY1"),
+            "always_on_top": False,
+            "buddy_visible": True,
+        }
+    )
+    screens = [
+        ScreenBounds(
+            name="DISPLAY1",
+            geometry=QRect(0, 0, 1920, 1080),
+            available_geometry=QRect(0, 0, 1920, 1040),
+            is_primary=True,
+        )
+    ]
+
+    context = initialize_application(
+        argv=["desktop-buddy"],
+        app_data_dir=tmp_path,
+        screens_provider=lambda: screens,
+    )
+    try:
+        assert context.needs_onboarding() is True
+        assert context.buddy_window.x() == 220
+        assert context.buddy_window.y() == 140
+        assert context.buddy_window.always_on_top is False
+        assert context.buddy_window.buddy_display_name == DEFAULT_BUDDY_DISPLAY_NAME
+    finally:
+        context.animation_controller.shutdown()
+        context.buddy_window.close()
+        context.main_window.close()
+        shutdown_logging()
+
+
+def test_closing_onboarding_in_run_application_exits_cleanly_without_completing(tmp_path: Path) -> None:
+    """Closing the onboarding window before Finish exits run_application without completing."""
+    script = (
+        "from pathlib import Path\n"
+        "from PySide6.QtCore import QTimer\n"
+        "from PySide6.QtWidgets import QApplication\n"
+        "from desktop_buddy.core.application import run_application\n"
+        "from desktop_buddy.onboarding.window import OnboardingWindow\n"
+        "app = QApplication(['desktop-buddy'])\n"
+        "def close_active() -> None:\n"
+        "    for w in QApplication.topLevelWidgets():\n"
+        "        if isinstance(w, OnboardingWindow) and w.isVisible():\n"
+        "            w.close()\n"
+        "QTimer.singleShot(30, close_active)\n"
+        f"raise SystemExit(run_application(argv=['desktop-buddy'], app_data_dir=Path({repr(str(tmp_path))})))"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    saved = SettingsManager(app_data_dir=tmp_path).load()
+    assert saved["onboarding_completed"] is False
+    log_text = (tmp_path / "logs" / "desktop_buddy.log").read_text(encoding="utf-8")
+    assert "Onboarding closed before completion" in log_text
