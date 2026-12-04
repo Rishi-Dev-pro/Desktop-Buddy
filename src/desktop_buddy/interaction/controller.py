@@ -251,7 +251,11 @@ class InteractionController(QObject):
         )
 
         recorded = False
-        if self._history is not None and should_record_interaction(category.value):
+        if (
+            self._history is not None
+            and self._context.conversation_history_enabled
+            and should_record_interaction(category.value)
+        ):
             try:
                 self._history.append(
                     category=category.value,
@@ -423,9 +427,21 @@ class InteractionController(QObject):
         if self._active and self._enable_proactive_timer:
             self._schedule_next_proactive_tick()
 
+    def clear_conversation_history(self) -> None:
+        """Clear local persisted conversation history and recent anti-repeat memory."""
+        if self._history is not None:
+            self._history.clear()
+        self._context.clear_recent_memory()
+        self.history_updated.emit()
+
+    def refresh_proactive_schedule(self) -> None:
+        """Apply updated proactive interaction toggle or cooldown scaling without duplicates."""
+        if self._active and self._enable_proactive_timer:
+            self._schedule_next_proactive_tick()
+
     def _schedule_next_proactive_tick(self) -> None:
         policy = self._context.policy
-        if not policy.proactive_enabled:
+        if not policy.proactive_enabled or not self._context.proactive_interactions_enabled:
             self._proactive_timer.stop()
             return
         multiplier = max(0.25, min(1.5, float(self._profile.proactive_frequency_multiplier)))
@@ -437,5 +453,6 @@ class InteractionController(QObject):
             if self._startup_phase_pending
             else policy.proactive_interval_ms
         )
-        interval_ms = max(1000, int(round(base_ms / multiplier)))
+        scaled_ms = (base_ms * self._context.cooldown_scale) / multiplier
+        interval_ms = max(1000, int(round(scaled_ms)))
         self._proactive_timer.start(interval_ms)

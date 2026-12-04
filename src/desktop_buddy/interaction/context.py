@@ -74,6 +74,16 @@ def get_preference_policy(preference: str) -> PreferencePolicy:
     return PREFERENCE_POLICIES.get(normalized, PREFERENCE_POLICIES[DEFAULT_INTERACTION_PREFERENCE])
 
 
+_AFFECTION_CATEGORIES = frozenset(
+    {
+        InteractionCategory.PET.value,
+        InteractionCategory.HUG.value,
+        InteractionCategory.PLAY.value,
+        InteractionCategory.COMPLIMENT.value,
+    }
+)
+
+
 class InteractionContextManager:
     """Maintains lightweight recent interaction state without computer or key monitoring."""
 
@@ -84,8 +94,10 @@ class InteractionContextManager:
         buddy_display_name: str = DEFAULT_BUDDY_DISPLAY_NAME,
         interaction_preference: str = DEFAULT_INTERACTION_PREFERENCE,
         monotonic_fn: Callable[[], float] | None = None,
+        is_focus_active_fn: Callable[[], bool] | None = None,
     ) -> None:
         self._monotonic = monotonic_fn or time.monotonic
+        self._is_focus_active = is_focus_active_fn or (lambda: False)
         self._user_name = user_name.strip()
         self._buddy_display_name = buddy_display_name.strip() or DEFAULT_BUDDY_DISPLAY_NAME
         self._preference = normalize_interaction_preference(interaction_preference)
@@ -109,6 +121,13 @@ class InteractionContextManager:
         self._dnd_enabled: bool = False
         self._timer_notifications_enabled: bool = True
         self._focus_notifications_enabled: bool = True
+        self._proactive_enabled: bool = True
+        self._cooldown_scale: float = 1.0
+        self._startup_greeting_enabled: bool = True
+        self._speech_bubbles_enabled: bool = True
+        self._affection_bubbles_enabled: bool = True
+        self._suppress_proactive_during_focus: bool = True
+        self._conversation_history_enabled: bool = True
 
     @property
     def user_name(self) -> str:
@@ -209,9 +228,11 @@ class InteractionContextManager:
 
     def can_show_return_greeting(self) -> bool:
         """Return True if waking from inactivity may show a polite greeting bubble."""
-        if not self._return_greeting_enabled or self._preference == "quiet":
+        if not self._speech_bubbles_enabled or not self._return_greeting_enabled or self._preference == "quiet":
             return False
         if not self._buddy_visible or self._onboarding_active or self.is_interaction_busy():
+            return False
+        if self._dnd_enabled:
             return False
         if self.is_suppressed(InteractionCategory.USER_RETURNED.value) or self.is_suppressed(
             InteractionCategory.BUDDY_INITIATED.value
@@ -231,6 +252,11 @@ class InteractionContextManager:
         self._active_bubble_category = None
         self._active_bubble_expires_at = 0.0
 
+    def clear_recent_memory(self) -> None:
+        """Reset recent message/category anti-repeat caches cleanly on history reset."""
+        self._recent_messages.clear()
+        self._recent_categories.clear()
+
     def set_utility_notification_policy(
         self,
         *,
@@ -246,15 +272,87 @@ class InteractionContextManager:
         if focus_notifications_enabled is not None:
             self._focus_notifications_enabled = bool(focus_notifications_enabled)
 
+    def set_interaction_preferences(
+        self,
+        *,
+        proactive_enabled: bool | None = None,
+        cooldown_scale: float | None = None,
+        startup_greeting_enabled: bool | None = None,
+        speech_bubbles_enabled: bool | None = None,
+        affection_bubbles_enabled: bool | None = None,
+        suppress_proactive_during_focus: bool | None = None,
+        conversation_history_enabled: bool | None = None,
+    ) -> None:
+        """Apply Phase 09 interaction, bubble visibility, focus suppression, and history controls."""
+        if proactive_enabled is not None:
+            self._proactive_enabled = bool(proactive_enabled)
+        if cooldown_scale is not None:
+            self._cooldown_scale = max(0.5, min(2.0, float(cooldown_scale)))
+        if startup_greeting_enabled is not None:
+            self._startup_greeting_enabled = bool(startup_greeting_enabled)
+        if speech_bubbles_enabled is not None:
+            self._speech_bubbles_enabled = bool(speech_bubbles_enabled)
+        if affection_bubbles_enabled is not None:
+            self._affection_bubbles_enabled = bool(affection_bubbles_enabled)
+        if suppress_proactive_during_focus is not None:
+            self._suppress_proactive_during_focus = bool(suppress_proactive_during_focus)
+        if conversation_history_enabled is not None:
+            self._conversation_history_enabled = bool(conversation_history_enabled)
+
+    @property
+    def proactive_interactions_enabled(self) -> bool:
+        return self._proactive_enabled
+
+    @property
+    def cooldown_scale(self) -> float:
+        return self._cooldown_scale
+
+    @property
+    def startup_greeting_enabled(self) -> bool:
+        return self._startup_greeting_enabled
+
+    @property
+    def speech_bubbles_enabled(self) -> bool:
+        return self._speech_bubbles_enabled
+
+    @property
+    def affection_bubbles_enabled(self) -> bool:
+        return self._affection_bubbles_enabled
+
+    @property
+    def suppress_proactive_during_focus(self) -> bool:
+        return self._suppress_proactive_during_focus
+
+    @property
+    def conversation_history_enabled(self) -> bool:
+        return self._conversation_history_enabled
+
     @property
     def dnd_enabled(self) -> bool:
         """Return True when Do Not Disturb mode is active."""
         return self._dnd_enabled
 
     def allows_utility_bubble(self, category: InteractionCategory) -> bool:
-        """Determine whether utility category may show a speech bubble respecting DND & toggles."""
-        if self._dnd_enabled:
+        """Determine whether interaction/utility category may show a speech bubble."""
+        if not self._speech_bubbles_enabled:
             return False
+        if not self._affection_bubbles_enabled and category.value in _AFFECTION_CATEGORIES:
+            return False
+        if self._dnd_enabled:
+            if category in {
+                InteractionCategory.UTILITY_TIMER_DONE,
+                InteractionCategory.UTILITY_ALARM_DONE,
+                InteractionCategory.UTILITY_TIMER_START,
+                InteractionCategory.UTILITY_FOCUS_START,
+                InteractionCategory.UTILITY_FOCUS_DONE,
+                InteractionCategory.UTILITY_BREAK_START,
+                InteractionCategory.UTILITY_BREAK_DONE,
+                InteractionCategory.UTILITY_BREAK_REMINDER,
+                InteractionCategory.UTILITY_TASK_COMPLETE,
+                InteractionCategory.BUDDY_INITIATED,
+                InteractionCategory.GREETING,
+            }:
+                return False
         if category in {
             InteractionCategory.UTILITY_TIMER_DONE,
             InteractionCategory.UTILITY_ALARM_DONE,
@@ -309,10 +407,12 @@ class InteractionContextManager:
         policy = self.policy
 
         if category == InteractionCategory.BUDDY_INITIATED:
-            if not policy.proactive_enabled:
+            if not self._proactive_enabled or not policy.proactive_enabled:
                 return False, "proactive_disabled", 0.0
             if self._dnd_enabled:
                 return False, "dnd", 0.0
+            if self._suppress_proactive_during_focus and self._is_focus_active():
+                return False, "focus_active", 0.0
             if not self._buddy_visible or self._onboarding_active:
                 return False, "buddy_inactive", 0.0
             if self._user_activity_state == "extended_inactive":
@@ -323,15 +423,16 @@ class InteractionContextManager:
                 return False, "already_speaking", 0.0
             if self.is_suppressed(InteractionCategory.BUDDY_INITIATED.value):
                 return False, "suppressed", 0.0
+            effective_proactive_cooldown = max(15.0, policy.proactive_cooldown_seconds * self._cooldown_scale)
             last_pro = self._last_category_at.get(InteractionCategory.BUDDY_INITIATED.value)
             if last_pro is not None and not event.force:
-                remaining = (last_pro + policy.proactive_cooldown_seconds) - now
+                remaining = (last_pro + effective_proactive_cooldown) - now
                 if remaining > 0:
                     return False, "cooldown", remaining
             self._prune_hourly_window(now)
             if len(self._unsolicited_timestamps) >= policy.max_unsolicited_per_hour and not event.force:
-                return False, "rate_limited", policy.proactive_cooldown_seconds
-            return True, "", policy.proactive_cooldown_seconds
+                return False, "rate_limited", effective_proactive_cooldown
+            return True, "", effective_proactive_cooldown
 
         if category == InteractionCategory.ACTIVITY_SLEEP:
             if not self._buddy_visible or self._onboarding_active:
@@ -345,13 +446,13 @@ class InteractionContextManager:
                 return False, "buddy_inactive", 0.0
             return True, "", 0.0
 
+        effective_action_cooldown = max(0.2, policy.user_action_cooldown_seconds * self._cooldown_scale)
         if not event.force:
             last_ts = self._last_category_at.get(category.value)
-            cooldown = policy.user_action_cooldown_seconds
-            if last_ts is not None and (now - last_ts) < cooldown:
-                return False, "cooldown", max(0.0, cooldown - (now - last_ts))
+            if last_ts is not None and (now - last_ts) < effective_action_cooldown:
+                return False, "cooldown", max(0.0, effective_action_cooldown - (now - last_ts))
 
-        return True, "", policy.user_action_cooldown_seconds
+        return True, "", effective_action_cooldown
 
     def record_reaction(
         self,

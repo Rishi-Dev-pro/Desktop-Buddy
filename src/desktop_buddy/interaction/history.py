@@ -67,6 +67,19 @@ class ConversationHistoryStore:
         """Return the resolved path to conversation_history.json."""
         return self._history_path
 
+    @property
+    def retention_days(self) -> int:
+        """Return current local history retention window in days."""
+        return self._retention_days
+
+    def set_retention_days(self, retention_days: int) -> None:
+        """Update retention window (1..90 days) safely."""
+        self._retention_days = max(1, min(90, int(retention_days)))
+
+    def record_count(self, *, now_utc: datetime | None = None) -> int:
+        """Return count of non-expired stored interaction records."""
+        return len(self.load(now_utc=now_utc))
+
     def load(self, *, now_utc: datetime | None = None) -> list[InteractionRecord]:
         """Load non-expired history entries safely without crashing on corrupt JSON."""
         if not self._history_path.exists():

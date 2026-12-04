@@ -129,6 +129,18 @@ class SpeechBubble(QWidget):
         """Return True while an auto-hide timer is running."""
         return self._auto_hide_timer.isActive()
 
+    @property
+    def animations_enabled(self) -> bool:
+        """Return True when speech bubble fade animations are enabled."""
+        return self._enable_animations
+
+    def set_animations_enabled(self, enabled: bool) -> None:
+        """Enable or disable fade animations safely for reduced-visual-effects mode."""
+        self._enable_animations = bool(enabled)
+        if not self._enable_animations and self._fade_animation is not None:
+            self._fade_animation.stop()
+            self.setWindowOpacity(1.0)
+
     def set_always_on_top(self, enabled: bool) -> None:
         """Match BuddyWindow always-on-top state cleanly."""
         desired = bool(enabled)

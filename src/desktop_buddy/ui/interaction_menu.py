@@ -151,6 +151,12 @@ def _draw_menu_icon(kind: str) -> QIcon:
         p.setPen(QPen(QColor("#7C3AED"), 1.3))
         p.setBrush(QColor("#EDE9FE"))
         p.drawRoundedRect(QRectF(5.9, 2.2, 7.6, 9.6), 2.5, 2.5)
+    elif kind == "settings":
+        p.setPen(QPen(QColor("#4B5563"), 1.5))
+        p.setBrush(QColor("#E5E7EB"))
+        p.drawEllipse(QPointF(8.0, 8.0), 4.6, 4.6)
+        p.setBrush(QColor("#FFFDF9"))
+        p.drawEllipse(QPointF(8.0, 8.0), 1.9, 1.9)
     else:  # hello / greeting
         p.setPen(QPen(QColor("#059669"), 1.4))
         p.setBrush(QColor("#A7F3D0"))
@@ -180,6 +186,7 @@ class BuddyInteractionMenu(QWidget):
     interaction_requested = Signal(str, str)
     utility_requested = Signal(str)
     library_requested = Signal()
+    settings_requested = Signal()
     conversation_opened = Signal()
     menu_closed = Signal(bool)  # True if closed by action, False if dismissed/Esc
 
@@ -317,7 +324,7 @@ class BuddyInteractionMenu(QWidget):
             self._utility_buttons[key] = btn
             utility_grid.addWidget(btn, row, col)
 
-        chars_btn = QPushButton("Switch Buddy...", utility_strip)
+        chars_btn = QPushButton("Buddies...", utility_strip)
         chars_btn.setObjectName("menuUtility_characters")
         chars_btn.setProperty("role", "utilityAction")
         chars_btn.setAccessibleName("Open companion character library")
@@ -326,7 +333,18 @@ class BuddyInteractionMenu(QWidget):
         chars_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         chars_btn.clicked.connect(self._trigger_library)
         self._utility_buttons["characters"] = chars_btn
-        utility_grid.addWidget(chars_btn, 2, 0, 1, 2)
+        utility_grid.addWidget(chars_btn, 2, 0)
+
+        settings_btn = QPushButton("Settings...", utility_strip)
+        settings_btn.setObjectName("menuUtility_settings")
+        settings_btn.setProperty("role", "utilityAction")
+        settings_btn.setAccessibleName("Open Settings, Privacy & Data window")
+        settings_btn.setIcon(_draw_menu_icon("settings"))
+        settings_btn.setIconSize(QSize(16, 16))
+        settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        settings_btn.clicked.connect(self._trigger_settings)
+        self._utility_buttons["settings"] = settings_btn
+        utility_grid.addWidget(settings_btn, 2, 1)
 
         actions_layout.addWidget(utility_strip)
 
@@ -446,6 +464,11 @@ class BuddyInteractionMenu(QWidget):
         self._action_taken = True
         self.hide()
         self.library_requested.emit()
+
+    def _trigger_settings(self) -> None:
+        self._action_taken = True
+        self.hide()
+        self.settings_requested.emit()
 
     def _position_near_anchor(self) -> None:
         self.adjustSize()

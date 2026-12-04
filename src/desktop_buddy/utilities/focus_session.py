@@ -116,6 +116,15 @@ class FocusSessionManager(QObject):
         """Return total completed focus sessions in this session."""
         return self._completed_sessions
 
+    @property
+    def auto_continue_cycles(self) -> bool:
+        """Return whether continuous focus cycles are enabled."""
+        return self._auto_continue_cycles
+
+    def set_auto_continue_cycles(self, enabled: bool) -> None:
+        """Update auto-continue preference cleanly without interrupting an active round."""
+        self._auto_continue_cycles = bool(enabled)
+
     def remaining_seconds(self) -> float:
         """Return exact remaining seconds for active focus or break phase."""
         return self._timer.remaining_seconds()

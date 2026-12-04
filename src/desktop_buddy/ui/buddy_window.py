@@ -68,6 +68,7 @@ class BuddyWindow(QWidget):
         self._drag_offset: QPoint | None = None
         self._dragging: bool = False
         self._display_name: str = DEFAULT_BUDDY_DISPLAY_NAME
+        self._buddy_opacity: float = 1.0
 
         self.setObjectName("buddyWindow")
         self.setWindowTitle(APP_NAME)
@@ -105,6 +106,19 @@ class BuddyWindow(QWidget):
     def buddy_display_name(self) -> str:
         """Return the personalized display name used in tooltips and accessibility."""
         return self._display_name
+
+    @property
+    def buddy_opacity(self) -> float:
+        """Return validated floating window opacity in [0.60, 1.00]."""
+        return self._buddy_opacity
+
+    def set_buddy_opacity(self, opacity: float) -> None:
+        """Apply a safe floating opacity without risking an invisible buddy window."""
+        if isinstance(opacity, bool) or not isinstance(opacity, (int, float)):
+            return
+        clamped = max(0.60, min(1.00, float(opacity)))
+        self._buddy_opacity = clamped
+        self.setWindowOpacity(clamped)
 
     def set_display_name(self, name: str) -> None:
         """Set the buddy's display name while preserving the internal window title."""

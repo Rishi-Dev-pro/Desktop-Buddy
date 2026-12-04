@@ -21,6 +21,7 @@ from desktop_buddy.animation.animation_controller import AnimationController
 from desktop_buddy.animation.animation_state import AnimationState
 from desktop_buddy.characters.asset_loader import CharacterAssetLoader
 from desktop_buddy.characters.registry import CharacterRegistry
+from desktop_buddy.config.preferences import validate_settings_dict
 from desktop_buddy.config.settings import SettingsManager
 from desktop_buddy.core.constants import (
     APP_NAME,
@@ -98,6 +99,7 @@ class ApplicationContext:
     utility_settings: UtilitySettings | None = None
     character_registry: CharacterRegistry | None = None
     character_library: BuddyCharacterLibrary | None = None
+    settings_window: Any = None
 
     def needs_onboarding(self) -> bool:
         """Return True when first-time onboarding has not yet been completed."""
@@ -210,6 +212,19 @@ class ApplicationContext:
             self.utility_panel.dismiss()
         self.character_library.open_for_anchor(self.buddy_window.geometry())
 
+    def open_settings_dialog(self, tab_key: str = "general") -> None:
+        """Open or focus the unified Companion Settings, Privacy & Data window."""
+        if self.settings_window is None:
+            return
+        self._mark_direct_buddy_activity()
+        if self.interaction_menu is not None and self.interaction_menu.isVisible():
+            self.interaction_menu.dismiss()
+        if self.utility_panel is not None and self.utility_panel.isVisible():
+            self.utility_panel.dismiss()
+        if self.character_library is not None and self.character_library.isVisible():
+            self.character_library.dismiss()
+        self.settings_window.open_tab(tab_key)
+
     def switch_character(
         self,
         character_id: str,
@@ -242,7 +257,9 @@ class ApplicationContext:
         if not self.buddy_window.isVisible():
             self.animation_controller.pause()
 
-        self.buddy_window.apply_character_scale(new_manifest.default_scale)
+        user_scale = float(self.settings.get("buddy_size_scale", 1.0) or 1.0)
+        combined_scale = max(0.50, min(2.00, new_manifest.default_scale * user_scale))
+        self.buddy_window.apply_character_scale(combined_scale)
         self.buddy_window.ensure_within_screens()
 
         current_name = self.buddy_window.buddy_display_name
@@ -350,6 +367,12 @@ class ApplicationContext:
         except OSError as exc:
             self.logger.warning("Failed to persist utility settings (%s).", type(exc).__name__)
 
+        self._apply_utility_runtime(parsed)
+        if self.settings_window is not None:
+            self.settings_window.sync_from_settings(self.settings)
+        return parsed
+
+    def _apply_utility_runtime(self, parsed: UtilitySettings) -> None:
         if self.interaction_controller is not None:
             self.interaction_controller.context.set_utility_notification_policy(
                 dnd_enabled=parsed.dnd_enabled,
@@ -360,7 +383,6 @@ class ApplicationContext:
             self.break_reminder.apply_settings(parsed)
         if self.utility_panel is not None:
             self.utility_panel.sync_settings(parsed)
-        return parsed
 
     def trigger_user_interaction(
         self,
@@ -395,10 +417,16 @@ class ApplicationContext:
             )
 
     def trigger_startup_greeting(self) -> None:
-        """Schedule a friendly greeting for returning users unless set to quiet mode."""
+        """Schedule a friendly greeting for returning users unless quiet/disabled/DND."""
         if self.interaction_controller is None or not self.buddy_window.isVisible():
             return
-        if self.interaction_controller.context.interaction_preference == "quiet":
+        ctx = self.interaction_controller.context
+        if (
+            ctx.interaction_preference == "quiet"
+            or not ctx.startup_greeting_enabled
+            or not ctx.speech_bubbles_enabled
+            or ctx.dnd_enabled
+        ):
             return
         self.interaction_controller.schedule_welcome_greeting(250)
 
@@ -447,6 +475,12 @@ class ApplicationContext:
         except OSError as exc:
             self.logger.warning("Failed to persist activity settings (%s).", type(exc).__name__)
 
+        self._apply_activity_runtime(parsed)
+        if self.settings_window is not None:
+            self.settings_window.sync_from_settings(self.settings)
+        return parsed
+
+    def _apply_activity_runtime(self, parsed: ActivitySettings) -> None:
         if self.interaction_controller is not None:
             self.interaction_controller.context.set_return_greeting_policy(
                 enabled=parsed.return_greeting_enabled,
@@ -459,7 +493,101 @@ class ApplicationContext:
             self.activity_monitor.set_enabled(parsed.enabled)
             if parsed.enabled and self.buddy_window.isVisible():
                 self.activity_monitor.start()
-        return parsed
+
+    def apply_settings_updates(
+        self,
+        updates: Mapping[str, Any],
+        *,
+        persist: bool = True,
+    ) -> dict[str, Any]:
+        """Validate, persist atomically, and live-apply Phase 09 settings across controllers."""
+        merged = dict(self.settings)
+        merged.update(dict(updates))
+        validated = validate_settings_dict(merged, app_logger=self.logger)
+
+        if persist:
+            try:
+                validated = self.settings_manager.update(validated, validate=True)
+            except OSError as exc:
+                self.logger.warning("Failed to persist settings updates (%s).", type(exc).__name__)
+
+        self.settings.clear()
+        self.settings.update(validated)
+
+        # General & window z-order / display name
+        display_name = str(validated.get("character_display_name", DEFAULT_BUDDY_DISPLAY_NAME))
+        self.buddy_window.set_display_name(display_name)
+        always_on_top = bool(validated.get("always_on_top", True))
+        self.buddy_window.set_always_on_top(always_on_top)
+        if self.speech_bubble is not None:
+            self.speech_bubble.set_always_on_top(always_on_top)
+            self.speech_bubble.set_animations_enabled(not bool(validated.get("reduced_visual_effects", False)))
+            if not bool(validated.get("speech_bubbles_enabled", True)) and self.speech_bubble.isVisible():
+                self.speech_bubble.hide_bubble(animated=False)
+        if self.interaction_menu is not None:
+            self.interaction_menu.set_always_on_top(always_on_top)
+            self.interaction_menu.set_buddy_display_name(display_name)
+        if self.utility_panel is not None:
+            self.utility_panel.set_always_on_top(always_on_top)
+            self.utility_panel.set_buddy_display_name(display_name)
+        if self.character_library is not None:
+            self.character_library.set_always_on_top(always_on_top)
+
+        # Appearance (preserve selected character ratio & aspect ratio)
+        manifest = self.animation_controller.manifest
+        char_scale = manifest.default_scale if manifest is not None else 1.0
+        combined_scale = max(0.50, min(2.00, char_scale * float(validated["buddy_size_scale"])))
+        self.buddy_window.apply_character_scale(combined_scale)
+        self.buddy_window.ensure_within_screens()
+        self.buddy_window.set_buddy_opacity(float(validated["buddy_opacity"]))
+        self.animation_controller.set_speed(float(validated["animation_speed"]))
+        self._reposition_active_popups()
+
+        # Interaction & Privacy
+        if self.interaction_controller is not None:
+            self.interaction_controller.context.set_interaction_preferences(
+                proactive_enabled=bool(validated["proactive_interactions_enabled"]),
+                cooldown_scale=float(validated["interaction_cooldown_scale"]),
+                startup_greeting_enabled=bool(validated["startup_greeting_enabled"]),
+                speech_bubbles_enabled=bool(validated["speech_bubbles_enabled"]),
+                affection_bubbles_enabled=bool(validated["affection_bubbles_enabled"]),
+                suppress_proactive_during_focus=bool(validated["suppress_proactive_during_focus"]),
+                conversation_history_enabled=bool(validated["conversation_history_enabled"]),
+            )
+            if self.interaction_controller.history_store is not None:
+                self.interaction_controller.history_store.set_retention_days(
+                    int(validated["conversation_history_retention_days"])
+                )
+            self.interaction_controller.update_user_preferences(
+                user_name=str(validated["user_name"]),
+                buddy_display_name=display_name,
+                interaction_preference=str(validated["interaction_preference"]),
+            )
+            self.interaction_controller.refresh_proactive_schedule()
+
+        # Focus defaults (never interrupts an active focus round)
+        if self.focus_manager is not None:
+            self.focus_manager.set_auto_continue_cycles(bool(validated["focus_auto_continue_cycles"]))
+
+        # Activity & Utility settings
+        act_parsed = parse_activity_settings(validated, app_logger=self.logger)
+        self._apply_activity_runtime(act_parsed)
+
+        util_parsed = parse_utility_settings(validated, app_logger=self.logger)
+        self.utility_settings = util_parsed
+        self._apply_utility_runtime(util_parsed)
+
+        if self.settings_window is not None:
+            self.settings_window.sync_from_settings(validated)
+        return validated
+
+    def clear_conversation_history(self) -> None:
+        """Clear persisted local conversation history cleanly."""
+        if self.interaction_controller is not None:
+            self.interaction_controller.clear_conversation_history()
+        else:
+            ConversationHistoryStore(app_data_dir=self.app_data_dir).clear()
+        self.logger.info("Cleared local conversation history at user request.")
 
     def _reposition_active_bubble(self) -> None:
         if self.speech_bubble is not None and self.speech_bubble.isVisible():
@@ -515,6 +643,8 @@ class ApplicationContext:
         if self.character_library is not None:
             self.character_library.shutdown()
             self.character_library.close()
+        if self.settings_window is not None:
+            self.settings_window.close()
         if self.interaction_menu is not None:
             self.interaction_menu.close()
         if self.speech_bubble is not None:
@@ -734,8 +864,13 @@ def initialize_application(
     )
     profile = load_onboarding_profile(settings)
     buddy_window.set_display_name(profile.character_display_name)
+    user_scale = float(settings.get("buddy_size_scale", 1.0) or 1.0)
     if manifest is not None:
-        buddy_window.apply_character_scale(manifest.default_scale)
+        buddy_window.apply_character_scale(max(0.50, min(2.00, manifest.default_scale * user_scale)))
+    else:
+        buddy_window.apply_character_scale(max(0.50, min(2.00, user_scale)))
+    buddy_window.set_buddy_opacity(float(settings.get("buddy_opacity", 1.0) or 1.0))
+    animation_controller.set_speed(float(settings.get("animation_speed", 1.0) or 1.0))
 
     resolved_x, resolved_y, screen_name = buddy_window.apply_position(settings.get("buddy_position"))
     app_logger.info(
@@ -758,16 +893,24 @@ def initialize_application(
             target_character_id,
         )
 
+    utility_timer = CountdownTimer()
+    alarm_scheduler = AlarmScheduler()
+    focus_manager = FocusSessionManager()
+    focus_manager.set_auto_continue_cycles(bool(settings.get("focus_auto_continue_cycles", False)))
     personality_profile = load_personality_profile(
         target_character_id,
         display_name=profile.character_display_name,
         manifest=manifest,
     )
-    history_store = ConversationHistoryStore(app_data_dir=resolved_data_dir)
+    history_store = ConversationHistoryStore(
+        app_data_dir=resolved_data_dir,
+        retention_days=int(settings.get("conversation_history_retention_days", 14) or 14),
+    )
     interaction_context = InteractionContextManager(
         user_name=profile.user_name,
         buddy_display_name=profile.character_display_name,
         interaction_preference=profile.interaction_preference,
+        is_focus_active_fn=lambda: focus_manager.is_in_focus_work,
     )
     interaction_context.set_runtime_flags(
         buddy_visible=False,
@@ -783,6 +926,15 @@ def initialize_application(
         dnd_enabled=utility_settings.dnd_enabled,
         timer_notifications_enabled=utility_settings.timer_notifications_enabled,
         focus_notifications_enabled=utility_settings.focus_notifications_enabled,
+    )
+    interaction_context.set_interaction_preferences(
+        proactive_enabled=bool(settings.get("proactive_interactions_enabled", True)),
+        cooldown_scale=float(settings.get("interaction_cooldown_scale", 1.0) or 1.0),
+        startup_greeting_enabled=bool(settings.get("startup_greeting_enabled", True)),
+        speech_bubbles_enabled=bool(settings.get("speech_bubbles_enabled", True)),
+        affection_bubbles_enabled=bool(settings.get("affection_bubbles_enabled", True)),
+        suppress_proactive_during_focus=bool(settings.get("suppress_proactive_during_focus", True)),
+        conversation_history_enabled=bool(settings.get("conversation_history_enabled", True)),
     )
     interaction_controller = InteractionController(
         animation_controller,
@@ -800,9 +952,6 @@ def initialize_application(
         activity_settings,
         is_interaction_busy_fn=interaction_controller.is_busy_with_user,
     )
-    utility_timer = CountdownTimer()
-    alarm_scheduler = AlarmScheduler()
-    focus_manager = FocusSessionManager()
     break_reminder = BreakReminderManager(
         utility_settings,
         is_focus_active_fn=lambda: focus_manager.is_in_focus_work,
@@ -812,6 +961,7 @@ def initialize_application(
     speech_bubble = SpeechBubble(
         always_on_top=always_on_top,
         screens_provider=screens_provider,
+        enable_animations=not bool(settings.get("reduced_visual_effects", False)),
     )
     interaction_menu = BuddyInteractionMenu(
         buddy_display_name=profile.character_display_name,
@@ -874,6 +1024,7 @@ def initialize_application(
     interaction_menu.interaction_requested.connect(context.trigger_user_interaction)
     interaction_menu.utility_requested.connect(context.open_utility_panel)
     interaction_menu.library_requested.connect(context.open_character_library)
+    interaction_menu.settings_requested.connect(context.open_settings_dialog)
     interaction_menu.conversation_opened.connect(interaction_controller.start_conversation)
     interaction_menu.menu_closed.connect(context._on_interaction_menu_closed)
     utility_panel.utility_settings_updated.connect(context.update_utility_settings)
