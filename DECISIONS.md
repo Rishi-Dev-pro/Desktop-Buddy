@@ -177,3 +177,7 @@ This document records key technical decisions across Desktop Buddy phases.
 ## ADR-025: Keeping Open Diagnostic Logs Out of Personal Backups and Live Windows Resets (Phase 09)
 - **Decision:** Exclude `logs/`, `.tmp`, `.bak`, and `.corrupt` files from backup archives and preserve `logs/` during live `reset_all_application_data()` resets unless explicitly targeted outside an open session, while keeping private task titles and chat text out of logs.
 - **Rationale:** Prevents Windows sharing-violation lock errors against `RotatingFileHandler` while the application runs, keeps personal backups small and private, and preserves crash diagnostics across user troubleshooting resets.
+
+## ADR-026: Floodfill & Premultiplied Alpha Extraction for Black-Backdrop Raster Sprite Sheets (`cutie gadhi`)
+- **Decision:** Extract `cutie_gadhi` sprites from `assets/source_art/cutie_gadhi/cutie_gadhi_sprite_sheet.jpg` (`1024x1012` JPEG on solid black) using border-seeded floodfill, 1–2px black-matte decontamination, and `Format_ARGB32_Premultiplied` downscaling (`scripts/generate_cutie_gadhi_assets.py`), keeping the raw sheet outside runtime `assets/characters/` discovery.
+- **Rationale:** Naive global color keying punches holes in shiny black bead eyes and dark crochet crevices, while scaling un-premultiplied RGBA leaves gray/dark halos on bright desktop wallpapers; exterior floodfill plus premultiplied downscaling preserves handmade yarn textures cleanly across light and dark backgrounds with zero added runtime dependencies.

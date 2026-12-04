@@ -80,12 +80,13 @@ Tests run Qt in `offscreen` mode and use isolated `tmp_path` directories so the 
 
 ## Character Collection & Custom Packs
 
-Desktop Buddy ships with four built-in companions sharing one lightweight animation & personality engine:
+Desktop Buddy ships with five built-in companions sharing one lightweight animation & personality engine:
 
 - **Mochi** (`default_buddy`): Warm, playful little desktop cat (default buddy, balanced `1.0` scale).
 - **Byte** (`byte`): Clever retro robot with crisp focus-sprint replies (`1.0` scale, includes `watching`).
 - **Bubbles** (`bubbles`): Cheerful glossy aqua slime (`0.95` scale, includes `hugging`).
 - **Boo** (`boo`): Gentle, quiet moonlight ghost for calm company (`0.95` scale, includes `listening`).
+- **cutie gadhi** (`cutie_gadhi`): Gentle handmade crocheted pink octopus companion (`1.0` scale, all 12 canonical animation states extracted cleanly from `assets/source_art/cutie_gadhi/cutie_gadhi_sprite_sheet.jpg`).
 
 Click your buddy and select **Switch Buddy...** (or pick directly during onboarding) to preview animations, switch buddies at runtime without losing your saved nickname or active utilities, or import custom `.zip` character packs into `%LOCALAPPDATA%\DesktopBuddy\characters\<character_id>\`.
 

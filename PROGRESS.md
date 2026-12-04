@@ -118,6 +118,16 @@
   - Implemented confirmation-guarded `clear_conversation_history_data`, `clear_tasks_data`, `remove_all_custom_characters` (switching active custom buddy safely back to **Mochi** first), `reset_settings_to_defaults`, and `reset_all_application_data` with rollback snapshot recovery, zero deletion outside `app_data_dir`, and built-in character/log protection.
 - [x] Added Phase 09 test suites (`tests/test_settings_persistence_and_migration.py`, `tests/test_backup_restore_and_reset.py`, `tests/test_settings_ui_and_runtime.py`).
 
+### Special Character Integration — cutie gadhi
+- [x] **Original Reference Preservation & Extraction Pipeline (`assets/source_art/cutie_gadhi/`, `scripts/generate_cutie_gadhi_assets.py`):**
+  - Stored untouched copy of uploaded 4×4 source sprite sheet (`cutie_gadhi_sprite_sheet.jpg`, `1024x1012` JPEG) outside runtime character discovery (`assets/source_art/cutie_gadhi/`).
+  - Built deterministic PySide6 extraction pipeline performing black-gutter grid slicing, exterior floodfill background removal (keeping interior shiny black bead eyes and recessed yarn stitches 100% opaque), 1–2px black-matte color decontamination, premultiplied ARGB32 scaling (`0.84x`) onto aligned `256x256` RGBA PNGs (`preview.png` + 50 frames across all 12 canonical states: 6 in `idle`, 4 each in `happy`, `excited`, `sad`, `thinking`, `sleeping`, `talking`, `typing`, `watching`, `listening`, `hugging`, and subtle hop `walking` motion).
+- [x] **Character Registry, Personality & Onboarding Fit (`assets/characters/cutie_gadhi/`, `characters/registry.py`, `personality/`, `onboarding/`):**
+  - Registered `cutie_gadhi` (`display_name`: `cutie gadhi`) as the 5th built-in companion in `BUILTIN_ORDER`.
+  - Authored distinct `CUTIE_GADHI_PERSONALITY_PROFILE` (`proactive_frequency_multiplier=0.85`, gentle/affectionate/shy/curious/ comfort-oriented lines across all 22 categories and 4 `CUTIE_GADHI_CONVERSATION_CHOICES`).
+  - Updated `ChooseBuddyScreen` (`QScrollArea` + `84px` compact card height) and `OnboardingWindow` (`560x660`) so all 5 built-in buddy cards render without clipping or scrolling.
+- [x] Added regression & alpha-integrity tests (`tests/test_cutie_gadhi_character.py`, `tests/test_cutie_gadhi_animations.py`, `tests/test_cutie_gadhi_integration.py`) and updated 5-companion expectations in `tests/test_characters_collection.py` and `tests/test_character_switching_and_ui.py`.
+
 ## Pending Tasks
 
 - [ ] Phase 10+: Windows OS startup integration (`start_with_windows` Registry wiring), System Tray integration, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 09).
@@ -125,16 +135,17 @@
 ## Automated Test Results
 
 - `python -m compileall -q src tests scripts`: **passed**.
-- `python -m pytest`: **139 passed in 24.34s** (Phases 01–08: 121 passed; Phase 09: `test_settings_persistence_and_migration.py`: 6, `test_backup_restore_and_reset.py`: 9, `test_settings_ui_and_runtime.py`: 3) in Qt `offscreen` mode using isolated `tmp_path` directories.
+- `python -m pytest`: **146 passed in 42.57s** (Phases 01–09 + `cutie gadhi` character, animation, personality, onboarding, switching, and backup suites) in Qt `offscreen` mode using isolated `tmp_path` directories.
 - `%LOCALAPPDATA%/DesktopBuddy` remained untouched during all automated tests.
 
 ## Live Windows Verification Results & Limitations
 
-- Verified Phases 03–09 runtime under live Windows QPA (`windows`) on `\\.\DISPLAY1` (`1536x816` available work area, `1.25` DPR):
+- Verified Phases 03–09 and **cutie gadhi** under live Windows QPA (`windows`) using isolated temp `LOCALAPPDATA` directories:
   - Phase 06 live `get_os_idle_seconds()` benchmark: 1,000 `poll_once()` queries measured `20.568 ms` total (`20.57 us` per poll = ~0.001% CPU at 0.5 Hz, `1,646 bytes` peak traced allocation).
   - Phase 07 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `initialize_application` completed in `227.63 ms`, process working set `70.92 MB -> 85.24 MB` after all 4 utility tabs rendered, 500 checks in `1.917 ms`.
   - Phase 08 live QPA verification: `initialize_application` `202.46 ms`, avg preview `53.53 ms`, avg switch `168.46 ms`, custom ZIP import `256.20 ms`, working set `88.04 MB -> 98.44 MB`.
   - Phase 09 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `initialize_application` `427.42 ms`, `BuddySettingsWindow` open & sync `99.06 ms`, backup archive creation `40.86 ms`, verified restore with custom buddy & tasks `515.57 ms`, process working set `81.6 MB -> 98.46 MB` across all 7 tabs, live scaling (`1.25x`), speed (`1.30x`), opacity (`0.80`), DND instant bubble suppression, activity monitor toggle, backup rejection/restore, and full reset; standalone `python -m desktop_buddy.main` restarted into restored state and exited cleanly (`rc == 0`, empty stderr, zero leaked task titles in logs) on `WM_CLOSE`; screenshots of all 7 tabs, menu, and scaled buddy passed visual inspection.
+  - Special character (`cutie gadhi`) live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `load_manifest("cutie_gadhi")` `86.77 ms`, decode all 12 animation clips (50 frames) `139.27 ms`, runtime `CharacterLibrary` switch `332.34 ms`; visual inspection confirmed clean light (`#FFFDF9`) and dark (`#1E1B2E`) edges, intact bead eyes/sparks/keyboard, unclipped 5-buddy Onboarding Screen 3 (`560x660`), Character Library card/preview (`"cutie gadhi"`), and speech bubble anchoring.
 - **Remaining Limitations:**
   - Single physical monitor (`\\.\DISPLAY1`) and non-interactive OS session (`GetForegroundWindow() == 0`); OS native `QFileDialog` save/open picker dialogs, `QDesktopServices.openUrl` Windows Explorer shell invocation, and multi-monitor dragging across mixed DPI monitors were exercised via controlled callbacks/hooks and should be spot-checked manually on a live unlocked Windows desktop.
 
