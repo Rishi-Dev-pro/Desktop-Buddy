@@ -29,6 +29,12 @@ BUDDY_EDGE_MARGIN: int = 24
 BUDDY_DRAG_THRESHOLD: int = 4
 DEFAULT_CHARACTER_ID: str = "default_buddy"
 
+USER_NAME_MAX_LENGTH: int = 32
+BUDDY_NAME_MAX_LENGTH: int = 32
+DEFAULT_BUDDY_DISPLAY_NAME: str = "Mochi"
+INTERACTION_PREFERENCES: tuple[str, ...] = ("quiet", "balanced", "very_interactive")
+DEFAULT_INTERACTION_PREFERENCE: str = "balanced"
+
 DEFAULT_SETTINGS: dict[str, Any] = {
     "schema_version": 1,
     "log_level": "INFO",
@@ -37,6 +43,12 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "always_on_top": True,
     "buddy_visible": True,
     "buddy_position": None,
+    "onboarding_completed": False,
+    "user_name": "",
+    "character_id": DEFAULT_CHARACTER_ID,
+    "character_display_name": DEFAULT_BUDDY_DISPLAY_NAME,
+    "start_with_windows": False,
+    "interaction_preference": DEFAULT_INTERACTION_PREFERENCE,
 }
 
 
