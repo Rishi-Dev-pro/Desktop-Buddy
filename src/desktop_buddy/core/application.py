@@ -275,6 +275,10 @@ class ApplicationContext:
                 )
             )
 
+    def _on_speech_bubble_cleared(self) -> None:
+        if self.interaction_controller is not None:
+            self.interaction_controller.context.clear_active_bubble()
+
     def _cleanup_interaction_ui(self) -> None:
         if self.activity_monitor is not None:
             self.activity_monitor.shutdown()
@@ -574,6 +578,7 @@ def initialize_application(
         lambda: speech_bubble.hide_bubble(animated=False)
     )
     speech_bubble.dismissed.connect(context._on_speech_bubble_dismissed)
+    speech_bubble.cleared.connect(context._on_speech_bubble_cleared)
 
     activity_monitor.activity_sampled.connect(activity_state_manager.process_idle_sample)
     activity_state_manager.activity_state_changed.connect(

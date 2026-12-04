@@ -50,6 +50,7 @@ class SpeechBubble(QWidget):
 
     dismissed = Signal(str)
     expired = Signal()
+    cleared = Signal()
 
     def __init__(
         self,
@@ -205,6 +206,7 @@ class SpeechBubble(QWidget):
             self.hide()
             self.setWindowOpacity(1.0)
             self._active_category = ""
+            self.cleared.emit()
             return
 
         anim = QPropertyAnimation(self, b"windowOpacity", self)
@@ -220,6 +222,7 @@ class SpeechBubble(QWidget):
         self.hide()
         self.setWindowOpacity(1.0)
         self._active_category = ""
+        self.cleared.emit()
 
     def _on_auto_hide_timeout(self) -> None:
         self.hide_bubble(animated=True)

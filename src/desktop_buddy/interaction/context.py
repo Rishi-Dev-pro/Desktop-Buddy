@@ -223,6 +223,11 @@ class InteractionContextManager:
         """Record timestamp of an emitted wake-up greeting bubble."""
         self._last_return_greeting_at = self._monotonic()
 
+    def clear_active_bubble(self) -> None:
+        """Clear active speaking indicator without applying dismissal suppression."""
+        self._active_bubble_category = None
+        self._active_bubble_expires_at = 0.0
+
     def is_speaking(self) -> bool:
         """Return True while a speech bubble is actively being shown."""
         return self.active_bubble_category is not None
