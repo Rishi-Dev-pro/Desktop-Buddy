@@ -1,9 +1,14 @@
-"""Character loading, validation, caching, and discovery package."""
+"""Character loading, validation, caching, registry, and secure ZIP import package."""
 
 from desktop_buddy.characters.asset_loader import (
     CharacterAssetLoader,
     inspect_media_file,
     sniff_image_format,
+)
+from desktop_buddy.characters.importer import (
+    CharacterImportCanceled,
+    CharacterImportError,
+    import_character_zip,
 )
 from desktop_buddy.characters.manifest import load_character_manifest, parse_character_manifest
 from desktop_buddy.characters.models import (
@@ -28,6 +33,8 @@ from desktop_buddy.characters.registry import (
 __all__ = [
     "BUILTIN_ORDER",
     "CharacterAssetLoader",
+    "CharacterImportCanceled",
+    "CharacterImportError",
     "CharacterManifest",
     "CharacterRegistry",
     "CharacterSummary",
@@ -38,6 +45,7 @@ __all__ = [
     "find_character_manifest_path",
     "get_characters_dir",
     "get_custom_characters_dir",
+    "import_character_zip",
     "inspect_media_file",
     "load_character_by_id",
     "load_character_manifest",
