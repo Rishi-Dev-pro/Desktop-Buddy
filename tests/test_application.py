@@ -190,3 +190,78 @@ def test_application_context_show_hide_toggle_and_always_on_top(tmp_path: Path) 
         context.buddy_window.close()
         context.main_window.close()
         shutdown_logging()
+
+
+def test_phase_01_settings_file_remains_compatible_without_overwriting_user_keys(
+    tmp_path: Path,
+) -> None:
+    """Pre-existing Phase 01 settings.json files migrate cleanly in memory without overwriting."""
+    import json
+
+    config_file = tmp_path / "settings.json"
+    phase_01_raw = json.dumps(
+        {
+            "schema_version": 1,
+            "log_level": "DEBUG",
+            "window_width": 500,
+            "window_height": 340,
+        },
+        indent=2,
+    ) + "\n"
+    config_file.write_text(phase_01_raw, encoding="utf-8")
+
+    context = initialize_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
+    try:
+        assert context.settings["log_level"] == "DEBUG"
+        assert context.settings["window_width"] == 500
+        assert context.settings["always_on_top"] is True
+        assert context.settings["buddy_visible"] is True
+        assert context.buddy_window.always_on_top is True
+        assert config_file.read_text(encoding="utf-8") == phase_01_raw
+    finally:
+        context.buddy_window.close()
+        context.main_window.close()
+        shutdown_logging()
+
+
+def test_run_application_restores_visibility_if_saved_false_and_handles_invalid_always_on_top(
+    tmp_path: Path,
+) -> None:
+    """Restarting recovers from saved buddy_visible=False and invalid always_on_top."""
+    SettingsManager(app_data_dir=tmp_path).save(
+        {"buddy_visible": False, "always_on_top": "invalid-string"}
+    )
+    probe_app = initialize_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
+    qt_app = probe_app.qt_app
+    probe_app.buddy_window.close()
+    probe_app.main_window.close()
+    shutdown_logging()
+
+    QTimer.singleShot(0, qt_app.quit)
+    exit_code = run_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
+
+    assert exit_code == 0
+    reloaded = SettingsManager(app_data_dir=tmp_path).load()
+    assert reloaded["buddy_visible"] is True
+    assert reloaded["buddy_position"] is not None
+
+    log_text = (tmp_path / "logs" / "desktop_buddy.log").read_text(encoding="utf-8")
+    assert "Invalid boolean setting for always_on_top" in log_text
+    assert "showing buddy window on startup" in log_text
+
+
+def test_close_buddy_when_hidden_quits_cleanly(tmp_path: Path) -> None:
+    """Closing a hidden buddy via ApplicationContext.close_buddy quits the event loop."""
+    context = initialize_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
+    try:
+        context.show_buddy()
+        context.hide_buddy()
+        assert context.buddy_window.isVisible() is False
+
+        QTimer.singleShot(20, context.close_buddy)
+        QTimer.singleShot(500, lambda: context.qt_app.exit(99))
+        exit_code = context.qt_app.exec()
+        assert exit_code == 0
+    finally:
+        context.main_window.close()
+        shutdown_logging()

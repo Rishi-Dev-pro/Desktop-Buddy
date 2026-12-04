@@ -247,3 +247,82 @@ def test_simple_click_without_drag_does_not_emit_position_changed() -> None:
         assert emitted_positions == []
     finally:
         window.close()
+
+
+def test_buddy_window_drag_clamps_within_screens_and_ignores_right_click() -> None:
+    """Dragging cannot leave available screens and non-left clicks do not drag."""
+    _ensure_qt_app()
+    screens = [
+        ScreenBounds(
+            name="LEFT",
+            geometry=QRect(-1280, 0, 1280, 720),
+            available_geometry=QRect(-1280, 0, 1280, 680),
+            is_primary=False,
+        ),
+        ScreenBounds(
+            name="PRIMARY",
+            geometry=QRect(0, 0, 1280, 720),
+            available_geometry=QRect(0, 0, 1280, 680),
+            is_primary=True,
+        ),
+    ]
+    window = BuddyWindow(screens_provider=lambda: screens)
+    try:
+        window.move(100, 100)
+        window.show_buddy()
+
+        # Right-click press + move must not initiate dragging.
+        window.mousePressEvent(
+            _make_mouse_event(
+                QEvent.Type.MouseButtonPress,
+                QPoint(40, 40),
+                QPoint(140, 140),
+                Qt.MouseButton.RightButton,
+                Qt.MouseButton.RightButton,
+            )
+        )
+        window.mouseMoveEvent(
+            _make_mouse_event(
+                QEvent.Type.MouseMove,
+                QPoint(40, 40),
+                QPoint(300, 300),
+                Qt.MouseButton.NoButton,
+                Qt.MouseButton.RightButton,
+            )
+        )
+        assert window.is_dragging is False
+        assert window.pos() == QPoint(100, 100)
+
+        # Left-click drag far past the negative left monitor edge clamps cleanly to -1280.
+        window.mousePressEvent(
+            _make_mouse_event(
+                QEvent.Type.MouseButtonPress,
+                QPoint(40, 40),
+                QPoint(140, 140),
+                Qt.MouseButton.LeftButton,
+                Qt.MouseButton.LeftButton,
+            )
+        )
+        window.mouseMoveEvent(
+            _make_mouse_event(
+                QEvent.Type.MouseMove,
+                QPoint(40, 40),
+                QPoint(-1900, 140),
+                Qt.MouseButton.NoButton,
+                Qt.MouseButton.LeftButton,
+            )
+        )
+        assert window.pos() == QPoint(-1280, 100)
+
+        window.mouseReleaseEvent(
+            _make_mouse_event(
+                QEvent.Type.MouseButtonRelease,
+                QPoint(40, 40),
+                QPoint(-1900, 140),
+                Qt.MouseButton.LeftButton,
+                Qt.MouseButton.NoButton,
+            )
+        )
+        assert window.current_screen_name() == "LEFT"
+    finally:
+        window.close()

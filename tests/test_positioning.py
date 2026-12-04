@@ -133,3 +133,39 @@ def test_drag_clamping_allows_seamless_seam_crossing_and_blocks_offscreen() -> N
     # Dragging past leftmost monitor clamps to -1920.
     left_x, left_y = clamp_drag_position(-2100, 200, size, screens)
     assert (left_x, left_y) == (-1920, 200)
+
+
+def test_l_shaped_dual_monitors_block_dead_corner_and_small_screen_clamps() -> None:
+    """Uneven dual monitor heights avoid dangling into dead space and tiny screens clamp safely."""
+    uneven_screens = _dual_screens_with_negative_left()
+    size = QSize(160, 160)
+
+    # LEFT ends at y=1040 while PRIMARY goes to y=1392. Straddling x=-80 at y=980 places part of
+    # the 160px-tall buddy into dead space below LEFT (y=1040..1140) -> clamped back inside.
+    clamped_x, clamped_y = clamp_drag_position(-80, 980, size, uneven_screens)
+    assert clamped_y <= 1040 - 160 or clamped_x >= 0
+
+    tiny_screen = [
+        ScreenBounds(
+            name="TINY",
+            geometry=QRect(50, 60, 100, 100),
+            available_geometry=QRect(50, 60, 100, 100),
+            is_primary=True,
+        )
+    ]
+    tx, ty, tname = calculate_default_position(tiny_screen, size)
+    assert (tx, ty, tname) == (50, 60, "TINY")
+
+
+def test_get_qt_screen_bounds_reads_active_qt_screens() -> None:
+    """Qt screen adapter reads at least one valid screen when QApplication is active."""
+    from PySide6.QtWidgets import QApplication
+    from desktop_buddy.ui.positioning import get_qt_screen_bounds
+
+    if QApplication.instance() is None:
+        QApplication([])
+
+    screens = get_qt_screen_bounds()
+    assert len(screens) >= 1
+    assert all(screen.available_geometry.width() > 0 for screen in screens)
+    assert any(screen.is_primary for screen in screens)
