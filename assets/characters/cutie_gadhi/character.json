@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "character_id": "cutie_gadhi",
+  "display_name": "cutie gadhi",
+  "description": "Gentle handmade crocheted pink octopus companion with cozy expressions and soft yarn charm.",
+  "tagline": "Gentle handmade crocheted pink octopus companion.",
+  "author": "Desktop Buddy",
+  "art_style": "crocheted_plush_sprite",
+  "asset_version": "0.1.0",
+  "canvas_width": 256,
+  "canvas_height": 256,
+  "default_scale": 1.0,
+  "default_animation": "idle",
+  "preview": "preview.png",
+  "personality_profile": "cutie_gadhi",
+  "state_fallbacks": {},
+  "supported_states": [
+    "idle",
+    "happy",
+    "excited",
+    "sad",
+    "thinking",
+    "sleeping",
+    "talking",
+    "typing",
+    "watching",
+    "listening",
+    "hugging",
+    "walking"
+  ],
+  "animations": {
+    "idle": {
+      "frames": [
+        "idle/frame_001.png",
+        "idle/frame_002.png",
+        "idle/frame_003.png",
+        "idle/frame_004.png",
+        "idle/frame_005.png",
+        "idle/frame_006.png"
+      ],
+      "frame_duration_ms": 280,
+      "loop": true,
+      "priority": 0,
+      "interruptible": true,
+      "next_state": null
+    },
+    "happy": {
+      "frames": [
+        "happy/frame_001.png",
+        "happy/frame_002.png",
+        "happy/frame_003.png",
+        "happy/frame_004.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": false,
+      "priority": 20,
+      "interruptible": true,
+      "next_state": "idle"
+    },
+    "excited": {
+      "frames": [
+        "excited/frame_001.png",
+        "excited/frame_002.png",
+        "excited/frame_003.png",
+        "excited/frame_004.png"
+      ],
+      "frame_duration_ms": 150,
+      "loop": false,
+      "priority": 30,
+      "interruptible": true,
+      "next_state": "idle"
+    },
+    "sad": {
+      "frames": [
+        "sad/frame_001.png",
+        "sad/frame_002.png",
+        "sad/frame_003.png",
+        "sad/frame_004.png"
+      ],
+      "frame_duration_ms": 300,
+      "loop": false,
+      "priority": 20,
+      "interruptible": true,
+      "next_state": "idle"
+    },
+    "thinking": {
+      "frames": [
+        "thinking/frame_001.png",
+        "thinking/frame_002.png",
+        "thinking/frame_003.png",
+        "thinking/frame_004.png"
+      ],
+      "frame_duration_ms": 290,
+      "loop": true,
+      "priority": 15,
+      "interruptible": true,
+      "next_state": null
+    },
+    "sleeping": {
+      "frames": [
+        "sleeping/frame_001.png",
+        "sleeping/frame_002.png",
+        "sleeping/frame_003.png",
+        "sleeping/frame_004.png"
+      ],
+      "frame_duration_ms": 360,
+      "loop": true,
+      "priority": 5,
+      "interruptible": true,
+      "next_state": null
+    },
+    "talking": {
+      "frames": [
+        "talking/frame_001.png",
+        "talking/frame_002.png",
+        "talking/frame_003.png",
+        "talking/frame_004.png"
+      ],
+      "frame_duration_ms": 190,
+      "loop": true,
+      "priority": 25,
+      "interruptible": true,
+      "next_state": null
+    },
+    "typing": {
+      "frames": [
+        "typing/frame_001.png",
+        "typing/frame_002.png",
+        "typing/frame_003.png",
+        "typing/frame_004.png"
+      ],
+      "frame_duration_ms": 190,
+      "loop": true,
+      "priority": 12,
+      "interruptible": true,
+      "next_state": null
+    },
+    "watching": {
+      "frames": [
+        "watching/frame_001.png",
+        "watching/frame_002.png",
+        "watching/frame_003.png",
+        "watching/frame_004.png"
+      ],
+      "frame_duration_ms": 280,
+      "loop": true,
+      "priority": 10,
+      "interruptible": true,
+      "next_state": null
+    },
+    "listening": {
+      "frames": [
+        "listening/frame_001.png",
+        "listening/frame_002.png",
+        "listening/frame_003.png",
+        "listening/frame_004.png"
+      ],
+      "frame_duration_ms": 300,
+      "loop": true,
+      "priority": 18,
+      "interruptible": true,
+      "next_state": null
+    },
+    "hugging": {
+      "frames": [
+        "hugging/frame_001.png",
+        "hugging/frame_002.png",
+        "hugging/frame_003.png",
+        "hugging/frame_004.png"
+      ],
+      "frame_duration_ms": 240,
+      "loop": false,
+      "priority": 25,
+      "interruptible": true,
+      "next_state": "idle"
+    },
+    "walking": {
+      "frames": [
+        "walking/frame_001.png",
+        "walking/frame_002.png",
+        "walking/frame_003.png",
+        "walking/frame_004.png"
+      ],
+      "frame_duration_ms": 210,
+      "loop": true,
+      "priority": 8,
+      "interruptible": true,
+      "next_state": null
+    }
+  }
+}

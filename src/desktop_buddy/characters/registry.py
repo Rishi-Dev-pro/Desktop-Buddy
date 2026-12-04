@@ -19,7 +19,7 @@ logger = logging.getLogger("desktop_buddy.characters.registry")
 
 MANIFEST_FILENAME = "character.json"
 MANIFEST_FILENAMES: tuple[str, ...] = ("character.json", "buddy.json")
-BUILTIN_ORDER: tuple[str, ...] = (DEFAULT_CHARACTER_ID, "byte", "bubbles", "boo")
+BUILTIN_ORDER: tuple[str, ...] = (DEFAULT_CHARACTER_ID, "byte", "bubbles", "boo", "cutie_gadhi")
 
 
 def get_characters_dir(characters_dir: Path | str | None = None) -> Path:

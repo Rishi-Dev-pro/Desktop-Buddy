@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QRadioButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -167,13 +168,25 @@ class ChooseBuddyScreen(QWidget):
         layout.addWidget(self.heading_label)
         layout.addWidget(self.subtitle_label)
 
-        cards_grid = QGridLayout()
+        scroll_area = QScrollArea(self)
+        scroll_area.setObjectName("chooseBuddyScrollArea")
+        scroll_area.setFrameShape(QFrame.Shape.NoFrame)
+        scroll_area.setWidgetResizable(True)
+        scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll_area.setStyleSheet("QScrollArea, QWidget#buddyGridContainer { background: transparent; border: none; }")
+
+        grid_container = QWidget(scroll_area)
+        grid_container.setObjectName("buddyGridContainer")
+        cards_grid = QGridLayout(grid_container)
+        cards_grid.setContentsMargins(0, 0, 4, 0)
         cards_grid.setSpacing(8)
+        cards_grid.setColumnStretch(0, 1)
+        cards_grid.setColumnStretch(1, 1)
 
         self._thumbnail_labels: dict[str, QLabel] = {}
         self._title_labels: dict[str, QLabel] = {}
         for idx, option in enumerate(options):
-            card = QPushButton(self)
+            card = QPushButton(grid_container)
             card.setObjectName(f"buddyOption_{option.character_id}")
             card.setProperty("role", "characterCard")
             card.setCheckable(True)
@@ -217,7 +230,8 @@ class ChooseBuddyScreen(QWidget):
                 if not pm.isNull():
                     self.set_character_thumbnail(option.character_id, pm)
 
-        layout.addLayout(cards_grid)
+        scroll_area.setWidget(grid_container)
+        layout.addWidget(scroll_area, 1)
 
     def _handle_card_clicked(self, character_id: str) -> None:
         self.set_selected_id(character_id)
