@@ -1,5 +1,10 @@
 """Companion utilities: shared deadline timer, alarms, focus sessions, break reminders, and tasks."""
 
+from desktop_buddy.utilities.break_reminder import (
+    BreakReminderManager,
+    BreakReminderPayload,
+    is_in_quiet_hours,
+)
 from desktop_buddy.utilities.focus_session import FocusSessionManager, resolve_focus_preset
 from desktop_buddy.utilities.models import (
     DEFAULT_FOCUS_PRESETS,
@@ -26,6 +31,8 @@ from desktop_buddy.utilities.timer import (
 __all__ = [
     "AlarmEntry",
     "AlarmScheduler",
+    "BreakReminderManager",
+    "BreakReminderPayload",
     "CountdownTimer",
     "DEFAULT_FOCUS_PRESETS",
     "FocusPhase",
@@ -39,6 +46,7 @@ __all__ = [
     "TimerValidationError",
     "UtilitySettings",
     "format_duration",
+    "is_in_quiet_hours",
     "normalize_hhmm",
     "normalize_task_priority",
     "parse_utility_settings",
