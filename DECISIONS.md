@@ -133,3 +133,25 @@ This document records key technical decisions across Desktop Buddy phases.
 ## ADR-015: Transient In-Session Timer Lifetime Across Hide/Restore vs Exit (Phase 07)
 - **Decision:** Active timers, focus sessions, and alarms continue advancing while `BuddyWindow` is hidden (`hide_buddy()` pauses `BreakReminderManager` and `ActivityMonitor` polling only) and stop cleanly on application exit without synthesizing missed alarms on next launch.
 - **Rationale:** Matches user expectations (hiding the character to clear screen space must not silently kill an active timer, whereas closing the application completely should not trigger stale fake alarms on restart).
+
+---
+
+## ADR-016: Unified Character Architecture Over Per-Buddy Subclasses (Phase 08)
+- **Decision:** Drive all built-in buddies (`default_buddy`, `byte`, `bubbles`, `boo`) and custom user-imported buddies through the single shared `CharacterManifest -> CharacterRegistry -> CharacterAssetLoader -> AnimationController -> BuddySurface -> BuddyWindow` and `PersonalityProfile` pipeline rather than creating character-specific widget classes or renderer branches.
+- **Rationale:** Guarantees that every buddy automatically inherits multi-monitor clamping, onboarding live preview, activity sleeping/waking, DND/quiet policies, utility reactions, and bounded memory cleanup while keeping pack authoring purely declarative JSON + raster assets.
+
+## ADR-017: Semantic Animation Fallbacks & 6-State Mandatory Contract (Phase 08)
+- **Decision:** Require every character pack to implement 6 core states (`idle`, `happy`, `thinking`, `sleeping`, `talking`, `excited`) while making specialized states (`typing`, `watching`, `sad`, `walking`, `hugging`, `listening`) optional via `STATE_FALLBACK_CHAIN` and per-pack `state_fallbacks`.
+- **Rationale:** Prevents pack creators (and built-in variations like Byte's `watching` or Bubbles' `hugging`) from failing validation or falling flat to static `idle` during semantic interactions (`listening -> thinking -> idle`, `hugging -> excited -> happy -> idle`), preserving expressiveness without bloating minimum asset counts.
+
+## ADR-018: Isolated Preview Pipeline in `BuddyCharacterLibrary` (Phase 08)
+- **Decision:** Give `BuddyCharacterLibrary` its own `_preview_loader` and `_preview_player` inside the dialog rather than mutating `ApplicationContext.animation_controller` on card selection.
+- **Rationale:** Clicking through characters or preview states in the library never flickers or interrupts the user's live desktop buddy, allows instant `Escape`/close cancellation without leaving stale states on desktop, and immediately frees preview pixmap memory when the dialog closes.
+
+## ADR-019: Strict Staged Security Sandbox for Custom `.zip` Imports (Phase 08)
+- **Decision:** Extract untrusted `.zip` character packs only into an isolated sibling staging directory after checking size/ratio/entry-count limits, path safety, symlink/encryption flags, magic headers + `QImageReader` decoding of all referenced `.png`/`.gif` frames, and exact file membership (zero unreferenced/unexpected files) before atomic placement under `%LOCALAPPDATA%/DesktopBuddy/characters/<id>`.
+- **Rationale:** Eliminates zip-slip traversal, UNC/drive leaks, zip-bombs, disguised executables, corrupt image crashes, and leftover temporary files on Windows without executing any Python or script payloads inside custom packs.
+
+## ADR-020: Missing Custom Pack Fallback While Keeping Explicit Load Diagnostics (Phase 08)
+- **Decision:** Automatically recover to `default_buddy` (`Mochi`) at startup when `settings["character_id"]` references a missing or deleted custom character pack, while keeping explicit `initialize_application(..., character_id="...")` overrides (`allow_fallback_to_default=False`) strict for diagnostic/test contracts.
+- **Rationale:** Ensures deleting a custom pack externally never crashes startup for real users, while preserving deterministic failure detection when callers explicitly request a nonexistent character ID.

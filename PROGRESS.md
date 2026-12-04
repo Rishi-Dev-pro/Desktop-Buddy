@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-**Phase 06 — Keyboard & Activity Synchronization** (Complete)
+**Phase 08 — Character Collection & Custom Imports** (Complete)
 
 ## Completed Tasks
 
@@ -83,24 +83,44 @@
   - Added compact 4-button utility strip (`Timer`, `Focus`, `Tasks`, `Breaks`) with drawn geometric icons to `BuddyInteractionMenu`, built compact anchored 4-tab `BuddyUtilityPanel` (`360x418`), added `UTILITY_*` interaction categories/emotions/responses, gated ambient bubbles via `allows_utility_bubble()` (respecting DND & notification toggles), added `open_utility_panel()` / `update_utility_settings()`, and verified clean `QTimer` teardown on exit.
 - [x] Added Phase 07 test suites (`tests/test_utilities_timer.py`, `tests/test_utilities_focus.py`, `tests/test_utilities_breaks.py`, `tests/test_utilities_tasks.py`, `tests/test_utilities_integration.py`).
 
+### Phase 08 — Character Collection & Custom Imports
+- [x] **Extended Animation States & Strict Manifest Schema (`animation/animation_state.py`, `animation/animation_definition.py`, `characters/manifest.py`, `characters/models.py`):**
+  - Expanded canonical `AnimationState` to 12 states with 6 mandatory baseline states (`idle`, `happy`, `thinking`, `sleeping`, `talking`, `excited`) and deterministic `resolve_fallback_state()` hierarchy (`AnimationDefinition.fallback_state` + manifest `state_fallbacks`).
+  - Added strict `character.json` / `buddy.json` validation (`schema_version <= 1`, `character_id`, `512x512` max canvas, `0.25..3.0` default scale, bounded frame durations/counts, relative `.png`/`.gif` containment, optional `inline_personality` whitelist validation) and rich `CharacterSummary` metadata.
+- [x] **4 Distinct Built-in Companions (`assets/characters/`, `scripts/generate_collection_assets.py`):**
+  - Preserved **Mochi** (`default_buddy`) cleanly while adding `state_fallbacks` and rich metadata.
+  - Created distinct animated 256x256 RGBA sprite packs for **Byte** (`byte`, retro 2D robot, `1.0` scale, includes `watching`), **Bubbles** (`bubbles`, glossy aqua slime, `0.95` scale, includes `hugging`), and **Boo** (`boo`, gentle moonlight ghost, `0.95` scale, includes `listening`), each visually verified across states.
+- [x] **Unified Built-in + Custom Registry & Hardened Media/ZIP Importer (`characters/registry.py`, `characters/asset_loader.py`, `characters/importer.py`):**
+  - Unified built-in (`assets/characters/`) and per-user custom (`%LOCALAPPDATA%/DesktopBuddy/characters/`) discovery under `CharacterRegistry`, rejecting duplicate IDs and protecting built-in or currently active characters from deletion.
+  - Implemented `inspect_media_file()` (`PNG` / `GIF87a` / `GIF89a` magic header + `QImageReader` format verification, dimension consistency, `64`-frame cap) and `evict_character()` cache eviction.
+  - Implemented `import_character_zip()` enforcing compressed (`15 MiB`), extracted (`32 MiB`), single-file (`4 MiB`), entry count (`320`), compression ratio (`100x`) limits; blocking path traversal (`..`), absolute/drive/UNC paths, NUL/colon characters, symlinks, special files, encrypted entries, case collisions, disguised executables, and unreferenced files; staging outside final target cleanly with atomic install.
+- [x] **Distinct Character Personalities (`personality/profiles.py`, `interaction/emotions.py`, `interaction/controller.py`):**
+  - Added `BYTE_PERSONALITY_PROFILE` (`0.85` proactive mult), `BUBBLES_PERSONALITY_PROFILE` (`1.15`, capped `<= 1.0` under `quiet`), `BOO_PERSONALITY_PROFILE` (`0.45`, gentle `emotion_overrides`), custom inline safe personality loading (`load_personality_profile()`), character-specific conversation menu choices (`set_conversation_choices()`), and semantic animation fallback routing.
+- [x] **Character Library UI, Dynamic Onboarding & Safe Runtime Switching (`ui/character_library.py`, `ui/interaction_menu.py`, `onboarding/`, `core/application.py`):**
+  - Built compact anchored `BuddyCharacterLibrary` (`486x476`) with isolated preview player (`_preview_loader` / `_preview_player` — zero active `BuddyWindow` flicker on preview), `Switch Buddy...` menu entry, custom ZIP import with plain-language errors, and safe custom character removal.
+  - Connected Onboarding Screen 3 (`ChooseBuddyScreen`) dynamically to `CharacterRegistry` (2x2 grid of built-in + custom buddies replacing the placeholder) synced with live preview animations.
+  - Wired `ApplicationContext.switch_character()` preserving custom user nicknames, active timers/tasks, DND, hidden visibility, and clean pixmap eviction, plus automatic recovery fallback to `default_buddy` (`Mochi`) if a saved custom character folder is missing on startup.
+- [x] Added Phase 08 test suites (`tests/test_characters_collection.py`, `tests/test_custom_import_security.py`, `tests/test_character_switching_and_ui.py`).
+
 ## Pending Tasks
 
-- [ ] Phase 08+: Character collection & custom imports, dedicated Settings UI, system tray integration, Windows OS startup registration, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 07).
+- [ ] Phase 09+: Dedicated Settings UI, system tray integration, Windows OS startup registration, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 08).
 
 ## Automated Test Results
 
 - `python -m compileall -q src tests scripts`: **passed**.
-- `python -m pytest`: **103 passed** (Phases 01–06: 89 passed; Phase 07: `test_utilities_timer.py`: 3, `test_utilities_focus.py`: 2, `test_utilities_breaks.py`: 2, `test_utilities_tasks.py`: 2, `test_utilities_integration.py`: 5) in Qt `offscreen` mode using isolated `tmp_path` directories.
+- `python -m pytest`: **121 passed in 18.04s** (Phases 01–07: 103 passed; Phase 08: `test_characters_collection.py`: 4, `test_custom_import_security.py`: 10, `test_character_switching_and_ui.py`: 4) in Qt `offscreen` mode using isolated `tmp_path` directories.
 - `%LOCALAPPDATA%/DesktopBuddy` remained untouched during automated tests.
 
 ## Live Windows Verification Results & Limitations
 
-- Verified Phases 03–07 runtime under live Windows QPA (`windows`) on `\\.\DISPLAY1` (`1536x816` available work area, `1.25` DPR):
+- Verified Phases 03–08 runtime under live Windows QPA (`windows`) on `\\.\DISPLAY1` (`1536x816` available work area, `1.25` DPR):
   - Phase 06 live `get_os_idle_seconds()` benchmark: 1,000 `poll_once()` queries measured `20.568 ms` total (`20.57 us` per poll = ~0.001% CPU at 0.5 Hz, `1,646 bytes` peak traced allocation).
-  - Phase 07 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `initialize_application` completed in `227.63 ms`, process working set `70.92 MB -> 85.24 MB` after all 4 utility tabs rendered, 500 `BreakReminderManager.check()` + `AlarmScheduler.check_alarms()` calls completed in `1.917 ms` (`~3.8 us` per check), live screenshots of `BuddyInteractionMenu` utility strip and all 4 `BuddyUtilityPanel` tabs (`360x418`) passed visual inspection, active countdown kept running accurately (`0.597s` delta over `0.6s`) while `BuddyWindow` was hidden, and standalone `python -m desktop_buddy.main` restarted with persisted `tasks.json` (3 tasks) and exited cleanly (`returncode == 0`, empty stderr, zero leaked task titles in `desktop_buddy.log`) on `WM_CLOSE`.
+  - Phase 07 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `initialize_application` completed in `227.63 ms`, process working set `70.92 MB -> 85.24 MB` after all 4 utility tabs rendered, 500 `BreakReminderManager.check()` + `AlarmScheduler.check_alarms()` calls completed in `1.917 ms` (`~3.8 us` per check), and standalone exit cleanly persisted `tasks.json`.
+  - Phase 08 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `initialize_application` completed in `202.46 ms`, average isolated library preview load `53.53 ms`, average runtime character switch `168.46 ms` (with old cache eviction & zero desktop flicker on preview), custom ZIP validation & import `256.20 ms`, process working set `88.04 MB -> 98.44 MB` after cycling all 4 built-in characters + imported custom pack; standalone `python -m desktop_buddy.main` restarted into **Byte** and recovered missing saved custom packs automatically back to **Mochi**, both exiting `0` on `WM_CLOSE`; screenshots of `OnboardingWindow`, all 4 floating buddies, `BuddyCharacterLibrary`, error feedback, and custom pack import passed visual inspection.
 - **Remaining Limitations:**
-  - Single physical monitor (`\\.\DISPLAY1`) and non-interactive session (`GetForegroundWindow() == 0`); real-time physical keyboard/mouse timing and OS sleep/wake resume should be spot-checked manually on an unlocked desktop when running `python -m desktop_buddy.main`.
+  - Single physical monitor (`\\.\DISPLAY1`) and non-interactive session (`GetForegroundWindow() == 0`); multi-monitor drag across asymmetric DPI monitors and interactive file-picker dialogs (`QFileDialog`) should be spot-checked manually on a live unlocked Windows desktop.
 
 ## Next Phase
 
-**Phase 08** (Not Started): Character Collection & Custom Imports / Settings UI / System Tray (explicitly out of scope for Phase 07).
+**Phase 09** (Not Started): Dedicated Settings UI / System Tray / Windows Packaging (explicitly out of scope for Phase 08).

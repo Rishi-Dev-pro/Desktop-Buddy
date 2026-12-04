@@ -8,9 +8,9 @@ Desktop Buddy is designed to become an approachable, resource-conscious Windows 
 
 ## Current Development Status
 
-**Current Phase:** Phase 07 — Companion Utilities (Completed)
+**Current Phase:** Phase 08 — Character Collection & Custom Imports (Completed)
 
-Desktop Buddy now includes the Phases 01–07 stack: configuration/logging foundation, frameless always-on-top `BuddyWindow` with multi-monitor positioning, lazy 7-state **Mochi** animation engine, 6-screen first-time onboarding, contextual interaction menu + non-activating `SpeechBubble` + Mochi personality engine, privacy-preserving Win32 `GetLastInputInfo` desktop activity synchronization, and lightweight companion utilities (`Timer` & `Alarm`, `Focus` Pomodoro sessions, local `%LOCALAPPDATA%\DesktopBuddy\tasks.json` daily task manager, and `Breaks & DND` reminders with quiet hours). Character collection imports, dedicated settings UI, system tray, and packaging belong to Phase 08+.
+Desktop Buddy now includes the Phases 01–08 stack: configuration/logging foundation, frameless always-on-top `BuddyWindow` with multi-monitor positioning, lazy 12-state character animation engine with semantic fallbacks, dynamic 6-screen onboarding, contextual interaction menu + non-activating `SpeechBubble` + per-character personality engine, privacy-preserving Win32 `GetLastInputInfo` desktop activity synchronization, lightweight companion utilities (`Timer` & `Alarm`, `Focus` Pomodoro sessions, local `%LOCALAPPDATA%\DesktopBuddy\tasks.json` daily task manager, and `Breaks & DND` reminders with quiet hours), and a 4-character built-in collection (**Mochi**, **Byte**, **Bubbles**, **Boo**) with an interactive **Companion Library** and security-hardened custom `.zip` character pack importer. Dedicated settings UI, system tray integration, OS startup registration, and installer packaging belong to Phase 09+.
 
 ## Technology Stack
 
@@ -77,3 +77,45 @@ python -m pytest
 ```
 
 Tests run Qt in `offscreen` mode and use isolated `tmp_path` directories so the current user's personal configuration and logs are never modified.
+
+## Character Collection & Custom Packs
+
+Desktop Buddy ships with four built-in companions sharing one lightweight animation & personality engine:
+
+- **Mochi** (`default_buddy`): Warm, playful little desktop cat (default buddy, balanced `1.0` scale).
+- **Byte** (`byte`): Clever retro robot with crisp focus-sprint replies (`1.0` scale, includes `watching`).
+- **Bubbles** (`bubbles`): Cheerful glossy aqua slime (`0.95` scale, includes `hugging`).
+- **Boo** (`boo`): Gentle, quiet moonlight ghost for calm company (`0.95` scale, includes `listening`).
+
+Click your buddy and select **Switch Buddy...** (or pick directly during onboarding) to preview animations, switch buddies at runtime without losing your saved nickname or active utilities, or import custom `.zip` character packs into `%LOCALAPPDATA%\DesktopBuddy\characters\<character_id>\`.
+
+### Custom Character Pack Structure
+
+Package a `.zip` containing either files at the archive root or a single `<character_id>/` folder with `character.json` (or `buddy.json`) and relative `.png`/`.gif` frames (`16x16` to `512x512` matching `canvas_width` x `canvas_height`):
+
+```json
+{
+  "schema_version": 1,
+  "character_id": "sprout",
+  "display_name": "Sprout",
+  "tagline": "Gentle garden buddy.",
+  "description": "Custom little green sprout companion.",
+  "author": "Creator",
+  "asset_version": "1.0.0",
+  "canvas_width": 128,
+  "canvas_height": 128,
+  "default_scale": 1.0,
+  "default_animation": "idle",
+  "supported_states": ["idle", "happy", "thinking", "sleeping", "talking", "excited"],
+  "animations": {
+    "idle": { "frames": ["idle/frame_001.png"], "frame_duration_ms": 240, "loop": true }
+  },
+  "personality": {
+    "traits": ["leafy", "gentle"],
+    "tone_summary": "Calm garden encouragement.",
+    "responses": { "pet": ["Leaf wiggle! Thanks, {user_or_friend}!"] }
+  }
+}
+```
+
+Mandatory states: `idle`, `happy`, `thinking`, `sleeping`, `talking`, `excited` (each listed state needs a corresponding entry in `animations`). Optional states (`typing`, `watching`, `sad`, `walking`, `hugging`, `listening`) fall back cleanly via `state_fallbacks` or semantic chains. Imports reject path traversal (`..`, drive/UNC paths), symlinks, encrypted archives, disguised non-image binaries, archives over `15 MiB` compressed / `32 MiB` extracted, unreferenced files, and duplicate IDs. Built-in or currently active buddies cannot be removed while active.

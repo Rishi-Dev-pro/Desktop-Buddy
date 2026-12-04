@@ -23,10 +23,11 @@ D-buddy/
 │       │   └── animation_state.py        # Canonical AnimationState enum & normalizer
 │       ├── characters/
 │       │   ├── __init__.py
-│       │   ├── asset_loader.py           # Lazy QPixmap decoding, validation, caching
-│       │   ├── manifest.py               # JSON schema & path-containment validation
-│       │   ├── models.py                 # CharacterManifest & CharacterValidationError
-│       │   └── registry.py               # Built-in character pack discovery
+│       │   ├── asset_loader.py           # Lazy QPixmap/GIF decoding, magic/size validation, eviction
+│       │   ├── importer.py               # Security-hardened custom character .zip importer
+│       │   ├── manifest.py               # JSON schema, fallback, and path-containment validation
+│       │   ├── models.py                 # CharacterManifest, CharacterSummary & CharacterValidationError
+│       │   └── registry.py               # Unified built-in + custom pack discovery & safe removal
 │       ├── core/
 │       │   ├── __init__.py
 │       │   ├── application.py            # Lifecycle orchestration & runtime controllers
@@ -59,7 +60,8 @@ D-buddy/
 │       │   ├── __init__.py
 │       │   ├── buddy_surface.py          # Aspect-ratio-preserving character renderer
 │       │   ├── buddy_window.py           # Frameless, transparent, draggable floating window
-│       │   ├── interaction_menu.py       # Compact floating contextual action/talk popup
+│       │   ├── character_library.py      # Anchored Companion Library UI, live preview & import
+│       │   ├── interaction_menu.py       # Compact floating contextual action/talk/utility/library popup
 │       │   ├── main_window.py            # Preserved Phase 01 welcome QMainWindow
 │       │   ├── positioning.py            # Multi-monitor bounds, clamping, anchor placement
 │       │   └── speech_bubble.py          # Non-activating floating speech bubble widget
@@ -68,11 +70,15 @@ D-buddy/
 │           └── paths.py                  # Platform-aware user data path resolution
 ├── assets/
 │   ├── characters/
-│   │   └── default_buddy/                # Mochi demo character (character.json + 7 states)
+│   │   ├── default_buddy/                # Mochi cat companion (character.json + 7 states)
+│   │   ├── byte/                         # Byte robot companion (character.json + 8 states)
+│   │   ├── bubbles/                      # Bubbles slime companion (character.json + 8 states)
+│   │   └── boo/                          # Boo ghost companion (character.json + 8 states)
 │   ├── icons/                            # Reserved for future application icons
 │   └── sounds/                           # Reserved for future notification sounds
 ├── data/                                 # Placeholder for dev data fixtures
 ├── scripts/
+│   ├── generate_collection_assets.py     # Deterministic QPainter generator for Byte, Bubbles, Boo
 │   ├── generate_mochi_assets.py          # Deterministic QPainter generator for Mochi PNGs
 │   └── preview_animations.py             # Dev-only animation state preview harness
 ├── tests/
@@ -84,8 +90,11 @@ D-buddy/
 │   ├── test_animation_player.py
 │   ├── test_application.py
 │   ├── test_buddy_window.py
+│   ├── test_character_switching_and_ui.py
 │   ├── test_characters.py
+│   ├── test_characters_collection.py
 │   ├── test_config.py
+│   ├── test_custom_import_security.py
 │   ├── test_interaction_engine.py
 │   ├── test_interaction_ui.py
 │   ├── test_logging.py
@@ -190,3 +199,18 @@ D-buddy/
 - `BuddyInteractionMenu` adds a compact 2x2 utility strip (`Timer`, `Focus`, `Tasks`, `Breaks`) below `Talk with me...`, emitting `utility_requested(tab_key)` cleanly to `ApplicationContext.open_utility_panel()`.
 - `BuddyUtilityPanel` (`ui/utility_panel.py`, `360x418`) anchors beside `BuddyWindow` via `calculate_anchored_popup_position()` with `Escape` dismissal, header dragging, live 1s readout refresh while visible, inline task editor & validation, and DND / quiet-hours / notification controls synced via `ApplicationContext.update_utility_settings()`.
 - `InteractionCategory` / `EMOTION_MAPPINGS` / `MOCHI_PERSONALITY_PROFILE` handle all `UTILITY_*` lifecycle events, gated by `InteractionContextManager.allows_utility_bubble()` so DND and per-feature notification toggles suppress ambient speech cleanly while panel state updates accurately.
+
+## Phase 08 Subsystems
+
+### 1. Unified Registry, Extended Manifest Schema & Semantic Fallbacks (`characters/`, `animation/`)
+- **`AnimationState` & `resolve_fallback_state()` (`animation/animation_state.py`):** Defines 12 canonical states (`idle`, `typing`, `watching`, `thinking`, `happy`, `sad`, `sleeping`, `excited`, `walking`, `hugging`, `talking`, `listening`) with 6 mandatory baseline states (`idle`, `happy`, `thinking`, `sleeping`, `talking`, `excited`) and an explicit fallback chain (`STATE_FALLBACK_CHAIN`) combined with optional per-pack `state_fallbacks` and `AnimationDefinition.fallback_state`.
+- **`CharacterManifest` & `manifest.py`:** Validates `schema_version <= 1`, `character_id` (`^[a-z0-9][a-z0-9_-]{0,47}$`), `canvas_width`/`canvas_height` (`1..512`), `default_scale` (`0.25..3.0`), `frame_duration_ms` (`16..60000`), `MAX_FRAMES_PER_ANIMATION` (`64`), `MAX_TOTAL_FRAMES` (`512`), strict relative `.png`/`.gif` containment, and optional whitelisted `personality` metadata (`inline_personality`).
+- **`CharacterRegistry` (`characters/registry.py`):** Discovers both built-in packs under `assets/characters/` (`default_buddy`, `byte`, `bubbles`, `boo` ordered first via `BUILTIN_ORDER`) and custom packs under `%LOCALAPPDATA%/DesktopBuddy/characters/`, rejecting mismatched directory/ID pairs or duplicate IDs cleanly while guarding built-in and active custom packs in `remove_custom_character()`.
+
+### 2. Shared Media Validation, Lazy Loading & Secure ZIP Import (`characters/asset_loader.py`, `importer.py`)
+- **`inspect_media_file()` & `CharacterAssetLoader`:** Verifies PNG (`\x89PNG\r\n\x1a\n`) / GIF (`GIF87a`, `GIF89a`) magic bytes against `QImageReader.format()`, rejects corrupt or mismatched canvas dimensions and GIFs exceeding `64` frames, lazily decodes/caches frames per active state, and frees previous character `QPixmap` entries via `evict_character()` on switch.
+- **`import_character_zip()` (`characters/importer.py`):** Defeats ZIP attacks before installation (`MAX_ARCHIVE_BYTES = 15 MiB`, `MAX_UNCOMPRESSED_BYTES = 32 MiB`, `MAX_SINGLE_FILE_BYTES = 4 MiB`, `MAX_ARCHIVE_FILES = 320`, `MAX_COMPRESSION_RATIO = 100.0`), rejecting encrypted entries, symlinks/special filesystem entries, `..` traversal, absolute/drive/UNC paths, `:` colons, duplicate/case-colliding paths, unreferenced extra files, disguised executables, and ID collisions; validates staged media completely before atomic placement under `%LOCALAPPDATA%/DesktopBuddy/characters/<character_id>`.
+
+### 3. Built-in Character Personalities & Safe Runtime Switching (`personality/`, `ui/`, `onboarding/`, `core/`)
+- **4 Distinct Companions:** **Mochi** (`default_buddy`, `1.0` scale, `1.0` proactive mult), **Byte** (`byte`, retro robot, `1.0` scale, `0.85` mult, `watching`), **Bubbles** (`bubbles`, aqua slime, `0.95` scale, `1.15` mult capped `<= 1.0` under `quiet`, `hugging`), and **Boo** (`boo`, moonlight ghost, `0.95` scale, `0.45` mult, `listening`, calm `emotion_overrides`). Custom manifests safely adapt `PersonalityProfile` templates/traits without executing custom code.
+- **UI & Lifecycle Wiring (`BuddyCharacterLibrary`, `OnboardingWindow`, `ApplicationContext`):** `BuddyCharacterLibrary` (`486x476`) runs an isolated `_preview_loader` + `_preview_player` so previewing buddies causes zero active desktop flicker and clears preview resources on `Escape`/`dismiss`/`shutdown`; `Switch Buddy...` opens the library from `BuddyInteractionMenu`; Onboarding Screen 3 dynamically renders `CharacterRegistry` buddies; `ApplicationContext.switch_character()` updates animation/personality/menu choices cleanly while preserving user nicknames, active timers, tasks, DND, and hidden window state, and auto-recovers to `default_buddy` (`Mochi`) when a saved custom pack is missing on disk.
