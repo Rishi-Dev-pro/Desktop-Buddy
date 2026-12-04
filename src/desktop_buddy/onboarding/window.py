@@ -268,6 +268,7 @@ class OnboardingWindow(QWidget):
 
         self.back_button.clicked.connect(self.handle_back)
         self.next_button.clicked.connect(self.handle_next)
+        self.choose_buddy_screen.selection_changed.connect(self._on_character_selection_changed)
         self.user_name_screen.submit_requested.connect(self.handle_next)
         self.name_buddy_screen.submit_requested.connect(self.handle_next)
 
@@ -305,6 +306,20 @@ class OnboardingWindow(QWidget):
                 self._controller.profile.character_id,
                 current_pm,
             )
+
+    def _on_character_selection_changed(self, character_id: str) -> None:
+        options = {opt.character_id: opt for opt in self._controller.available_characters()}
+        default_names = {opt.display_name for opt in options.values()}
+        chosen = options.get(character_id)
+        if chosen is not None:
+            current_name = self.name_buddy_screen.value().strip()
+            if not current_name or current_name in default_names:
+                self.name_buddy_screen.set_value(chosen.display_name)
+                self._controller.profile.character_display_name = chosen.display_name
+        if self._animation_controller is not None:
+            manifest = self._controller.character_registry.load_manifest(character_id)
+            if manifest is not None:
+                self._animation_controller.switch_character(manifest)
 
     def _unbind_preview_controller(self) -> None:
         if not self._preview_connected or self._animation_controller is None:
@@ -398,7 +413,14 @@ class OnboardingWindow(QWidget):
             return
 
         if step == OnboardingStep.CHOOSE_BUDDY:
-            self._controller.select_character(self.choose_buddy_screen.selected_id())
+            picked_id = self.choose_buddy_screen.selected_id()
+            if (
+                self._animation_controller is not None
+                and self._animation_controller.manifest is not None
+                and self._animation_controller.manifest.character_id != picked_id
+            ):
+                self._on_character_selection_changed(picked_id)
+            self._controller.select_character(picked_id)
             self._sync_ui_to_step(animate=True)
             return
 

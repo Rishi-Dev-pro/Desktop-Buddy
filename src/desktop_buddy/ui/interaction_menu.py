@@ -144,6 +144,13 @@ def _draw_menu_icon(kind: str) -> QIcon:
         p.setPen(QPen(QColor("#10B981"), 1.3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         p.drawLine(QPointF(5.8, 3.2), QPointF(5.8, 4.7))
         p.drawLine(QPointF(8.8, 3.2), QPointF(8.8, 4.7))
+    elif kind == "characters":
+        p.setPen(QPen(QColor("#4338CA"), 1.4))
+        p.setBrush(QColor("#E0E7FF"))
+        p.drawRoundedRect(QRectF(2.5, 3.2, 7.6, 9.6), 2.5, 2.5)
+        p.setPen(QPen(QColor("#7C3AED"), 1.3))
+        p.setBrush(QColor("#EDE9FE"))
+        p.drawRoundedRect(QRectF(5.9, 2.2, 7.6, 9.6), 2.5, 2.5)
     else:  # hello / greeting
         p.setPen(QPen(QColor("#059669"), 1.4))
         p.setBrush(QColor("#A7F3D0"))
@@ -172,6 +179,7 @@ class BuddyInteractionMenu(QWidget):
 
     interaction_requested = Signal(str, str)
     utility_requested = Signal(str)
+    library_requested = Signal()
     conversation_opened = Signal()
     menu_closed = Signal(bool)  # True if closed by action, False if dismissed/Esc
 
@@ -308,11 +316,24 @@ class BuddyInteractionMenu(QWidget):
             btn.clicked.connect(lambda _checked=False, k=key: self._trigger_utility(k))
             self._utility_buttons[key] = btn
             utility_grid.addWidget(btn, row, col)
+
+        chars_btn = QPushButton("Switch Buddy...", utility_strip)
+        chars_btn.setObjectName("menuUtility_characters")
+        chars_btn.setProperty("role", "utilityAction")
+        chars_btn.setAccessibleName("Open companion character library")
+        chars_btn.setIcon(_draw_menu_icon("characters"))
+        chars_btn.setIconSize(QSize(16, 16))
+        chars_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        chars_btn.clicked.connect(self._trigger_library)
+        self._utility_buttons["characters"] = chars_btn
+        utility_grid.addWidget(chars_btn, 2, 0, 1, 2)
+
         actions_layout.addWidget(utility_strip)
 
         # Page 1: Compact companion conversation strip
         talk_page = QWidget(self.stack)
-        talk_layout = QVBoxLayout(talk_page)
+        self._talk_layout = QVBoxLayout(talk_page)
+        talk_layout = self._talk_layout
         talk_layout.setContentsMargins(0, 0, 0, 0)
         talk_layout.setSpacing(5)
 
@@ -329,19 +350,8 @@ class BuddyInteractionMenu(QWidget):
         talk_header.addStretch(1)
         talk_layout.addLayout(talk_header)
 
-        for choice in conversation_choices:
-            btn = QPushButton(choice.label, talk_page)
-            btn.setObjectName(f"talkChoice_{choice.choice_id}")
-            btn.setProperty("role", "menuAction")
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.clicked.connect(
-                lambda _checked=False, c=choice: self._trigger_action(
-                    c.interaction_category,
-                    c.prompt_tag,
-                )
-            )
-            self._choice_buttons[choice.choice_id] = btn
-            talk_layout.addWidget(btn)
+        self._talk_page = talk_page
+        self.set_conversation_choices(conversation_choices)
 
         self.stack.addWidget(actions_page)
         self.stack.addWidget(talk_page)
@@ -368,6 +378,29 @@ class BuddyInteractionMenu(QWidget):
         self.header_label.setText(cleaned)
         for kind, btn in self._action_buttons.items():
             btn.setAccessibleName(f"{kind.capitalize()} {cleaned}")
+
+    def set_conversation_choices(self, choices: Sequence[ConversationChoice]) -> None:
+        """Refresh quick-chat topic buttons smoothly when switching character personalities."""
+        for old_btn in self._choice_buttons.values():
+            self._talk_layout.removeWidget(old_btn)
+            old_btn.hide()
+            old_btn.setParent(None)
+            old_btn.deleteLater()
+        self._choice_buttons.clear()
+
+        for choice in choices:
+            btn = QPushButton(choice.label, self._talk_page)
+            btn.setObjectName(f"talkChoice_{choice.choice_id}")
+            btn.setProperty("role", "menuAction")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(
+                lambda _checked=False, c=choice: self._trigger_action(
+                    c.interaction_category,
+                    c.prompt_tag,
+                )
+            )
+            self._choice_buttons[choice.choice_id] = btn
+            self._talk_layout.addWidget(btn)
 
     def set_always_on_top(self, enabled: bool) -> None:
         """Synchronize floating popup z-order with BuddyWindow."""
@@ -408,6 +441,11 @@ class BuddyInteractionMenu(QWidget):
         self._action_taken = True
         self.hide()
         self.utility_requested.emit(tab_key)
+
+    def _trigger_library(self) -> None:
+        self._action_taken = True
+        self.hide()
+        self.library_requested.emit()
 
     def _position_near_anchor(self) -> None:
         self.adjustSize()

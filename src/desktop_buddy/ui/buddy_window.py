@@ -148,6 +148,15 @@ class BuddyWindow(QWidget):
         height = max(64, round(BUDDY_DEFAULT_HEIGHT * float(scale)))
         self.resize(width, height)
 
+    def ensure_within_screens(self) -> None:
+        """Keep current window bounds safely inside active monitor coordinates after resizing."""
+        screens = list(self._screens_provider())
+        if not screens:
+            return
+        cx, cy = clamp_drag_position(self.x(), self.y(), self.size(), screens)
+        if cx != self.x() or cy != self.y():
+            self.move(cx, cy)
+
     def set_always_on_top(self, enabled: bool) -> None:
         """Toggle always-on-top flag cleanly without unnecessary recreation."""
         desired = bool(enabled)

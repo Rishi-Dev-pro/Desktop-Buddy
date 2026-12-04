@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 from typing import Any
 
+from desktop_buddy.characters.registry import CharacterRegistry
 from desktop_buddy.config.settings import SettingsManager
 from desktop_buddy.core.constants import DEFAULT_CHARACTER_ID
 from desktop_buddy.onboarding.profile import (
@@ -42,6 +43,7 @@ class CharacterOption:
     display_name: str
     tagline: str
     available: bool = True
+    preview_path: str | None = None
 
 
 DEFAULT_CHARACTER_OPTIONS: tuple[CharacterOption, ...] = (
@@ -63,16 +65,36 @@ class OnboardingController:
         self,
         settings_manager: SettingsManager,
         initial_settings: Mapping[str, Any] | None = None,
+        *,
+        character_registry: CharacterRegistry | None = None,
     ) -> None:
         self._settings_manager = settings_manager
+        self._character_registry = character_registry or CharacterRegistry()
         base_settings = dict(initial_settings) if initial_settings is not None else settings_manager.load()
         self.profile: OnboardingProfile = load_onboarding_profile(base_settings)
         self.current_step: OnboardingStep = OnboardingStep.WELCOME
         self.completed: bool = False
 
+    @property
+    def character_registry(self) -> CharacterRegistry:
+        """Return the character registry used to discover built-in companions."""
+        return self._character_registry
+
     def available_characters(self) -> tuple[CharacterOption, ...]:
-        """Return currently selectable companion choices."""
-        return DEFAULT_CHARACTER_OPTIONS
+        """Discover built-in companion choices dynamically through the shared registry."""
+        discovered = self._character_registry.list_characters(builtin_only=True)
+        if not discovered:
+            return DEFAULT_CHARACTER_OPTIONS
+        return tuple(
+            CharacterOption(
+                character_id=item.character_id,
+                display_name=item.display_name,
+                tagline=item.tagline,
+                available=True,
+                preview_path=str(item.preview_path) if item.preview_path else None,
+            )
+            for item in discovered
+        )
 
     def can_go_back(self) -> bool:
         """Return True when the user can step backward without losing draft inputs."""

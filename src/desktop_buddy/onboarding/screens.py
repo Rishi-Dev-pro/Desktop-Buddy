@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -133,17 +134,22 @@ class UserNameScreen(QWidget):
 
 
 class ChooseBuddyScreen(QWidget):
-    """Screen 3 — Companion selection with Mochi active and extensible layout."""
+    """Screen 3 — Dynamic companion selection populated via CharacterRegistry."""
+
+    selection_changed = Signal(str)
 
     def __init__(self, options: Sequence[CharacterOption], parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("chooseBuddyScreen")
         self._selected_id: str = DEFAULT_CHARACTER_ID
         self._option_buttons: dict[str, QPushButton] = {}
+        self._options_by_id: dict[str, CharacterOption] = {
+            opt.character_id: opt for opt in options
+        }
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 6, 12, 6)
-        layout.setSpacing(10)
+        layout.setContentsMargins(8, 4, 8, 4)
+        layout.setSpacing(8)
 
         self.heading_label = QLabel("Choose Your Buddy", self)
         self.heading_label.setObjectName("chooseBuddyHeading")
@@ -151,7 +157,7 @@ class ChooseBuddyScreen(QWidget):
         self.heading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.subtitle_label = QLabel(
-            "Mochi is ready to hang out! More buddies will join in future updates.",
+            "Pick a desktop companion to start with — you can switch anytime!",
             self,
         )
         self.subtitle_label.setProperty("role", "muted")
@@ -161,32 +167,36 @@ class ChooseBuddyScreen(QWidget):
         layout.addWidget(self.heading_label)
         layout.addWidget(self.subtitle_label)
 
-        cards_row = QHBoxLayout()
-        cards_row.setSpacing(10)
+        cards_grid = QGridLayout()
+        cards_grid.setSpacing(8)
 
         self._thumbnail_labels: dict[str, QLabel] = {}
-        for option in options:
+        self._title_labels: dict[str, QLabel] = {}
+        for idx, option in enumerate(options):
             card = QPushButton(self)
             card.setObjectName(f"buddyOption_{option.character_id}")
             card.setProperty("role", "characterCard")
             card.setCheckable(True)
-            card.setChecked(option.character_id == self._selected_id)
+            is_sel = option.character_id == self._selected_id
+            card.setChecked(is_sel)
             card.setAccessibleName(f"{option.display_name} — {option.tagline}")
-            card.setMinimumHeight(112)
+            card.setMinimumHeight(86)
 
             card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(10, 8, 10, 8)
-            card_layout.setSpacing(4)
+            card_layout.setContentsMargins(8, 6, 8, 6)
+            card_layout.setSpacing(2)
 
             thumb = QLabel(card)
             thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            thumb.setFixedHeight(44)
+            thumb.setFixedHeight(36)
             self._thumbnail_labels[option.character_id] = thumb
 
-            title = QLabel(f"{option.display_name}  (Selected)", card)
+            title_suffix = " (Selected)" if is_sel else ""
+            title = QLabel(f"{option.display_name}{title_suffix}", card)
             title.setObjectName(f"buddyTitle_{option.character_id}")
             title.setAlignment(Qt.AlignmentFlag.AlignCenter)
             title.setProperty("role", "cardTitle")
+            self._title_labels[option.character_id] = title
 
             desc = QLabel(option.tagline, card)
             desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -196,38 +206,29 @@ class ChooseBuddyScreen(QWidget):
             card_layout.addWidget(thumb)
             card_layout.addWidget(title)
             card_layout.addWidget(desc)
-            card.clicked.connect(lambda _checked=False, cid=option.character_id: self.set_selected_id(cid))
-
+            card.clicked.connect(
+                lambda _checked=False, cid=option.character_id: self._handle_card_clicked(cid)
+            )
             self._option_buttons[option.character_id] = card
-            cards_row.addWidget(card)
+            cards_grid.addWidget(card, idx // 2, idx % 2)
 
-        coming_soon = QFrame(self)
-        coming_soon.setObjectName("comingSoonCard")
-        coming_soon.setProperty("role", "comingSoonCard")
-        coming_soon.setEnabled(False)
-        coming_soon.setMinimumHeight(112)
-        soon_layout = QVBoxLayout(coming_soon)
-        soon_layout.setContentsMargins(10, 12, 10, 12)
-        soon_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        soon_title = QLabel("More Buddies Soon", coming_soon)
-        soon_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        soon_title.setProperty("role", "muted")
-        soon_desc = QLabel("Future companions coming in later updates.", coming_soon)
-        soon_desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        soon_desc.setProperty("role", "mutedSmall")
-        soon_desc.setWordWrap(True)
-        soon_layout.addWidget(soon_title)
-        soon_layout.addWidget(soon_desc)
-        cards_row.addWidget(coming_soon)
+            if option.preview_path:
+                pm = QPixmap(option.preview_path)
+                if not pm.isNull():
+                    self.set_character_thumbnail(option.character_id, pm)
 
-        layout.addLayout(cards_row)
+        layout.addLayout(cards_grid)
+
+    def _handle_card_clicked(self, character_id: str) -> None:
+        self.set_selected_id(character_id)
+        self.selection_changed.emit(character_id)
 
     def set_character_thumbnail(self, character_id: str, pixmap: QPixmap | None) -> None:
         """Display a scaled preview icon inside the matching companion card."""
         label = self._thumbnail_labels.get(character_id)
         if label is None or pixmap is None or pixmap.isNull():
             return
-        scaled = pixmap.scaled(42, 42, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        scaled = pixmap.scaled(36, 36, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
         label.setPixmap(scaled)
 
     def set_selected_id(self, character_id: str) -> None:
@@ -236,7 +237,12 @@ class ChooseBuddyScreen(QWidget):
             return
         self._selected_id = character_id
         for cid, button in self._option_buttons.items():
-            button.setChecked(cid == character_id)
+            is_sel = cid == character_id
+            button.setChecked(is_sel)
+            lbl = self._title_labels.get(cid)
+            opt = self._options_by_id.get(cid)
+            if lbl is not None and opt is not None:
+                lbl.setText(f"{opt.display_name} (Selected)" if is_sel else opt.display_name)
 
     def selected_id(self) -> str:
         """Return currently selected character ID."""

@@ -20,7 +20,7 @@ from desktop_buddy.activity import (
 from desktop_buddy.animation.animation_controller import AnimationController
 from desktop_buddy.animation.animation_state import AnimationState
 from desktop_buddy.characters.asset_loader import CharacterAssetLoader
-from desktop_buddy.characters.registry import load_character_by_id
+from desktop_buddy.characters.registry import CharacterRegistry
 from desktop_buddy.config.settings import SettingsManager
 from desktop_buddy.core.constants import (
     APP_NAME,
@@ -53,6 +53,7 @@ from desktop_buddy.onboarding.profile import (
 from desktop_buddy.onboarding.window import OnboardingWindow
 from desktop_buddy.personality import load_personality_profile
 from desktop_buddy.ui.buddy_window import BuddyWindow
+from desktop_buddy.ui.character_library import BuddyCharacterLibrary
 from desktop_buddy.ui.interaction_menu import BuddyInteractionMenu
 from desktop_buddy.ui.main_window import MainWindow
 from desktop_buddy.ui.positioning import ScreenBounds, serialize_position
@@ -95,6 +96,8 @@ class ApplicationContext:
     task_manager: TaskManager | None = None
     utility_panel: BuddyUtilityPanel | None = None
     utility_settings: UtilitySettings | None = None
+    character_registry: CharacterRegistry | None = None
+    character_library: BuddyCharacterLibrary | None = None
 
     def needs_onboarding(self) -> bool:
         """Return True when first-time onboarding has not yet been completed."""
@@ -105,6 +108,7 @@ class ApplicationContext:
         controller = OnboardingController(
             self.settings_manager,
             initial_settings=self.settings,
+            character_registry=self.character_registry,
         )
         window = OnboardingWindow(
             controller,
@@ -119,8 +123,14 @@ class ApplicationContext:
     def complete_onboarding_transition(self, updated_settings: dict[str, Any]) -> None:
         """Apply completed onboarding choices and transition seamlessly into BuddyWindow."""
         self.settings.update(updated_settings)
+        chosen_id = str(updated_settings.get("character_id", DEFAULT_CHARACTER_ID)).strip() or DEFAULT_CHARACTER_ID
         display_name = str(
             updated_settings.get("character_display_name", DEFAULT_BUDDY_DISPLAY_NAME)
+        )
+        self.switch_character(
+            chosen_id,
+            persist=False,
+            custom_display_name=display_name,
         )
         self.buddy_window.set_display_name(display_name)
         always_on_top = _coerce_bool_setting(
@@ -138,6 +148,8 @@ class ApplicationContext:
         if self.utility_panel is not None:
             self.utility_panel.set_always_on_top(always_on_top)
             self.utility_panel.set_buddy_display_name(display_name)
+        if self.character_library is not None:
+            self.character_library.set_always_on_top(always_on_top)
         if self.interaction_controller is not None:
             self.interaction_controller.update_user_preferences(
                 user_name=str(updated_settings.get("user_name", "")),
@@ -170,6 +182,8 @@ class ApplicationContext:
             return
         if self.utility_panel is not None and self.utility_panel.isVisible():
             self.utility_panel.dismiss()
+        if self.character_library is not None and self.character_library.isVisible():
+            self.character_library.dismiss()
         if self.interaction_controller is not None:
             self.interaction_controller.context.set_runtime_flags(menu_open=True)
         self.interaction_menu.open_for_anchor(self.buddy_window.geometry())
@@ -181,7 +195,102 @@ class ApplicationContext:
         self._mark_direct_buddy_activity()
         if self.interaction_menu is not None and self.interaction_menu.isVisible():
             self.interaction_menu.dismiss()
+        if self.character_library is not None and self.character_library.isVisible():
+            self.character_library.dismiss()
         self.utility_panel.open_for_anchor(self.buddy_window.geometry(), tab_key=tab_key)
+
+    def open_character_library(self) -> None:
+        """Open the compact companion Character Library & Importer near BuddyWindow."""
+        if self.character_library is None or not self.buddy_window.isVisible():
+            return
+        self._mark_direct_buddy_activity()
+        if self.interaction_menu is not None and self.interaction_menu.isVisible():
+            self.interaction_menu.dismiss()
+        if self.utility_panel is not None and self.utility_panel.isVisible():
+            self.utility_panel.dismiss()
+        self.character_library.open_for_anchor(self.buddy_window.geometry())
+
+    def switch_character(
+        self,
+        character_id: str,
+        *,
+        persist: bool = True,
+        custom_display_name: str | None = None,
+    ) -> bool:
+        """Safely switch runtime companion character, scale, personality, and settings."""
+        if self.character_registry is None:
+            return False
+
+        old_manifest = self.animation_controller.manifest
+        new_manifest = self.character_registry.load_manifest(
+            character_id,
+            allow_fallback_to_default=False,
+        )
+        if new_manifest is None:
+            self.logger.warning("Cannot switch to unavailable character '%s'.", character_id)
+            return False
+
+        if self.speech_bubble is not None and self.speech_bubble.isVisible():
+            self.speech_bubble.hide_bubble(animated=False)
+        if self.interaction_controller is not None:
+            self.interaction_controller.end_conversation()
+            self.interaction_controller.context.clear_active_bubble()
+
+        if not self.animation_controller.switch_character(new_manifest):
+            return False
+
+        if not self.buddy_window.isVisible():
+            self.animation_controller.pause()
+
+        self.buddy_window.apply_character_scale(new_manifest.default_scale)
+        self.buddy_window.ensure_within_screens()
+
+        current_name = self.buddy_window.buddy_display_name
+        if custom_display_name is not None:
+            resolved_name = str(custom_display_name).strip() or new_manifest.display_name
+        elif old_manifest is None or current_name == old_manifest.display_name:
+            resolved_name = new_manifest.display_name
+        else:
+            resolved_name = current_name
+
+        self.buddy_window.set_display_name(resolved_name)
+        if self.interaction_menu is not None:
+            self.interaction_menu.set_buddy_display_name(resolved_name)
+        if self.utility_panel is not None:
+            self.utility_panel.set_buddy_display_name(resolved_name)
+
+        new_profile = load_personality_profile(
+            new_manifest.character_id,
+            display_name=resolved_name,
+            manifest=new_manifest,
+        )
+        if self.interaction_controller is not None:
+            self.interaction_controller.set_personality_profile(new_profile)
+            self.interaction_controller.update_user_preferences(buddy_display_name=resolved_name)
+        if self.interaction_menu is not None:
+            self.interaction_menu.set_conversation_choices(new_profile.conversation_choices)
+
+        if self.character_library is not None:
+            self.character_library.set_active_character_id(new_manifest.character_id)
+
+        self.settings["character_id"] = new_manifest.character_id
+        self.settings["character_display_name"] = resolved_name
+        if persist:
+            updates = {
+                "character_id": new_manifest.character_id,
+                "character_display_name": resolved_name,
+            }
+            try:
+                self.settings_manager.update(updates)
+            except OSError as exc:
+                self.logger.warning("Failed to persist selected character (%s).", type(exc).__name__)
+
+        self.logger.info(
+            "Switched active buddy to '%s' (%s).",
+            resolved_name,
+            new_manifest.character_id,
+        )
+        return True
 
     def trigger_utility_reaction(
         self,
@@ -360,6 +469,8 @@ class ApplicationContext:
         self._reposition_active_bubble()
         if self.utility_panel is not None and self.utility_panel.isVisible():
             self.utility_panel.reanchor_to(self.buddy_window.geometry())
+        if self.character_library is not None and self.character_library.isVisible():
+            self.character_library.reanchor_to(self.buddy_window.geometry())
 
     def _show_speech_bubble(self, text: str, duration_ms: int, category: str) -> None:
         if self.speech_bubble is None or not self.buddy_window.isVisible():
@@ -401,6 +512,9 @@ class ApplicationContext:
         if self.utility_panel is not None:
             self.utility_panel.shutdown()
             self.utility_panel.close()
+        if self.character_library is not None:
+            self.character_library.shutdown()
+            self.character_library.close()
         if self.interaction_menu is not None:
             self.interaction_menu.close()
         if self.speech_bubble is not None:
@@ -456,6 +570,8 @@ class ApplicationContext:
             self.break_reminder.stop()
         if self.utility_panel is not None and self.utility_panel.isVisible():
             self.utility_panel.dismiss()
+        if self.character_library is not None and self.character_library.isVisible():
+            self.character_library.dismiss()
         if self.interaction_menu is not None and self.interaction_menu.isVisible():
             self.interaction_menu.dismiss()
         if self.speech_bubble is not None and self.speech_bubble.isVisible():
@@ -488,6 +604,8 @@ class ApplicationContext:
             self.interaction_menu.set_always_on_top(desired)
         if self.utility_panel is not None:
             self.utility_panel.set_always_on_top(desired)
+        if self.character_library is not None:
+            self.character_library.set_always_on_top(desired)
         self.persist_setting("always_on_top", desired)
         self.logger.info("Buddy always_on_top set to %s.", desired)
 
@@ -576,14 +694,30 @@ def initialize_application(
     qt_app = _get_or_create_qt_application(argv)
     main_window = MainWindow(settings=settings)
 
+    character_registry = CharacterRegistry(
+        builtin_dir=characters_dir,
+        app_data_dir=resolved_data_dir,
+    )
     raw_character_id = settings.get("character_id")
     configured_character_id = (
         raw_character_id.strip()
         if isinstance(raw_character_id, str) and raw_character_id.strip()
         else DEFAULT_CHARACTER_ID
     )
-    target_character_id = character_id or configured_character_id
-    manifest = load_character_by_id(target_character_id, characters_dir=characters_dir)
+    if character_id is not None:
+        target_character_id = character_id
+        manifest = character_registry.load_manifest(
+            target_character_id,
+            allow_fallback_to_default=False,
+        )
+    else:
+        target_character_id = configured_character_id
+        manifest = character_registry.load_manifest(
+            target_character_id,
+            allow_fallback_to_default=True,
+        )
+        if manifest is not None:
+            target_character_id = manifest.character_id
     asset_loader = CharacterAssetLoader()
     animation_controller = AnimationController(manifest, asset_loader=asset_loader)
 
@@ -627,6 +761,7 @@ def initialize_application(
     personality_profile = load_personality_profile(
         target_character_id,
         display_name=profile.character_display_name,
+        manifest=manifest,
     )
     history_store = ConversationHistoryStore(app_data_dir=resolved_data_dir)
     interaction_context = InteractionContextManager(
@@ -695,6 +830,12 @@ def initialize_application(
         always_on_top=always_on_top,
         screens_provider=screens_provider,
     )
+    character_library = BuddyCharacterLibrary(
+        character_registry,
+        active_character_id=target_character_id,
+        always_on_top=always_on_top,
+        screens_provider=screens_provider,
+    )
 
     context = ApplicationContext(
         qt_app=qt_app,
@@ -717,6 +858,8 @@ def initialize_application(
         task_manager=task_manager,
         utility_panel=utility_panel,
         utility_settings=utility_settings,
+        character_registry=character_registry,
+        character_library=character_library,
     )
 
     buddy_window.position_changed.connect(
@@ -730,9 +873,11 @@ def initialize_application(
 
     interaction_menu.interaction_requested.connect(context.trigger_user_interaction)
     interaction_menu.utility_requested.connect(context.open_utility_panel)
+    interaction_menu.library_requested.connect(context.open_character_library)
     interaction_menu.conversation_opened.connect(interaction_controller.start_conversation)
     interaction_menu.menu_closed.connect(context._on_interaction_menu_closed)
     utility_panel.utility_settings_updated.connect(context.update_utility_settings)
+    character_library.character_selected.connect(context.switch_character)
 
     interaction_controller.bubble_requested.connect(context._show_speech_bubble)
     interaction_controller.bubble_dismiss_requested.connect(
