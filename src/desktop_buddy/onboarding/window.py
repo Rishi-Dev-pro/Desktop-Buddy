@@ -128,6 +128,18 @@ QPushButton[role="characterCard"]:checked {
     background-color: #EEF2FF;
     border-color: #4F46E5;
 }
+QLabel[role="cardTitle"] {
+    color: #1E1B2E;
+    font-size: 13px;
+    font-weight: 700;
+    background-color: transparent;
+}
+QPushButton[role="characterCard"] QLabel {
+    background-color: transparent;
+}
+QPushButton[role="characterCard"] QLabel[role="cardTitle"] {
+    color: #312E81;
+}
 QFrame[role="comingSoonCard"] {
     background-color: #F8F5F0;
     border: 1px dashed #D6C8B8;

@@ -360,9 +360,9 @@ class PreferencesScreen(QWidget):
         self.interaction_group = QButtonGroup(self)
         self.radio_buttons: dict[str, QRadioButton] = {}
         options = [
-            ("quiet", "Quiet — calm & minimal reactions"),
+            ("quiet", "Quiet — calm && minimal reactions"),
             ("balanced", "Balanced — friendly occasional reactions (Default)"),
-            ("very_interactive", "Very Interactive — playful & expressive"),
+            ("very_interactive", "Very Interactive — playful && expressive"),
         ]
 
         layout.addWidget(self.heading_label)
