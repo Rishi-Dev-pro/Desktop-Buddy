@@ -63,3 +63,27 @@ This document records key technical decisions across Desktop Buddy phases.
 ### 14. Error Fallback Strategy
 - **Decision:** Handle missing manifests, invalid JSON, unsafe paths, missing/corrupt PNGs, dimension mismatches, and unsupported states by logging actionable diagnostics via `desktop_buddy.characters` / `desktop_buddy.animation` and degrading gracefully (`state -> default idle -> BuddySurface static fallback silhouette`).
 - **Rationale:** Ensures corrupt or partial custom character packs never crash the desktop companion or modify user files during recovery.
+
+### 15. Separation of Character Pack ID and Buddy Display Name
+- **Decision:** Keep `character_id` (`"default_buddy"`) distinct from `character_display_name` (default `"Mochi"`), and apply custom display names via `BuddyWindow.set_display_name()` (`toolTip` and `accessibleName`) rather than changing `BuddyWindow.windowTitle()` (`APP_NAME` / `"Desktop Buddy"`).
+- **Rationale:** Decouples asset-pack resolution from user nicknames so renaming Mochi never breaks character loading, and preserves Win32 / test identification of the `"Desktop Buddy"` floating window.
+- **Consequences:** Future character packs can keep stable directory IDs while supporting free-form user nicknames.
+
+### 16. Finish-Only Onboarding Completion Persistence
+- **Decision:** Store draft onboarding inputs inside `OnboardingController` during Back/Continue navigation and invoke `SettingsManager.update()` with `onboarding_completed = True` only inside `complete_onboarding()` when **Finish** is clicked.
+- **Rationale:** Prevents premature completion if a user closes onboarding mid-flow (`X` button) and ensures subsequent restarts resume onboarding cleanly without half-written profile states.
+- **Consequences:** Requires calling `context.show_buddy()` before closing `OnboardingWindow` on Finish so `QApplication` keeps running during the handoff.
+
+### 17. Shared Animation Engine Inside Onboarding Preview
+- **Decision:** Connect `OnboardingWindow.preview_surface` (`BuddySurface`) to the single `AnimationController` created in `initialize_application()` rather than creating a second character loader, controller, or animation timer.
+- **Rationale:** Avoids duplicate PNG decoding, duplicate timers, and memory overhead, while exercising the real Phase 03 Mochi idle and happy states smoothly inside onboarding.
+- **Consequences:** Explicitly tracks `_preview_connected` in `OnboardingWindow` so PySide6 does not emit duplicate-disconnect warnings between Finish cleanup and `closeEvent`.
+
+### 18. Preference-Only Persistence for `start_with_windows`
+- **Decision:** Save `start_with_windows` (`False` by default) to `settings.json` during onboarding without writing Windows Registry `Run` keys or scheduled tasks in Phase 04.
+- **Rationale:** Keeps Phase 04 strictly in scope, avoids side effects on user Registry hives during development and testing, and prepares the schema for later OS startup integration.
+- **Consequences:** Screen 5 displays clear copy explaining that the preference is saved cleanly now and OS startup wiring belongs to a later phase.
+
+### 19. Legacy `buddy_visible=False` Normalization Before Onboarding Branch
+- **Decision:** Normalize saved `buddy_visible=False` to `True` with the recovery log message at the start of `run_application()`, before branching on `context.needs_onboarding()`.
+- **Rationale:** Preserves pre-existing Phase 02 crash/visibility recovery behavior (`test_run_application_restores_visibility_if_saved_false_and_handles_invalid_always_on_top`) without breaking normal first-launch onboarding or altering existing valid config files on `initialize_application()`.

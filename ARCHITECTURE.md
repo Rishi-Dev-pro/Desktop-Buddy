@@ -31,6 +31,12 @@ D-buddy/
 │       ├── logging/
 │       │   ├── __init__.py
 │       │   └── logger.py                 # RotatingFileHandler setup & lifecycle logs
+│       ├── onboarding/
+│       │   ├── __init__.py
+│       │   ├── controller.py             # 6-step flow state machine & draft retention
+│       │   ├── profile.py                # Profile validation & settings persistence helpers
+│       │   ├── screens.py                # Modular widgets for each onboarding screen
+│       │   └── window.py                 # Centered 6-step OnboardingWindow UI
 │       ├── ui/
 │       │   ├── __init__.py
 │       │   ├── buddy_surface.py          # Aspect-ratio-preserving character renderer
@@ -58,6 +64,8 @@ D-buddy/
 │   ├── test_characters.py
 │   ├── test_config.py
 │   ├── test_logging.py
+│   ├── test_onboarding_flow.py
+│   ├── test_onboarding_profile.py
 │   ├── test_positioning.py
 │   └── test_renderer.py
 ├── .gitignore
@@ -94,3 +102,18 @@ D-buddy/
 - `AnimationController.frame_ready` connects to `BuddyWindow.set_character_frame()`, which forwards the `QPixmap` to `BuddySurface.set_frame()`.
 - `BuddySurface` ignores duplicate frame updates (no unnecessary `update()` calls), preserves aspect ratio (`KeepAspectRatio`) centered within widget bounds, caches DPR-aware `SmoothTransformation` scaled pixmaps by `(cacheKey, width, height, dpr)`, maintains alpha-0 transparent margins, and paints a static fallback silhouette if no character frame is available.
 - `ApplicationContext.hide_buddy()` pauses `AnimationController` timers while hidden, `show_buddy()` resumes them, and `BuddyWindow.closeEvent` / `ApplicationContext.close_buddy()` / `run_application()` `finally:` call `animation_controller.shutdown()` to stop timers and clear cached pixmaps.
+
+## Phase 04 Subsystems
+
+### 1. Onboarding Profile & Validation (`desktop_buddy.onboarding.profile`)
+- Defines `OnboardingProfile`, `OnboardingValidationError`, and pure helpers (`validate_user_name`, `validate_buddy_display_name`, `normalize_interaction_preference`, `is_onboarding_completed`, `load_onboarding_profile`, `profile_to_settings_updates`).
+- Keeps internal character pack ID (`character_id = "default_buddy"`) distinct from the customizable companion display name (`character_display_name = "Mochi"`).
+
+### 2. Onboarding State Flow & Modular Screens (`desktop_buddy.onboarding.controller`, `screens`, `window`)
+- `OnboardingController` manages transitions across the 6 onboarding steps (`WELCOME`, `USER_NAME`, `CHOOSE_BUDDY`, `NAME_BUDDY`, `PREFERENCES`, `MEET_BUDDY`), preserves in-memory draft edits across Back/Continue clicks, and persists `onboarding_completed = True` only inside `complete_onboarding()` when **Finish** is clicked.
+- `OnboardingWindow` hosts a single shared `BuddySurface` preview connected to the application's single `AnimationController` (`frame_ready` signal), switches Mochi into `happy` on Screen 6 (`MeetBuddyScreen`), tracks connection state cleanly on teardown, and fades gently between steps using `QPropertyAnimation`.
+
+### 3. Startup Branching & Finish Handoff (`desktop_buddy.core.application`)
+- `initialize_application()` builds the `ApplicationContext` (loading saved `character_id` and applying `character_display_name` to `BuddyWindow` tooltip/accessible name without changing `APP_NAME` window title or rewriting pre-existing legacy config files).
+- `run_application()` normalizes `buddy_visible=False` recovery, then launches `OnboardingWindow` when `needs_onboarding()` is `True`, or calls `show_buddy()` directly for returning users.
+- Clicking **Finish** invokes `ApplicationContext.complete_onboarding_transition()`, updating `BuddyWindow` display name and `always_on_top` preference and showing `BuddyWindow` **before** `OnboardingWindow` closes so Qt never hits a zero-window shutdown race. Closing onboarding early exits cleanly with `onboarding_completed = False`.

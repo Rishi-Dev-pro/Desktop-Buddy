@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-**Phase 03 — Character & Animation Engine** (Complete)
+**Phase 04 — First-Time Onboarding** (Complete)
 
 ## Completed Tasks
 
@@ -30,29 +30,40 @@
   - Added dev-only animation preview tool `scripts/preview_animations.py`.
 - [x] Added Phase 03 test suites (`tests/test_characters.py`, `tests/test_animation_player.py`, `tests/test_animation_controller.py`, `tests/test_renderer.py`, and integration tests in `tests/test_application.py`).
 
+### Phase 04 — First-Time Onboarding
+- [x] **Onboarding profile & settings persistence (`src/desktop_buddy/onboarding/profile.py`, `core/constants.py`):**
+  - Extended `DEFAULT_SETTINGS` with `onboarding_completed`, `user_name`, `character_id`, `character_display_name`, `start_with_windows`, and `interaction_preference` while keeping legacy Phase 01–03 config files compatible without unintended rewrites.
+  - Implemented whitespace trimming, empty/overlong validation, interaction preference normalization, and Finish-only completion persistence while keeping `character_id` (`"default_buddy"`) distinct from `character_display_name` (`"Mochi"`).
+- [x] **6-screen onboarding flow & UI (`src/desktop_buddy/onboarding/controller.py`, `screens.py`, `window.py`):**
+  - Implemented `OnboardingController` managing the 6 onboarding steps (`Welcome`, `Your Name`, `Choose Your Buddy`, `Name Your Buddy`, `Basic Preferences`, `Meet Your Buddy`), Back navigation draft preservation, and inline validation feedback.
+  - Built centered, warm-styled `OnboardingWindow` (`520x580`) with step indicator dots, keyboard Enter submission, subtle fade transitions, and live Mochi animated preview reusing `AnimationController` and `BuddySurface` with zero duplicate animation timers.
+  - Added Screen 3 selection card (`Mochi (Selected)` plus disabled `More Buddies Soon` placeholder) and Screen 5 preferences (`start_with_windows` preference-only toggle without Registry edits, `always_on_top` toggle, and `quiet`/`balanced`/`very_interactive` options).
+- [x] **First-launch application integration (`src/desktop_buddy/core/application.py`, `ui/buddy_window.py`):**
+  - Updated `run_application()` and `ApplicationContext` to launch onboarding cleanly on first run (`onboarding_completed` not `True`), transition directly into floating `BuddyWindow` with applied preferences on Finish, skip onboarding cleanly for returning users, and leave `onboarding_completed = False` if dismissed early.
+  - Added `BuddyWindow.set_display_name()` updating tooltip/accessible name while keeping `APP_NAME` (`"Desktop Buddy"`) intact as the window title.
+- [x] Added Phase 04 automated test suites (`tests/test_onboarding_profile.py`, `tests/test_onboarding_flow.py`, and Phase 04 integration tests in `tests/test_application.py`).
+
 ## Pending Tasks
 
-- [ ] Phase 04+: First-time onboarding, character selection/imports, personality/proactive behaviour, keyboard activity hooks, timers, system tray integration, SQLite persistence, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 03).
+- [ ] Phase 05+: Custom character selection/imports, Windows OS startup registration honoring saved `start_with_windows`, proactive personality behavior honoring `interaction_preference`, keyboard activity hooks, timers, system tray integration, SQLite persistence, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 04).
 
 ## Automated Test Results
 
-- `python -m py_compile` across 40 `.py` files (`src/`, `tests/`, `scripts/`): **passed**.
-- `python -m pytest`: **56 passed** (`test_animation_controller.py`: 5, `test_animation_player.py`: 5, `test_application.py`: 12, `test_buddy_window.py`: 6, `test_characters.py`: 6, `test_config.py`: 7, `test_logging.py`: 4, `test_positioning.py`: 9, `test_renderer.py`: 2) in Qt `offscreen` mode using isolated `tmp_path` directories.
+- `python -m compileall -q src tests`: **passed**.
+- `python -m pytest`: **68 passed** (`test_animation_controller.py`: 5, `test_animation_player.py`: 5, `test_application.py`: 16, `test_buddy_window.py`: 6, `test_characters.py`: 6, `test_config.py`: 7, `test_logging.py`: 4, `test_onboarding_flow.py`: 3, `test_onboarding_profile.py`: 5, `test_positioning.py`: 9, `test_renderer.py`: 2) in Qt `offscreen` mode using isolated `tmp_path` directories.
 - `%LOCALAPPDATA%/DesktopBuddy` remained untouched during automated tests.
 
 ## Live Windows Verification Results & Limitations
 
-- Verified under the live Windows Qt platform plugin (`windows` QPA) on `\\.\DISPLAY1` (`1536x864`, `1536x816` available work area, `1.25` DPR):
-  - Cold startup (`initialize_application`): `163.82 ms`, loading only `idle` lazily (`('idle',)`).
-  - Live `idle` frame progression observed via `QTimer` (`0 -> 1`).
-  - All 7 states (`idle`, `happy`, `sad`, `thinking`, `sleeping`, `excited`, `talking`) rendered inside `BuddyWindow` with `alpha == 0` corner transparency (`WS_CAPTION` absent, `WS_EX_TOPMOST`, `WS_EX_TOOLWINDOW`, `WS_EX_LAYERED`); cold state transitions measured `10.28–14.56 ms` and warm cached transitions `0.75–2.63 ms`.
-  - Resizing to `240x180` centered Mochi at `(30, 0, 180, 180)` preserving aspect ratio.
-  - `QTest` dragging while animating moved the window `(1352, 632) -> (1232, 532)` and persisted position; standalone `python -m desktop_buddy.main` restart restored `(1232, 532)` and exited cleanly (`0`) on `WM_CLOSE`.
-  - Dev preview harness (`scripts/preview_animations.py`) launched, switched states, and exited with code `0`.
+- Verified Phase 03 runtime under live Windows QPA (`windows`) and re-verified Phase 04 onboarding end-to-end under live `windows` QPA on `\\.\DISPLAY1` (`1536x816` available work area, `1.25` DPR):
+  - Onboarding window opened centered inside primary work area (`520x610` frame / `650x725` DPR capture) with live Mochi `idle` animation preview and clean visual inspection across all 6 screens plus empty-name validation feedback and Back navigation state retention.
+  - Fixed two live visual issues spotted during screenshot inspection: added dark contrast styling (`#312E81` / `#1E1B2E`) for child card labels in `ChooseBuddyScreen` and escaped `&` (`&&`) in `PreferencesScreen` radio options so Qt does not treat them as mnemonic accelerators.
+  - Clicking Finish closed `OnboardingWindow`, applied `always_on_top`, `character_display_name` (`"Mochi Buddy"`), and saved settings atomically, and transitioned directly into floating `BuddyWindow` (`WS_EX_TOPMOST`, `WS_EX_TOOLWINDOW`, `WS_EX_LAYERED`) with smooth mouse dragging (`pos=(1242, 562)`).
+  - Standalone `python -m desktop_buddy.main` returning-user subprocess skipped onboarding cleanly (`BuddyWindow` appeared directly, no `Welcome` window) and exited with code `0` on Win32 `WM_CLOSE`.
 - **Remaining Limitations:**
-  - Single physical monitor (`\\.\DISPLAY1`) attached during verification; multi-monitor hardware rendering during animation was not tested on physical multi-display hardware.
-  - Because this environment runs without an interactive foreground desktop (`GetForegroundWindow() == 0`), DWM desktop-wide screen capture (`grabWindow(0)`) returns black and `user32.mouse_event` cannot drive the interactive user desktop; manual mouse dragging and live state preview on an unlocked desktop should be spot-checked interactively using `python -m desktop_buddy.main` and `python scripts/preview_animations.py`.
+  - Single physical monitor (`\\.\DISPLAY1`) attached during verification.
+  - Because this environment runs without an interactive foreground desktop (`GetForegroundWindow() == 0`), DWM desktop-wide screen capture (`grabWindow(0)`) returns black and `user32.mouse_event` cannot drive the interactive user desktop; manual visual walkthrough on an interactive desktop can be spot-checked by launching `python -m desktop_buddy.main` with a clean `settings.json`.
 
 ## Next Phase
 
-**Phase 04** (Not Started): Onboarding / system integration / user interaction layer (as defined by project roadmap).
+**Phase 05** (Not Started): Companion interaction, tray/system integration, or additional characters (as defined by project roadmap).
