@@ -87,3 +87,23 @@ This document records key technical decisions across Desktop Buddy phases.
 ### 19. Legacy `buddy_visible=False` Normalization Before Onboarding Branch
 - **Decision:** Normalize saved `buddy_visible=False` to `True` with the recovery log message at the start of `run_application()`, before branching on `context.needs_onboarding()`.
 - **Rationale:** Preserves pre-existing Phase 02 crash/visibility recovery behavior (`test_run_application_restores_visibility_if_saved_false_and_handles_invalid_always_on_top`) without breaking normal first-launch onboarding or altering existing valid config files on `initialize_application()`.
+
+### 20. Event-Driven Interaction Controller Over Scattered Button Callbacks
+- **Decision:** Route all user actions (`Pet`, `Hug`, `Hello`, `Play`, `Talk` topics, `Dismiss`) and buddy-initiated check-ins as structured `InteractionEvent` objects through `InteractionController` and `InteractionContextManager`.
+- **Rationale:** Centralizes cooldowns, dismissal backoff suppression, anti-repeat tracking, emotion mapping, and history filtering in UI-independent Python classes so future tray menus, hotkeys, or characters trigger identical companion behavior cleanly.
+
+### 21. Separate Personality Data From Interaction Engine and Use Template Variation
+- **Decision:** Store Mochi's personality traits, response pools, and companion conversation choices in immutable `PersonalityProfile` data inside `desktop_buddy.personality`, selected cleanly without repeats via `ResponseSelector`.
+- **Rationale:** Satisfies local/offline zero-API operation while keeping future Phase 08 character personalities declarative without modifying interaction logic or embedding AI/cloud dependencies.
+
+### 22. Reuse Verified Animation States for Pet/Hug While Preparing for Future `hug` State
+- **Decision:** Audit all 7 existing PNG states (`idle`, `happy`, `sad`, `thinking`, `sleeping`, `excited`, `talking`) confirming visually distinct silhouettes and effects, and map `Pet` -> `happy` and `Hug` -> `excited` via `resolve_emotion_and_state()` with profile `emotion_overrides` checked first against `AnimationController.available_states`.
+- **Rationale:** Avoids fabricating nonexistent states while visually differentiating affectionate hugs (`excited` star eyes and sparkles) from gentle pats (`happy`), and enables future character packs defining a native `hug` clip to work automatically without changing controller code.
+
+### 23. Bounded Atomic JSON Conversation History Without Raw Keystroke Capture
+- **Decision:** Persist meaningful companion turns (`conversation_reply`, `positive_share`, `negative_share`, `encouragement`, `hug`) in `%LOCALAPPDATA%/DesktopBuddy/conversation_history.json` capped at 30 entries / 14 days, excluding mundane click/pet/dismiss events and capturing zero typed keystrokes or desktop activity.
+- **Rationale:** Matches existing JSON `SettingsManager` atomic persistence, avoids introducing heavyweight SQLite schema overhead prematurely before Phase 09, and honors strict local privacy boundaries.
+
+### 24. Non-Activating `SpeechBubble` and `Qt.Popup` Contextual Menu Near `BuddyWindow`
+- **Decision:** Implement `SpeechBubble` as a `Tool | WA_ShowWithoutActivating` window anchored cleanly outside `BuddyWindow` geometry (tethered on `BuddyWindow.moved`), and `BuddyInteractionMenu` as a `Qt.Popup` toggled on `BuddyWindow.clicked`.
+- **Rationale:** Prevents active desktop focus stealing during casual speech bubbles, ensures temporary messages never obstruct clicking or dragging Mochi, flips placement cleanly near screen borders, and leverages Qt's native outside-click + `Escape` dismissal for the contextual menu.

@@ -28,6 +28,13 @@ D-buddy/
 │       ├── config/
 │       │   ├── __init__.py
 │       │   └── settings.py               # JSON SettingsManager with atomic writes
+│       ├── interaction/
+│       │   ├── __init__.py
+│       │   ├── context.py                # Cooldowns, suppression, preference policies
+│       │   ├── controller.py             # Interaction orchestration & safe timers
+│       │   ├── emotions.py               # Interaction -> AnimationState mapping
+│       │   ├── events.py                 # InteractionEvent & InteractionReaction models
+│       │   └── history.py                # Bounded local conversation_history.json store
 │       ├── logging/
 │       │   ├── __init__.py
 │       │   └── logger.py                 # RotatingFileHandler setup & lifecycle logs
@@ -37,12 +44,19 @@ D-buddy/
 │       │   ├── profile.py                # Profile validation & settings persistence helpers
 │       │   ├── screens.py                # Modular widgets for each onboarding screen
 │       │   └── window.py                 # Centered 6-step OnboardingWindow UI
+│       ├── personality/
+│       │   ├── __init__.py
+│       │   ├── models.py                 # PersonalityProfile & ConversationChoice models
+│       │   ├── profiles.py               # Built-in Mochi profile & character loader
+│       │   └── selector.py               # Anti-repeat template selector
 │       ├── ui/
 │       │   ├── __init__.py
 │       │   ├── buddy_surface.py          # Aspect-ratio-preserving character renderer
 │       │   ├── buddy_window.py           # Frameless, transparent, draggable floating window
+│       │   ├── interaction_menu.py       # Compact floating contextual action/talk popup
 │       │   ├── main_window.py            # Preserved Phase 01 welcome QMainWindow
-│       │   └── positioning.py            # Multi-monitor bounds, clamping, recovery
+│       │   ├── positioning.py            # Multi-monitor bounds, clamping, anchor placement
+│       │   └── speech_bubble.py          # Non-activating floating speech bubble widget
 │       └── utils/
 │           ├── __init__.py
 │           └── paths.py                  # Platform-aware user data path resolution
@@ -63,11 +77,15 @@ D-buddy/
 │   ├── test_buddy_window.py
 │   ├── test_characters.py
 │   ├── test_config.py
+│   ├── test_interaction_engine.py
+│   ├── test_interaction_ui.py
 │   ├── test_logging.py
 │   ├── test_onboarding_flow.py
 │   ├── test_onboarding_profile.py
+│   ├── test_personality.py
 │   ├── test_positioning.py
-│   └── test_renderer.py
+│   ├── test_renderer.py
+│   └── test_speech_bubble.py
 ├── .gitignore
 ├── pyproject.toml
 ├── requirements.txt
@@ -117,3 +135,21 @@ D-buddy/
 - `initialize_application()` builds the `ApplicationContext` (loading saved `character_id` and applying `character_display_name` to `BuddyWindow` tooltip/accessible name without changing `APP_NAME` window title or rewriting pre-existing legacy config files).
 - `run_application()` normalizes `buddy_visible=False` recovery, then launches `OnboardingWindow` when `needs_onboarding()` is `True`, or calls `show_buddy()` directly for returning users.
 - Clicking **Finish** invokes `ApplicationContext.complete_onboarding_transition()`, updating `BuddyWindow` display name and `always_on_top` preference and showing `BuddyWindow` **before** `OnboardingWindow` closes so Qt never hits a zero-window shutdown race. Closing onboarding early exits cleanly with `onboarding_completed = False`.
+
+## Phase 05 Subsystems
+
+### 1. Personality Engine (`desktop_buddy.personality`)
+- `PersonalityProfile` separates tone traits, conversation choices, emotion overrides, and categorized templates from Qt UI and interaction timing logic.
+- `load_personality_profile()` serves `MOCHI_PERSONALITY_PROFILE` for `"default_buddy"` and provides character-independent custom profile support or safe fallback profiles for future packs.
+- `ResponseSelector` rotates away from recent messages stored in `InteractionContextManager` and interpolates user/buddy display names cleanly.
+
+### 2. Interaction Events, Context & Emotion Integration (`desktop_buddy.interaction`)
+- `InteractionController` processes typed `InteractionEvent` objects (`greeting`, `pet`, `hug`, `play`, `conversation_start`, `conversation_reply`, `positive_share`, `negative_share`, `encouragement`, `buddy_initiated`, `dismiss`).
+- `emotions.py` maps each interaction explicitly to `AnimationState` (`happy` for pet/play/greeting, `excited` for hug/positive wins, `thinking` while Talk options are open, `talking` for encouragement/chat/check-ins, `sad` for empathy, returning cleanly to `idle`).
+- `InteractionContextManager` tracks per-category cooldowns, dismissal backoff suppression, speaking/drag/menu/hidden guards, and Phase 04 `interaction_preference` scaling (`quiet`, `balanced`, `very_interactive`).
+- `ConversationHistoryStore` keeps at most 30 recent non-trivial companion turns (`conversation_history.json`, 14-day retention, atomic writes) without recording raw keystrokes or mundane click/pet noise.
+
+### 3. Contextual Menu & Speech Bubble UI (`desktop_buddy.ui.interaction_menu`, `speech_bubble`, `positioning`)
+- `calculate_anchored_popup_position()` places popups near `BuddyWindow` inside active monitor bounds, flipping below when near the top edge.
+- `SpeechBubble` is a single-instance translucent non-activating card with word wrapping, directional anchor tail, auto-hide fade, dismiss button, and drag tethering via `BuddyWindow.moved`.
+- `BuddyInteractionMenu` opens on `BuddyWindow.clicked` (`Popup` window type auto-dismissing on outside clicks or `Escape` key), offering quick actions (`Pet`, `Hug`, `Hello`, `Play`, `Talk with me...`) and a compact conversation topic page. All interaction timers stop cleanly on `hide_buddy()`, `close_buddy()`, and app shutdown.
