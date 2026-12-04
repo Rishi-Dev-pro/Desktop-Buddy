@@ -770,7 +770,7 @@ def initialize_application(
     focus_manager.focus_encouragement_due.connect(
         lambda: context.trigger_utility_reaction(
             InteractionCategory.BUDDY_INITIATED,
-            source=InteractionSource.BUDDY_INITIATED,
+            source=InteractionSource.BUDDY,
             force=False,
         )
     )
@@ -792,7 +792,7 @@ def initialize_application(
     break_reminder.reminder_triggered.connect(
         lambda _payload: context.trigger_utility_reaction(
             InteractionCategory.UTILITY_BREAK_REMINDER,
-            source=InteractionSource.BUDDY_INITIATED,
+            source=InteractionSource.BUDDY,
             force=True,
         )
     )
