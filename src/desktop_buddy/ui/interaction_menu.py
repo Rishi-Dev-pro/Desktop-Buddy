@@ -188,6 +188,7 @@ class BuddyInteractionMenu(QWidget):
     library_requested = Signal()
     settings_requested = Signal()
     conversation_opened = Signal()
+    chat_requested = Signal()
     menu_closed = Signal(bool)  # True if closed by action, False if dismissed/Esc
 
     def __init__(
@@ -262,10 +263,20 @@ class BuddyInteractionMenu(QWidget):
 
         actions_layout.addLayout(grid)
 
-        talk_btn = QPushButton("Talk with me...", actions_page)
+        chat_btn = QPushButton(f"Chat with {self._buddy_display_name}", actions_page)
+        chat_btn.setObjectName("menuAction_chat")
+        chat_btn.setProperty("role", "menuAction")
+        chat_btn.setIcon(_draw_menu_icon("talk"))
+        chat_btn.setIconSize(QSize(16, 16))
+        chat_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        chat_btn.clicked.connect(self._trigger_chat)
+        self._action_buttons["chat"] = chat_btn
+        actions_layout.addWidget(chat_btn)
+
+        talk_btn = QPushButton("Quick topics...", actions_page)
         talk_btn.setObjectName("menuAction_talk")
         talk_btn.setProperty("role", "menuAction")
-        talk_btn.setIcon(_draw_menu_icon("talk"))
+        talk_btn.setIcon(_draw_menu_icon("pet"))
         talk_btn.setIconSize(QSize(16, 16))
         talk_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         talk_btn.clicked.connect(self._open_talk_page)
@@ -394,6 +405,8 @@ class BuddyInteractionMenu(QWidget):
         cleaned = str(name).strip() or DEFAULT_BUDDY_DISPLAY_NAME
         self._buddy_display_name = cleaned
         self.header_label.setText(cleaned)
+        if "chat" in self._action_buttons:
+            self._action_buttons["chat"].setText(f"Chat with {cleaned}")
         for kind, btn in self._action_buttons.items():
             btn.setAccessibleName(f"{kind.capitalize()} {cleaned}")
 
@@ -469,6 +482,11 @@ class BuddyInteractionMenu(QWidget):
         self._action_taken = True
         self.hide()
         self.settings_requested.emit()
+
+    def _trigger_chat(self) -> None:
+        self._action_taken = True
+        self.hide()
+        self.chat_requested.emit()
 
     def _position_near_anchor(self) -> None:
         self.adjustSize()

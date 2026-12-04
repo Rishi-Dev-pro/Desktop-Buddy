@@ -659,8 +659,50 @@ class BuddySettingsWindow(QWidget):
         )
         box.addWidget(self.suppress_focus_proactive_cb)
 
+        self.dynamic_moods_cb = QCheckBox(
+            "Enable dynamic companion mood transitions (calm, curious, sleepy)",
+            card,
+        )
+        self.dynamic_moods_cb.setObjectName("settingsDynamicMoodsCb")
+        self.dynamic_moods_cb.toggled.connect(
+            lambda v: self._emit_update({"dynamic_moods_enabled": bool(v)})
+        )
+        box.addWidget(self.dynamic_moods_cb)
+
+        self.unanswered_reactions_cb = QCheckBox(
+            "Enable gentle emotional reactions when prompts go unanswered",
+            card,
+        )
+        self.unanswered_reactions_cb.setObjectName("settingsUnansweredCb")
+        self.unanswered_reactions_cb.toggled.connect(
+            lambda v: self._emit_update({"unanswered_reactions_enabled": bool(v)})
+        )
+        box.addWidget(self.unanswered_reactions_cb)
+
+        mood_form = QFormLayout()
+        mood_form.setSpacing(6)
+        self.mood_sensitivity_combo = QComboBox(card)
+        self.mood_sensitivity_combo.setObjectName("settingsMoodSensitivityCombo")
+        self.mood_sensitivity_combo.addItem("Gentle (slower shifts)", "low")
+        self.mood_sensitivity_combo.addItem("Balanced (normal)", "normal")
+        self.mood_sensitivity_combo.addItem("Expressive (quicker shifts)", "high")
+        self.mood_sensitivity_combo.currentIndexChanged.connect(
+            lambda _i: self._emit_update({"mood_sensitivity": str(self.mood_sensitivity_combo.currentData() or "normal")})
+        )
+        mood_form.addRow("Emotional sensitivity:", self.mood_sensitivity_combo)
+
+        self.default_busy_combo = QComboBox(card)
+        self.default_busy_combo.setObjectName("settingsDefaultBusyCombo")
+        for mins in (5, 10, 15, 30, 60):
+            self.default_busy_combo.addItem(f"{mins} minutes", mins)
+        self.default_busy_combo.currentIndexChanged.connect(
+            lambda _i: self._emit_update({"default_busy_minutes": int(self.default_busy_combo.currentData() or 15)})
+        )
+        mood_form.addRow("Default busy duration:", self.default_busy_combo)
+        box.addLayout(mood_form)
+
         hint = QLabel(
-            "Character personalities (Mochi, Byte, Bubbles, Boo, and custom buddies) always honor your Quiet, Do Not Disturb, and privacy boundaries.",
+            "Character personalities (Mochi, Byte, Bubbles, Boo, cutie gadhi, and custom buddies) always honor your Quiet, Busy, Do Not Disturb, and privacy boundaries.",
             card,
         )
         hint.setObjectName("mutedHint")
@@ -698,6 +740,20 @@ class BuddySettingsWindow(QWidget):
         self.extended_idle_spin.valueChanged.connect(self._on_activity_thresholds_changed)
         act_form.addRow("Sleep animation threshold:", self.extended_idle_spin)
         act_box.addLayout(act_form)
+
+        self.idle_sleep_cb = QCheckBox("Allow buddy to fall asleep during extended inactivity", act_card)
+        self.idle_sleep_cb.setObjectName("settingsIdleSleepCb")
+        self.idle_sleep_cb.toggled.connect(
+            lambda v: self._emit_update({"idle_sleep_enabled": bool(v)})
+        )
+        act_box.addWidget(self.idle_sleep_cb)
+
+        self.typing_reaction_cb = QCheckBox("Animate buddy typing mirror during active keyboard bursts", act_card)
+        self.typing_reaction_cb.setObjectName("settingsTypingReactionCb")
+        self.typing_reaction_cb.toggled.connect(
+            lambda v: self._emit_update({"typing_reaction_enabled": bool(v)})
+        )
+        act_box.addWidget(self.typing_reaction_cb)
 
         act_note = QLabel(
             "Turning activity awareness off immediately stops the Windows idle-time timer.",
@@ -1112,11 +1168,25 @@ class BuddySettingsWindow(QWidget):
             self.proactive_cb.setChecked(proactive)
             self.affection_bubbles_cb.setChecked(bool(settings.get("affection_bubbles_enabled", True)))
             self.suppress_focus_proactive_cb.setChecked(bool(settings.get("suppress_proactive_during_focus", True)))
+            self.dynamic_moods_cb.setChecked(bool(settings.get("dynamic_moods_enabled", True)))
+            self.unanswered_reactions_cb.setChecked(bool(settings.get("unanswered_reactions_enabled", True)))
+
+            sens = str(settings.get("mood_sensitivity", "normal"))
+            sidx = self.mood_sensitivity_combo.findData(sens)
+            if sidx >= 0:
+                self.mood_sensitivity_combo.setCurrentIndex(sidx)
+
+            dbusy = int(settings.get("default_busy_minutes", 15))
+            dbidx = self.default_busy_combo.findData(dbusy)
+            if dbidx >= 0:
+                self.default_busy_combo.setCurrentIndex(dbidx)
 
             act_on = bool(settings.get("activity_awareness_enabled", True))
             self.activity_enabled_cb.setChecked(act_on)
             self.short_idle_spin.setValue(round(float(settings.get("inactivity_threshold_seconds", 90.0))))
             self.extended_idle_spin.setValue(round(float(settings.get("extended_inactivity_threshold_seconds", 300.0))))
+            self.idle_sleep_cb.setChecked(bool(settings.get("idle_sleep_enabled", True)))
+            self.typing_reaction_cb.setChecked(bool(settings.get("typing_reaction_enabled", True)))
 
             fpreset = str(settings.get("utility_default_focus_preset", "classic"))
             fidx = self.focus_preset_combo.findData(fpreset)

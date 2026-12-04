@@ -68,12 +68,18 @@ SECTION_DEFAULT_KEYS: dict[str, tuple[str, ...]] = {
         "affection_bubbles_enabled",
         "suppress_proactive_during_focus",
         "focus_auto_continue_cycles",
+        "dynamic_moods_enabled",
+        "mood_sensitivity",
+        "unanswered_reactions_enabled",
+        "default_busy_minutes",
     ),
     "activity": (
         "activity_awareness_enabled",
         "activity_poll_interval_ms",
         "inactivity_threshold_seconds",
         "extended_inactivity_threshold_seconds",
+        "idle_sleep_enabled",
+        "typing_reaction_enabled",
         "break_reminder_enabled",
         "break_reminder_interval_minutes",
         "break_reminder_duration_minutes",
@@ -312,6 +318,11 @@ def validate_settings_dict(
         "suppress_proactive_during_focus",
         "focus_auto_continue_cycles",
         "conversation_history_enabled",
+        "dynamic_moods_enabled",
+        "unanswered_reactions_enabled",
+        "idle_sleep_enabled",
+        "typing_reaction_enabled",
+        "busy_mode_active",
     )
     for bkey in bool_keys:
         validated[bkey] = coerce_bool(
@@ -398,6 +409,23 @@ def validate_settings_dict(
         minimum=MIN_HISTORY_RETENTION_DAYS,
         maximum=MAX_HISTORY_RETENTION_DAYS,
         app_logger=log,
+    )
+    raw_sens = base.get("mood_sensitivity", "normal")
+    norm_sens = raw_sens.strip().lower() if isinstance(raw_sens, str) else "normal"
+    validated["mood_sensitivity"] = norm_sens if norm_sens in {"low", "normal", "high"} else "normal"
+    validated["default_busy_minutes"] = coerce_int(
+        base.get("default_busy_minutes", 15),
+        key="default_busy_minutes",
+        default=15,
+        minimum=5,
+        maximum=60,
+        app_logger=log,
+    )
+    raw_busy_until = base.get("busy_until_utc")
+    validated["busy_until_utc"] = (
+        sanitize_single_line(raw_busy_until)[:64] or None
+        if isinstance(raw_busy_until, str) and raw_busy_until.strip()
+        else None
     )
 
     act = parse_activity_settings(base, app_logger=log)

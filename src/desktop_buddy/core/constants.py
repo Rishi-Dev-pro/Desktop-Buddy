@@ -91,6 +91,14 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "utility_timer_notifications_enabled": True,
     "utility_focus_notifications_enabled": True,
     "utility_sound_enabled": False,
+    "dynamic_moods_enabled": True,
+    "mood_sensitivity": "normal",
+    "unanswered_reactions_enabled": True,
+    "idle_sleep_enabled": True,
+    "typing_reaction_enabled": True,
+    "default_busy_minutes": 15,
+    "busy_mode_active": False,
+    "busy_until_utc": None,
 }
 
 

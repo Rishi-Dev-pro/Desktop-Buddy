@@ -6,6 +6,7 @@ import logging
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -70,6 +71,7 @@ from desktop_buddy.onboarding.window import OnboardingWindow
 from desktop_buddy.personality import load_personality_profile
 from desktop_buddy.ui.buddy_window import BuddyWindow
 from desktop_buddy.ui.character_library import BuddyCharacterLibrary
+from desktop_buddy.ui.chat_window import BuddyChatWindow
 from desktop_buddy.ui.interaction_menu import BuddyInteractionMenu
 from desktop_buddy.ui.main_window import MainWindow
 from desktop_buddy.ui.positioning import ScreenBounds, serialize_position
@@ -85,6 +87,7 @@ from desktop_buddy.utilities import (
     UtilitySettings,
     parse_utility_settings,
 )
+from desktop_buddy.utilities.break_reminder import is_in_quiet_hours
 from desktop_buddy.utils.paths import get_app_data_dir
 
 
@@ -116,6 +119,7 @@ class ApplicationContext:
     character_registry: CharacterRegistry | None = None
     character_library: BuddyCharacterLibrary | None = None
     settings_window: Any = None
+    chat_window: BuddyChatWindow | None = None
 
     def needs_onboarding(self) -> bool:
         """Return True when first-time onboarding has not yet been completed."""
@@ -204,9 +208,27 @@ class ApplicationContext:
             self.utility_panel.dismiss()
         if self.character_library is not None and self.character_library.isVisible():
             self.character_library.dismiss()
+        if self.chat_window is not None and self.chat_window.isVisible():
+            self.chat_window.dismiss()
         if self.interaction_controller is not None:
             self.interaction_controller.context.set_runtime_flags(menu_open=True)
         self.interaction_menu.open_for_anchor(self.buddy_window.geometry())
+
+    def open_chat_window(self) -> None:
+        """Open the dedicated two-way companion Chat panel anchored near BuddyWindow."""
+        if self.chat_window is None or not self.buddy_window.isVisible():
+            return
+        self._mark_direct_buddy_activity()
+        if self.interaction_menu is not None and self.interaction_menu.isVisible():
+            self.interaction_menu.dismiss()
+        if self.utility_panel is not None and self.utility_panel.isVisible():
+            self.utility_panel.dismiss()
+        if self.character_library is not None and self.character_library.isVisible():
+            self.character_library.dismiss()
+        if self.interaction_controller is not None:
+            self.chat_window.set_mood(self.interaction_controller.current_mood.mood)
+            self.chat_window.update_busy_status(self.interaction_controller.context.busy_status())
+        self.chat_window.open_for_anchor(self.buddy_window.geometry())
 
     def open_utility_panel(self, tab_key: str = "timer") -> None:
         """Open the compact floating companion utility panel on ``tab_key``."""
@@ -217,6 +239,8 @@ class ApplicationContext:
             self.interaction_menu.dismiss()
         if self.character_library is not None and self.character_library.isVisible():
             self.character_library.dismiss()
+        if self.chat_window is not None and self.chat_window.isVisible():
+            self.chat_window.dismiss()
         self.utility_panel.open_for_anchor(self.buddy_window.geometry(), tab_key=tab_key)
 
     def open_character_library(self) -> None:
@@ -228,6 +252,8 @@ class ApplicationContext:
             self.interaction_menu.dismiss()
         if self.utility_panel is not None and self.utility_panel.isVisible():
             self.utility_panel.dismiss()
+        if self.chat_window is not None and self.chat_window.isVisible():
+            self.chat_window.dismiss()
         self.character_library.open_for_anchor(self.buddy_window.geometry())
 
     def open_settings_dialog(self, tab_key: str = "general") -> None:
@@ -307,6 +333,17 @@ class ApplicationContext:
 
         if self.character_library is not None:
             self.character_library.set_active_character_id(new_manifest.character_id)
+        if self.chat_window is not None:
+            avatar_pm = self.animation_controller.current_pixmap()
+            self.chat_window.set_character(
+                character_id=new_manifest.character_id,
+                display_name=resolved_name,
+                avatar_pixmap=avatar_pm,
+            )
+            if self.interaction_controller is not None:
+                self.chat_window.set_mood(self.interaction_controller.current_mood.mood)
+        if self.interaction_controller is not None and self.interaction_controller.context.is_busy_mode_active():
+            self.buddy_window.setToolTip(f"{resolved_name} • Quietly waiting")
 
         self.settings["character_id"] = new_manifest.character_id
         self.settings["character_display_name"] = resolved_name
@@ -439,7 +476,7 @@ class ApplicationContext:
             )
 
     def trigger_startup_greeting(self) -> None:
-        """Schedule a friendly greeting for returning users unless quiet/disabled/DND."""
+        """Schedule a friendly greeting for returning users unless quiet/disabled/DND/busy."""
         if self.interaction_controller is None or not self.buddy_window.isVisible():
             return
         ctx = self.interaction_controller.context
@@ -448,6 +485,8 @@ class ApplicationContext:
             or not ctx.startup_greeting_enabled
             or not ctx.speech_bubbles_enabled
             or ctx.dnd_enabled
+            or ctx.is_busy_mode_active()
+            or ctx.is_in_quiet_hours()
         ):
             return
         self.interaction_controller.schedule_welcome_greeting(250)
@@ -539,11 +578,13 @@ class ApplicationContext:
         # General & window z-order / display name
         display_name = str(validated.get("character_display_name", DEFAULT_BUDDY_DISPLAY_NAME))
         self.buddy_window.set_display_name(display_name)
+        reduced_fx = bool(validated.get("reduced_visual_effects", False))
+        self.buddy_window.set_visual_effects_enabled(not reduced_fx)
         always_on_top = bool(validated.get("always_on_top", True))
         self.buddy_window.set_always_on_top(always_on_top)
         if self.speech_bubble is not None:
             self.speech_bubble.set_always_on_top(always_on_top)
-            self.speech_bubble.set_animations_enabled(not bool(validated.get("reduced_visual_effects", False)))
+            self.speech_bubble.set_animations_enabled(not reduced_fx)
             if not bool(validated.get("speech_bubbles_enabled", True)) and self.speech_bubble.isVisible():
                 self.speech_bubble.hide_bubble(animated=False)
         if self.interaction_menu is not None:
@@ -554,6 +595,14 @@ class ApplicationContext:
             self.utility_panel.set_buddy_display_name(display_name)
         if self.character_library is not None:
             self.character_library.set_always_on_top(always_on_top)
+        if self.chat_window is not None:
+            self.chat_window.set_always_on_top(always_on_top)
+            self.chat_window.set_animations_enabled(not reduced_fx)
+            self.chat_window.set_character(
+                character_id=str(validated.get("character_id", DEFAULT_CHARACTER_ID)),
+                display_name=display_name,
+                avatar_pixmap=self.animation_controller.current_pixmap(),
+            )
 
         # Appearance (preserve selected character ratio & aspect ratio)
         manifest = self.animation_controller.manifest
@@ -575,7 +624,16 @@ class ApplicationContext:
                 affection_bubbles_enabled=bool(validated["affection_bubbles_enabled"]),
                 suppress_proactive_during_focus=bool(validated["suppress_proactive_during_focus"]),
                 conversation_history_enabled=bool(validated["conversation_history_enabled"]),
+                dynamic_moods_enabled=bool(validated["dynamic_moods_enabled"]),
+                mood_sensitivity=str(validated["mood_sensitivity"]),
+                unanswered_reactions_enabled=bool(validated["unanswered_reactions_enabled"]),
+                idle_sleep_enabled=bool(validated["idle_sleep_enabled"]),
+                typing_reaction_enabled=bool(validated["typing_reaction_enabled"]),
             )
+            if not bool(validated["conversation_history_enabled"]) and self.chat_window is not None:
+                self.chat_window.clear_bubbles_ui()
+            if self.chat_window is not None:
+                self.chat_window.set_mood(self.interaction_controller.current_mood.mood)
             if self.interaction_controller.history_store is not None:
                 self.interaction_controller.history_store.set_retention_days(
                     int(validated["conversation_history_retention_days"])
@@ -609,7 +667,55 @@ class ApplicationContext:
             self.interaction_controller.clear_conversation_history()
         else:
             ConversationHistoryStore(app_data_dir=self.app_data_dir).clear()
+        if self.chat_window is not None:
+            self.chat_window.clear_bubbles_ui()
         self.logger.info("Cleared local conversation history at user request.")
+
+    def _on_chat_message_submitted(self, user_text: str) -> None:
+        if self.interaction_controller is None:
+            return
+        self._mark_direct_buddy_activity()
+        reaction = self.interaction_controller.send_user_chat_message(user_text)
+        if self.chat_window is not None and reaction.accepted:
+            self.chat_window.set_mood(self.interaction_controller.current_mood.mood)
+            self.chat_window.display_companion_reply(reaction.bubble_text)
+
+    def _on_busy_duration_selected(self, minutes: int | None) -> None:
+        if self.interaction_controller is None:
+            return
+        self._mark_direct_buddy_activity()
+        status, confirmation = self.interaction_controller.activate_busy_mode(minutes)
+        self._persist_busy_status(status)
+        if self.chat_window is not None and confirmation:
+            self.chat_window.display_companion_reply(confirmation)
+
+    def _on_busy_cancelled(self) -> None:
+        if self.interaction_controller is None:
+            return
+        self._mark_direct_buddy_activity()
+        status = self.interaction_controller.cancel_busy_mode()
+        self._persist_busy_status(status)
+
+    def _on_busy_state_changed(self, status: Any) -> None:
+        self._persist_busy_status(status)
+        if self.chat_window is not None:
+            self.chat_window.update_busy_status(status)
+        name = self.buddy_window.buddy_display_name
+        self.buddy_window.setToolTip(f"{name} • Quietly waiting" if status.active else name)
+
+    def _persist_busy_status(self, status: Any) -> None:
+        self.settings["busy_mode_active"] = bool(status.active)
+        self.settings["busy_until_utc"] = status.until_iso
+        try:
+            self.settings_manager.update(
+                {
+                    "busy_mode_active": bool(status.active),
+                    "busy_until_utc": status.until_iso,
+                },
+                validate=False,
+            )
+        except OSError as exc:
+            self.logger.warning("Failed to save busy state (%s).", type(exc).__name__)
 
     def inspect_data_overview(self) -> AppDataOverview:
         """Return safe non-mutating overview of files inside ``app_data_dir``."""
@@ -712,6 +818,8 @@ class ApplicationContext:
             self.utility_panel.reanchor_to(self.buddy_window.geometry())
         if self.character_library is not None and self.character_library.isVisible():
             self.character_library.reanchor_to(self.buddy_window.geometry())
+        if self.chat_window is not None and self.chat_window.isVisible():
+            self.chat_window.reposition_near_anchor(self.buddy_window.geometry())
 
     def _show_speech_bubble(self, text: str, duration_ms: int, category: str) -> None:
         if self.speech_bubble is None or not self.buddy_window.isVisible():
@@ -756,6 +864,9 @@ class ApplicationContext:
         if self.character_library is not None:
             self.character_library.shutdown()
             self.character_library.close()
+        if self.chat_window is not None:
+            self.chat_window.cleanup()
+            self.chat_window.close()
         if self.settings_window is not None:
             self.settings_window.close()
         if self.interaction_menu is not None:
@@ -815,6 +926,8 @@ class ApplicationContext:
             self.utility_panel.dismiss()
         if self.character_library is not None and self.character_library.isVisible():
             self.character_library.dismiss()
+        if self.chat_window is not None and self.chat_window.isVisible():
+            self.chat_window.dismiss()
         if self.interaction_menu is not None and self.interaction_menu.isVisible():
             self.interaction_menu.dismiss()
         if self.speech_bubble is not None and self.speech_bubble.isVisible():
@@ -849,6 +962,8 @@ class ApplicationContext:
             self.utility_panel.set_always_on_top(desired)
         if self.character_library is not None:
             self.character_library.set_always_on_top(desired)
+        if self.chat_window is not None:
+            self.chat_window.set_always_on_top(desired)
         self.persist_setting("always_on_top", desired)
         self.logger.info("Buddy always_on_top set to %s.", desired)
 
@@ -983,6 +1098,8 @@ def initialize_application(
     else:
         buddy_window.apply_character_scale(max(0.50, min(2.00, user_scale)))
     buddy_window.set_buddy_opacity(float(settings.get("buddy_opacity", 1.0) or 1.0))
+    reduced_fx = bool(settings.get("reduced_visual_effects", False))
+    buddy_window.set_visual_effects_enabled(not reduced_fx)
     animation_controller.set_speed(float(settings.get("animation_speed", 1.0) or 1.0))
 
     resolved_x, resolved_y, screen_name = buddy_window.apply_position(settings.get("buddy_position"))
@@ -1019,22 +1136,31 @@ def initialize_application(
         app_data_dir=resolved_data_dir,
         retention_days=int(settings.get("conversation_history_retention_days", 14) or 14),
     )
+    utility_settings = parse_utility_settings(settings, app_logger=app_logger)
+    activity_settings = parse_activity_settings(settings, app_logger=app_logger)
+
     interaction_context = InteractionContextManager(
         user_name=profile.user_name,
         buddy_display_name=profile.character_display_name,
         interaction_preference=profile.interaction_preference,
         is_focus_active_fn=lambda: focus_manager.is_in_focus_work,
+        is_quiet_hours_fn=lambda: bool(
+            break_reminder.settings.quiet_hours_enabled
+            and is_in_quiet_hours(
+                datetime.now(),
+                break_reminder.settings.quiet_hours_start,
+                break_reminder.settings.quiet_hours_end,
+            )
+        ),
     )
     interaction_context.set_runtime_flags(
         buddy_visible=False,
         onboarding_active=not is_onboarding_completed(settings),
     )
-    activity_settings = parse_activity_settings(settings, app_logger=app_logger)
     interaction_context.set_return_greeting_policy(
         enabled=activity_settings.return_greeting_enabled,
         cooldown_seconds=activity_settings.return_greeting_cooldown_seconds,
     )
-    utility_settings = parse_utility_settings(settings, app_logger=app_logger)
     interaction_context.set_utility_notification_policy(
         dnd_enabled=utility_settings.dnd_enabled,
         timer_notifications_enabled=utility_settings.timer_notifications_enabled,
@@ -1048,7 +1174,26 @@ def initialize_application(
         affection_bubbles_enabled=bool(settings.get("affection_bubbles_enabled", True)),
         suppress_proactive_during_focus=bool(settings.get("suppress_proactive_during_focus", True)),
         conversation_history_enabled=bool(settings.get("conversation_history_enabled", True)),
+        dynamic_moods_enabled=bool(settings.get("dynamic_moods_enabled", True)),
+        mood_sensitivity=str(settings.get("mood_sensitivity", "normal")),
+        unanswered_reactions_enabled=bool(settings.get("unanswered_reactions_enabled", True)),
+        idle_sleep_enabled=bool(settings.get("idle_sleep_enabled", True)),
+        typing_reaction_enabled=bool(settings.get("typing_reaction_enabled", True)),
     )
+    busy_active, busy_expired = interaction_context.busy_manager.restore(
+        active=bool(settings.get("busy_mode_active", False)),
+        until_iso=settings.get("busy_until_utc"),
+    )
+    if busy_expired:
+        settings["busy_mode_active"] = False
+        settings["busy_until_utc"] = None
+        try:
+            settings_manager.update({"busy_mode_active": False, "busy_until_utc": None}, validate=False)
+        except OSError:
+            pass
+    elif busy_active:
+        buddy_window.setToolTip(f"{profile.character_display_name} • Quietly waiting")
+
     interaction_controller = InteractionController(
         animation_controller,
         personality_profile=personality_profile,
@@ -1074,7 +1219,7 @@ def initialize_application(
     speech_bubble = SpeechBubble(
         always_on_top=always_on_top,
         screens_provider=screens_provider,
-        enable_animations=not bool(settings.get("reduced_visual_effects", False)),
+        enable_animations=not reduced_fx,
     )
     interaction_menu = BuddyInteractionMenu(
         buddy_display_name=profile.character_display_name,
@@ -1082,6 +1227,22 @@ def initialize_application(
         always_on_top=always_on_top,
         screens_provider=screens_provider,
     )
+    chat_window = BuddyChatWindow(
+        character_id=target_character_id,
+        buddy_display_name=profile.character_display_name,
+        mood=interaction_controller.current_mood.mood,
+        always_on_top=always_on_top,
+        enable_animations=not reduced_fx,
+        screens_provider=screens_provider,
+    )
+    chat_window.set_character(
+        character_id=target_character_id,
+        display_name=profile.character_display_name,
+        avatar_pixmap=animation_controller.current_pixmap(),
+    )
+    chat_window.update_busy_status(interaction_context.busy_status())
+    if interaction_context.conversation_history_enabled:
+        chat_window.load_history_records(history_store.load())
     utility_panel = BuddyUtilityPanel(
         timer=utility_timer,
         alarm_scheduler=alarm_scheduler,
@@ -1123,6 +1284,7 @@ def initialize_application(
         utility_settings=utility_settings,
         character_registry=character_registry,
         character_library=character_library,
+        chat_window=chat_window,
     )
 
     settings_window = BuddySettingsWindow(context)
@@ -1142,6 +1304,7 @@ def initialize_application(
     interaction_menu.library_requested.connect(context.open_character_library)
     interaction_menu.settings_requested.connect(context.open_settings_dialog)
     interaction_menu.conversation_opened.connect(interaction_controller.start_conversation)
+    interaction_menu.chat_requested.connect(context.open_chat_window)
     interaction_menu.menu_closed.connect(context._on_interaction_menu_closed)
     utility_panel.utility_settings_updated.connect(context.update_utility_settings)
     character_library.character_selected.connect(context.switch_character)
@@ -1151,13 +1314,30 @@ def initialize_application(
     interaction_controller.bubble_dismiss_requested.connect(
         lambda: speech_bubble.hide_bubble(animated=False)
     )
+    interaction_controller.visual_feedback_requested.connect(
+        lambda kind, dur: buddy_window.play_visual_feedback(kind, duration_ms=dur)
+    )
+    interaction_controller.mood_changed.connect(lambda snap: chat_window.set_mood(snap.mood))
+    interaction_controller.busy_state_changed.connect(context._on_busy_state_changed)
+    chat_window.message_submitted.connect(context._on_chat_message_submitted)
+    chat_window.busy_duration_selected.connect(context._on_busy_duration_selected)
+    chat_window.busy_cancelled.connect(context._on_busy_cancelled)
+    chat_window.history_clear_requested.connect(context.clear_conversation_history)
+    chat_window.user_typing_in_chat.connect(activity_monitor.notify_keyboard_activity)
+    chat_window.chat_visibility_changed.connect(
+        lambda vis: interaction_controller.context.set_runtime_flags(chat_open=vis)
+    )
     speech_bubble.dismissed.connect(context._on_speech_bubble_dismissed)
     speech_bubble.cleared.connect(context._on_speech_bubble_cleared)
 
     activity_monitor.activity_sampled.connect(activity_state_manager.process_idle_sample)
+    activity_monitor.activity_sampled.connect(lambda _i, _t: interaction_controller.tick_lifecycle())
+    activity_monitor.keyboard_activity_detected.connect(activity_state_manager.notify_keyboard_activity)
     activity_state_manager.activity_state_changed.connect(
         interaction_controller.handle_activity_state_change
     )
+    activity_state_manager.typing_started.connect(interaction_controller.handle_typing_started)
+    activity_state_manager.typing_stopped.connect(interaction_controller.handle_typing_stopped)
     activity_state_manager.activity_state_changed.connect(break_reminder.set_activity_state)
     activity_state_manager.sleep_requested.connect(interaction_controller.handle_activity_sleep)
     activity_state_manager.wake_requested.connect(interaction_controller.handle_activity_wake)
