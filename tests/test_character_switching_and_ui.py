@@ -295,12 +295,12 @@ def test_character_library_preview_import_removal_escape_and_utility_coexistence
 
 
 def test_onboarding_uses_dynamic_registry_collection_and_selects_new_character(tmp_path: Path) -> None:
-    """First-launch onboarding discovers all 4 built-ins dynamically and launches picked buddy cleanly."""
+    """First-launch onboarding discovers all 5 built-ins dynamically and launches picked buddy cleanly."""
     context = initialize_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
     onboarding = context.create_onboarding_window(enable_transitions=False)
     try:
         options = [opt.character_id for opt in onboarding.controller.available_characters()]
-        assert options == ["default_buddy", "byte", "bubbles", "boo"]
+        assert options == ["default_buddy", "byte", "bubbles", "boo", "cutie_gadhi"]
 
         onboarding.show()
         onboarding.handle_next()  # Welcome -> UserName

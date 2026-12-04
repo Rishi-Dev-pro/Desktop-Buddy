@@ -79,13 +79,13 @@ def _write_minimal_pack(root: Path, character_id: str, display_name: str, *, inc
     return char_dir
 
 
-def test_all_four_builtins_load_distinct_artwork_and_mandatory_states() -> None:
-    """Built-in collection loads Mochi, Byte, Bubbles, Boo with distinct artwork & full states."""
+def test_all_five_builtins_load_distinct_artwork_and_mandatory_states() -> None:
+    """Built-in collection loads Mochi, Byte, Bubbles, Boo, cutie gadhi with distinct art."""
     _ensure_qt_app()
     registry = CharacterRegistry()
     summaries = registry.list_characters(builtin_only=True)
     ids = [s.character_id for s in summaries]
-    assert ids == ["default_buddy", "byte", "bubbles", "boo"]
+    assert ids == ["default_buddy", "byte", "bubbles", "boo", "cutie_gadhi"]
 
     loader = CharacterAssetLoader()
     idle_digests: list[bytes] = []
@@ -109,13 +109,14 @@ def test_all_four_builtins_load_distinct_artwork_and_mandatory_states() -> None:
         )
         idle_digests.append(bytes(img.constBits()))
 
-    # Verify Mochi, Byte, Bubbles, and Boo have genuinely distinct visual pixels (not duplicates).
-    assert len(set(idle_digests)) == 4
+    # Verify Mochi, Byte, Bubbles, Boo, and cutie gadhi have genuinely distinct visual pixels.
+    assert len(set(idle_digests)) == 5
 
     # Verify bonus character-specific states exist cleanly.
     assert "watching" in registry.load_manifest("byte").supported_states
     assert "hugging" in registry.load_manifest("bubbles").supported_states
     assert "listening" in registry.load_manifest("boo").supported_states
+    assert "typing" in registry.load_manifest("cutie_gadhi").supported_states
     loader.clear_cache()
 
 
@@ -204,17 +205,17 @@ def test_character_personalities_distinct_and_respect_dnd_quiet_cooldowns(tmp_pa
     hugs = {}
     focus_msgs = {}
     tasks_msgs = {}
-    for cid in ("default_buddy", "byte", "bubbles", "boo"):
+    for cid in ("default_buddy", "byte", "bubbles", "boo", "cutie_gadhi"):
         profile = load_personality_profile(cid)
         greetings[cid] = selector.select_response(profile, "greeting", user_name="Sam", buddy_display_name=profile.default_display_name)
         hugs[cid] = selector.select_response(profile, "hug", user_name="Sam", buddy_display_name=profile.default_display_name)
         focus_msgs[cid] = selector.select_response(profile, "utility_focus_done", user_name="Sam", buddy_display_name=profile.default_display_name)
         tasks_msgs[cid] = selector.select_response(profile, "utility_task_complete", user_name="Sam", buddy_display_name=profile.default_display_name)
 
-    assert len(set(greetings.values())) == 4
-    assert len(set(hugs.values())) == 4
-    assert len(set(focus_msgs.values())) == 4
-    assert len(set(tasks_msgs.values())) == 4
+    assert len(set(greetings.values())) == 5
+    assert len(set(hugs.values())) == 5
+    assert len(set(focus_msgs.values())) == 5
+    assert len(set(tasks_msgs.values())) == 5
 
     # Boo has calm lower proactive frequency than Bubbles
     assert load_personality_profile("boo").proactive_frequency_multiplier < load_personality_profile("bubbles").proactive_frequency_multiplier
