@@ -128,27 +128,45 @@
   - Updated `ChooseBuddyScreen` (`QScrollArea` + `84px` compact card height) and `OnboardingWindow` (`560x660`) so all 5 built-in buddy cards render without clipping or scrolling.
 - [x] Added regression & alpha-integrity tests (`tests/test_cutie_gadhi_character.py`, `tests/test_cutie_gadhi_animations.py`, `tests/test_cutie_gadhi_integration.py`) and updated 5-companion expectations in `tests/test_characters_collection.py` and `tests/test_character_switching_and_ui.py`.
 
+### Phase 10.0 — Living Companion Experience
+- [x] **Distinct Interaction Reactions & Visual Effects (`interaction/events.py`, `emotions.py`, `ui/buddy_surface.py`, `personality/profiles.py`):**
+  - Differentiated `Hello` (`talking` + warm wave), `Pet` (character-tailored `happy` / `cutie_gadhi` blush `listening` + floating hearts), `Play` (hop/bounce + stars, `excited` / `happy`), and `Hug` (`hugging` + warm glow + hearts), plus smooth follow-up return from looping states via `InteractionController._followup_timer`.
+  - Added single-timer lightweight visual particle effects (`BuddySurface.play_feedback()` at 33ms stopped cleanly on idle/hide/close and gated by `reduced_visual_effects`).
+- [x] **Privacy-Safe Typing Reaction Pipeline (`activity/monitor.py`, `state_manager.py`, `interaction/controller.py`):**
+  - Added privacy-preserving rapid HID cadence burst detection (`keyboard_activity_detected` / `notify_keyboard_activity()`) with zero keystroke capture, key codes, clipboard, screenshots, mouse coordinates, or window titles.
+  - Added `ActivityStateManager.is_typing`, `typing_started` / `typing_stopped` signals, and `typing_timeout_seconds = 4.0`, routing cleanly through `InteractionController` to `typing` (`cutie_gadhi`) or lively `talking` fallback across all 5 built-in buddies and gracefully protecting higher-priority `SLEEPING` and `HUGGING` states.
+- [x] **Dynamic 10-Mood Lifecycle & Gentle Unanswered Escalation (`interaction/mood.py`, `tracker.py`, `context.py`):**
+  - Implemented `CompanionMood` (`happy`, `excited`, `curious`, `calm`, `shy`, `sleepy`, `bored`, `sad`, `playful`, `frustrated`) and `MoodEngine` decoupled from short-lived `AnimationState`, with gradual idle progression (~2.2m `curious`/`calm` -> ~5m `sleepy`/`bored`), typing/focus/DND protection, emotional sensitivity scaling, and natural recovery.
+  - Built 3-stage `UnansweredTracker` (`MAX_STAGE = 3`, response window + cooldown + immediate reset on user reply/interaction + strict suppression under Busy/DND/Quiet hours/Focus/Sleep/Quiet preference) and midnight-safe local completion dates in `utilities/task_manager.py`.
+- [x] **Two-Way Offline Chat UI, Weighted Proactive Variety & Busy Mode (`ui/chat_window.py`, `interaction_menu.py`, `personality/conversation.py`, `config/preferences.py`, `core/application.py`):**
+  - Built `BuddyChatWindow` (`352x462` floating rounded conversation panel anchored cleanly via `calculate_anchored_popup_position`) with avatar, name, dynamic mood pill, `"I'm busy"` quick toggle + 6 duration chips (`5`, `10`, `15`, `30`, `60` min, `"Until I turn it off"`), active `"Quietly waiting"` banner + `"I'm back"`, Clear button, per-character pastel bubble styling, typing indicator, starter chips, keyboard `Enter`/`Escape` flow, and auto-scroll settle handling.
+  - Built `OfflineConversationEngine` combining context/mood/time-of-day weighted proactive sub-categories (with anti-repeat downweighting) and rich intent-classified offline replies (including bespoke warm lines across all 5 buddies, especially `cutie gadhi`).
+  - Added additive `SETTINGS_SCHEMA_VERSION = 2` controls (`dynamic_moods_enabled`, `mood_sensitivity`, `unanswered_reactions_enabled`, `idle_sleep_enabled`, `typing_reaction_enabled`, `default_busy_minutes`, `busy_mode_active`, `busy_until_utc`) wired into `BuddySettingsWindow` (`Interaction` & `Activity & Focus` tabs) and `BusyModeManager` UTC deadline persistence with backlog-free expiry.
+- [x] Added Phase 10.0 tests (`tests/test_living_interactions_and_typing.py`, `tests/test_mood_unanswered_and_busy.py`, `tests/test_chat_proactive_and_gui.py`).
+
 ## Pending Tasks
 
-- [ ] Phase 10+: Windows OS startup integration (`start_with_windows` Registry wiring), System Tray integration, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 09).
+- [ ] Phase 10+: Windows OS startup integration (`start_with_windows` Registry wiring), System Tray integration, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 10.0).
 
 ## Automated Test Results
 
 - `python -m compileall -q src tests scripts`: **passed**.
-- `python -m pytest`: **146 passed in 42.57s** (Phases 01–09 + `cutie gadhi` character, animation, personality, onboarding, switching, and backup suites) in Qt `offscreen` mode using isolated `tmp_path` directories.
+- `python -m pytest`: **153 passed** (Phases 01–09 + `cutie gadhi` + Phase 10.0 Living Companion Experience) in Qt `offscreen` mode using isolated `tmp_path` directories.
 - `%LOCALAPPDATA%/DesktopBuddy` remained untouched during all automated tests.
 
 ## Live Windows Verification Results & Limitations
 
-- Verified Phases 03–09 and **cutie gadhi** under live Windows QPA (`windows`) using isolated temp `LOCALAPPDATA` directories:
+- Verified Phases 03–10.0 and **cutie gadhi** under live Windows QPA (`windows`) using isolated temp `LOCALAPPDATA` directories:
   - Phase 06 live `get_os_idle_seconds()` benchmark: 1,000 `poll_once()` queries measured `20.568 ms` total (`20.57 us` per poll = ~0.001% CPU at 0.5 Hz, `1,646 bytes` peak traced allocation).
   - Phase 07 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `initialize_application` completed in `227.63 ms`, process working set `70.92 MB -> 85.24 MB` after all 4 utility tabs rendered, 500 checks in `1.917 ms`.
   - Phase 08 live QPA verification: `initialize_application` `202.46 ms`, avg preview `53.53 ms`, avg switch `168.46 ms`, custom ZIP import `256.20 ms`, working set `88.04 MB -> 98.44 MB`.
   - Phase 09 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `initialize_application` `427.42 ms`, `BuddySettingsWindow` open & sync `99.06 ms`, backup archive creation `40.86 ms`, verified restore with custom buddy & tasks `515.57 ms`, process working set `81.6 MB -> 98.46 MB` across all 7 tabs, live scaling (`1.25x`), speed (`1.30x`), opacity (`0.80`), DND instant bubble suppression, activity monitor toggle, backup rejection/restore, and full reset; standalone `python -m desktop_buddy.main` restarted into restored state and exited cleanly (`rc == 0`, empty stderr, zero leaked task titles in logs) on `WM_CLOSE`; screenshots of all 7 tabs, menu, and scaled buddy passed visual inspection.
   - Special character (`cutie gadhi`) live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `load_manifest("cutie_gadhi")` `86.77 ms`, decode all 12 animation clips (50 frames) `139.27 ms`, runtime `CharacterLibrary` switch `332.34 ms`; visual inspection confirmed clean light (`#FFFDF9`) and dark (`#1E1B2E`) edges, intact bead eyes/sparks/keyboard, unclipped 5-buddy Onboarding Screen 3 (`560x660`), Character Library card/preview (`"cutie gadhi"`), and speech bubble anchoring.
+  - Phase 10.0 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): warm `initialize_application` + show `1098.16 ms` (`1631.86 ms` cold first run), 3-turn GUI chat latency `588.22 ms`, end-to-end typing cycle across all 5 buddies `3091.42 ms`, Win32 `K32GetProcessMemoryInfo` working set `86.71 MB` idle (`51.84 MB` private) -> `112.57 MB` (`72.85 MB` private, `+25.86 MB` delta after Chat, Settings, all 5 spritesheets, and 30 sustained cycles); visual inspection confirmed distinct `Hello`/`Pet`/`Play`/`Hug` reactions (`talking`/`listening`/`excited`/`hugging` + particles), `Chat with cutie gadhi` menu entry, rounded bubbles with mood badge & scrolled newest reply, Busy duration drawer (`5/10/15/30/60m` + `Until I turn it off`) & `"Quietly waiting • ~15 min left"` banner, 5-buddy typing states, and unclipped Phase 10.0 Settings controls.
 - **Remaining Limitations:**
+  - Privacy-preserving Windows idle polling relies on `GetLastInputInfo()` without installing low-level keyboard hooks, so rapid OS-wide cadence bursts cannot distinguish pure keyboard bursts from rapid mouse-only clicks without an active in-app typing signal.
   - Single physical monitor (`\\.\DISPLAY1`) and non-interactive OS session (`GetForegroundWindow() == 0`); OS native `QFileDialog` save/open picker dialogs, `QDesktopServices.openUrl` Windows Explorer shell invocation, and multi-monitor dragging across mixed DPI monitors were exercised via controlled callbacks/hooks and should be spot-checked manually on a live unlocked Windows desktop.
 
 ## Next Phase
 
-**Phase 10** (Not Started): System Tray / Windows OS Startup Integration / PyInstaller & Inno Setup Packaging (explicitly out of scope for Phase 09).
+**Phase 10 Windows Integration** (Not Started): System Tray / Windows OS Startup Integration / PyInstaller & Inno Setup Packaging (explicitly deferred).
