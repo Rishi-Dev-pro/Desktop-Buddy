@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QPixmap
 
 from desktop_buddy.animation.animation_player import AnimationPlayer
 from desktop_buddy.animation.animation_state import AnimationState, normalize_animation_state
-from desktop_buddy.characters.asset_loader import CharacterAssetLoader
-from desktop_buddy.characters.models import CharacterManifest
+
+if TYPE_CHECKING:
+    from desktop_buddy.characters.asset_loader import CharacterAssetLoader
+    from desktop_buddy.characters.models import CharacterManifest
 
 logger = logging.getLogger("desktop_buddy.animation.controller")
 
@@ -32,7 +35,11 @@ class AnimationController(QObject):
     ) -> None:
         super().__init__(parent)
         self._manifest = manifest
-        self._asset_loader = asset_loader or CharacterAssetLoader()
+        if asset_loader is None:
+            from desktop_buddy.characters.asset_loader import CharacterAssetLoader as _Loader
+
+            asset_loader = _Loader()
+        self._asset_loader = asset_loader
         self._player = player or AnimationPlayer(parent=self)
         self._started: bool = False
         self._current_state: str = (
