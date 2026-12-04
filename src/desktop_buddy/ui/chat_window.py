@@ -226,6 +226,7 @@ class BuddyChatWindow(QWidget):
         self._busy_buttons: dict[int | None, QPushButton] = {}
         self._fade_anim: QPropertyAnimation | None = None
         self._pending_reply_text: str | None = None
+        self._auto_scroll_pending: bool = False
 
         self.setObjectName("buddyChatWindow")
         self.setWindowFlags(build_chat_window_flags(always_on_top=self._always_on_top))
@@ -242,6 +243,9 @@ class BuddyChatWindow(QWidget):
         self._reply_timer = QTimer(self)
         self._reply_timer.setSingleShot(True)
         self._reply_timer.timeout.connect(self._flush_pending_reply)
+        self._scroll_finish_timer = QTimer(self)
+        self._scroll_finish_timer.setSingleShot(True)
+        self._scroll_finish_timer.timeout.connect(self._finish_auto_scroll)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -377,6 +381,7 @@ class BuddyChatWindow(QWidget):
         self.messages_layout.addStretch(1)
 
         self.scroll_area.setWidget(self.messages_container)
+        self.scroll_area.verticalScrollBar().rangeChanged.connect(self._on_scroll_range_changed)
         card_layout.addWidget(self.scroll_area, 1)
 
         # Subtle typing indicator while companion composes reply
@@ -637,8 +642,21 @@ class BuddyChatWindow(QWidget):
             "Chat about your day, celebrate small wins, or tap \"I'm busy\" when you need quiet focus."
         )
 
+    def _on_scroll_range_changed(self, _minimum: int, maximum: int) -> None:
+        if self._auto_scroll_pending:
+            self.scroll_area.verticalScrollBar().setValue(maximum)
+
+    def _finish_auto_scroll(self) -> None:
+        if self._auto_scroll_pending:
+            sb = self.scroll_area.verticalScrollBar()
+            sb.setValue(sb.maximum())
+            self._auto_scroll_pending = False
+
     def _scroll_to_bottom(self) -> None:
-        QTimer.singleShot(0, lambda: self.scroll_area.verticalScrollBar().setValue(self.scroll_area.verticalScrollBar().maximum()))
+        self._auto_scroll_pending = True
+        sb = self.scroll_area.verticalScrollBar()
+        sb.setValue(sb.maximum())
+        self._scroll_finish_timer.start(50)
 
     def open_for_anchor(self, anchor_rect: QRect) -> None:
         """Position cleanly near ``anchor_rect``, focus input box, and scroll to newest."""
@@ -687,6 +705,7 @@ class BuddyChatWindow(QWidget):
 
     def cleanup(self) -> None:
         self._reply_timer.stop()
+        self._scroll_finish_timer.stop()
         if self._fade_anim is not None:
             self._fade_anim.stop()
             self._fade_anim = None

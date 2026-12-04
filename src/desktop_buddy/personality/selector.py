@@ -40,8 +40,8 @@ class ResponseSelector:
             user_name=clean_user or "friend",
             user_or_friend=clean_user or "friend",
             buddy_name=clean_buddy,
-            mood=mood or "calm",
-            time_of_day=time_of_day or "day",
+            mood=(mood or "calm").replace("_", " "),
+            time_of_day=(time_of_day or "day").replace("_", " "),
         )
 
         rendered_candidates = [tpl.format_map(context_map) for tpl in templates]
