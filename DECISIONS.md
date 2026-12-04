@@ -1,39 +1,60 @@
 # Architectural & Technical Decisions
 
-This document records key technical decisions made in Phase 01 of Desktop Buddy.
+This document records key technical decisions across Desktop Buddy phases.
 
-## 1. Selection of PySide6
+## Phase 01 Decisions
+
+### 1. Selection of PySide6
 
 - **Decision:** Use PySide6 (Qt for Python) as the desktop GUI framework.
+- **Rationale:** Official Qt bindings with LGPL licensing, native support on Windows for frameless/transparent layered windows and future system tray integration, and reliable PyInstaller bundling.
+- **Consequences:** GUI dependencies remain isolated in `ui/` and `core/application.py`.
+
+### 2. Using JSON Configuration Initially (and Deferring SQLite Schema)
+
+- **Decision:** Use a simple JSON file (`settings.json`) managed by `SettingsManager` for early configuration while keeping Python 3.12's built-in `sqlite3` ready for future structured persistence.
+- **Rationale:** Small key-value settings stay human-readable and zero-dependency; avoids premature schema migrations before companion data models exist.
+- **Consequences:** Atomic writes and `.corrupt` backup recovery keep configuration safe.
+
+### 3. Storing User Data Outside the Installation Directory
+
+- **Decision:** Store configuration (`settings.json`) and logs (`logs/desktop_buddy.log`) in `%LOCALAPPDATA%/DesktopBuddy/` on Windows (with macOS/POSIX fallbacks).
+- **Rationale:** Windows installer directories under `Program Files` are read-only for standard users, and separating user state protects settings across upgrades and keeps local data out of Git.
+- **Consequences:** All path resolution flows through `desktop_buddy.utils.paths` with `app_data_dir` injection for isolated tests.
+
+### 4. Modular Architecture (`src/` Layout)
+
+- **Decision:** Organize the package under `src/desktop_buddy/` (`core/`, `config/`, `logging/`, `ui/`, `utils/`).
+- **Rationale:** Prevents accidental root-directory imports and maintains clear unit-testable module boundaries.
+
+---
+
+## Phase 02 Decisions
+
+### 5. Qt Window Flags, Windows Transparency, and `WA_QuitOnClose`
+
+- **Decision:** Configure `BuddyWindow` with `FramelessWindowHint | Tool | NoDropShadowWindowHint` plus conditional `WindowStaysOnTopHint`, combined with `WA_TranslucentBackground`, `WA_ShowWithoutActivating`, `setAutoFillBackground(False)`, and explicit `WA_QuitOnClose=True`.
 - **Rationale:**
-  - Official Qt bindings with LGPL licensing, avoiding GPL licensing constraints for future commercial or closed-source distribution.
-  - Mature support on Windows for frameless/transparent windows, system tray integration, animations, and custom rendering required in later phases.
-  - Strong compatibility with PyInstaller bundling on Windows.
-- **Consequences:** Adds a moderately sized GUI runtime dependency (`PySide6`), isolated to the UI and application entry layers (`ui/`, `core/application.py`) so core config and logging remain testable without needing full visual rendering.
+  - `WA_TranslucentBackground` with `FramelessWindowHint` and `NoDropShadowWindowHint` enables true per-pixel alpha transparency (`WS_EX_LAYERED` on Windows) without DWM drop shadows or opaque stylesheets.
+  - `Tool` avoids cluttering the Windows taskbar with a floating companion button.
+  - Testing PySide6 empirically showed that Qt defaults `Qt.WindowType.Tool` windows to `WA_QuitOnClose=False`, which would leave `QApplication.exec()` hanging after closing the buddy window; explicitly setting `WA_QuitOnClose=True` ensures `close()` / `WM_CLOSE` exits cleanly while `hide()` keeps the session alive.
+  - `WA_ShowWithoutActivating` and `NoFocus` ensure appearing or restoring the buddy does not steal keyboard focus from active user applications.
+- **Consequences:** Clean, Qt-native Windows 10/11 behaviour with zero Win32 window-hack overrides needed.
 
-## 2. Using JSON Configuration Initially (and Deferring SQLite Schema)
+### 6. Position Persistence Format
 
-- **Decision:** Use a simple JSON file (`settings.json`) managed by `SettingsManager` for Phase 01 configuration, while relying on Python 3.12's built-in `sqlite3` readiness for future structured data.
-- **Rationale:**
-  - User preferences in Phase 01 are small, flat key-value settings that benefit from human readability and easy inspection/debugging.
-  - JSON requires zero third-party dependencies and avoids premature database migrations or ORM overhead before companion state models are designed.
-  - `sqlite3` is already included in the Python 3.12 standard library and remains ready for Phase 02+ history/task persistence without bloating Phase 01.
-- **Consequences:** Configuration reads/writes remain atomic and simple; if malformed JSON is encountered, the application recovers with defaults and preserves a `.corrupt` backup when repaired.
+- **Decision:** Store `buddy_position` in `settings.json` as `{"x": int, "y": int, "screen_name": str}` via the existing `SettingsManager`.
+- **Rationale:** Including `screen_name` alongside global virtual-desktop coordinates allows startup positioning to identify the previously selected monitor even across multi-monitor coordinate shifts or disconnections, while reusing `SettingsManager` avoids introducing a second persistence mechanism.
+- **Consequences:** Existing Phase 01 `settings.json` files without `buddy_position` remain compatible because `SettingsManager.load()` merges defaults in memory without rewriting valid files unnecessarily.
 
-## 3. Storing User Data Outside the Installation Directory
+### 7. Multi-Monitor Recovery & Seam-Safe Drag Clamping
 
-- **Decision:** Store configuration (`settings.json`) and logs (`logs/desktop_buddy.log`) in `%LOCALAPPDATA%/DesktopBuddy/` on Windows (with macOS and Linux XDG fallbacks), never inside the repository or installed application folder.
-- **Rationale:**
-  - Windows installer packages (e.g., Inno Setup targeting `Program Files`) install into read-only directories for standard non-administrator user accounts; writing settings or logs there causes `PermissionError`.
-  - Keeping user data outside the install directory ensures application upgrades, reinstalls, and uninstalls do not accidentally overwrite user settings or pollute installation cleanup.
-  - Separating user data also keeps local runtime files out of Git version control.
-- **Consequences:** All path lookups route through `desktop_buddy.utils.paths`, which also accepts an injected `app_data_dir` so automated tests run strictly in temporary directories.
+- **Decision:** Isolate positioning math in `desktop_buddy.ui.positioning` using `ScreenBounds` snapshots of `availableGeometry`, clamping startup placement per matched monitor (or falling back to the primary monitor if disconnected), and allowing cross-monitor dragging whenever the candidate window rectangle lies inside the union of available screen rectangles.
+- **Rationale:** Clamping to a single screen during active dragging causes an abrupt jump when the buddy's center crosses a monitor seam. Checking exact rectangle coverage across the union of `availableGeometry` rectangles permits smooth pixel-by-pixel crossing between adjacent monitors (including negative coordinates) while preventing the window from dangling into dead space in uneven L-shaped monitor layouts.
+- **Consequences:** Multi-monitor edge cases are deterministically testable without multi-monitor hardware attached.
 
-## 4. Modular Architecture (`src/` Layout)
+### 8. Temporary Placeholder Implementation (`BuddySurface`)
 
-- **Decision:** Organize the codebase under `src/desktop_buddy/` into focused packages: `core/`, `config/`, `logging/`, `ui/`, and `utils/`.
-- **Rationale:**
-  - `src/` layout prevents accidental imports from the repository root during packaging and testing, ensuring tests exercise the same package boundary distributed via `pyproject.toml`.
-  - Separating configuration, logging, path resolution, UI, and application orchestration avoids circular imports and keeps modules small, single-purpose, and independently testable.
-  - Keeps Phase 01 minimal while giving Phase 02+ clear places to grow without refactoring the foundation.
-- **Consequences:** Slightly more files upfront than a single-script prototype, offset by clean dependency boundaries and fast, isolated unit testing.
+- **Decision:** Separate surface drawing into `BuddySurface`, painting a centered static `QPainter` circle badge with minimal eyes/smile and zero animation.
+- **Rationale:** Keeps Phase 02 free of sprite loading, GIF decoding, or Phase 03 character-state logic while providing a visually clear, centered, mouse-interactive target on transparent margins that can be swapped cleanly in Phase 03.
+- **Consequences:** Phase 03 can replace or extend `BuddySurface` without rewriting window flags, positioning, or drag handling in `BuddyWindow`.

@@ -8,9 +8,9 @@ Desktop Buddy is designed to become an approachable, resource-conscious Windows 
 
 ## Current Development Status
 
-**Current Phase:** Phase 01 — Project Foundation (Completed)
+**Current Phase:** Phase 02 — Floating Desktop Buddy Engine (Completed)
 
-Phase 01 establishes the core package structure, entry point, centralized constants, JSON configuration manager, rotating logging system, temporary welcome GUI, unit tests, and project documentation. Future-phase features (floating companion window, animations, onboarding, timers, and database persistence) have not been started.
+Phase 02 implements the frameless, transparent, always-on-top floating companion window (`BuddyWindow`), static placeholder surface (`BuddySurface`), cursor-offset desktop dragging, multi-monitor positioning and recovery (`positioning.py`), position persistence, and show/hide lifecycle controls. Character artwork, animations, onboarding, system tray integration, timers, and packaging belong to Phase 03+ and have not been started.
 
 ## Technology Stack
 
@@ -60,7 +60,7 @@ Or via the installed GUI script entry point:
 desktop-buddy
 ```
 
-On first launch on Windows, Desktop Buddy automatically creates `%LOCALAPPDATA%\DesktopBuddy\settings.json` and `%LOCALAPPDATA%\DesktopBuddy\logs\desktop_buddy.log`, then opens the temporary welcome window.
+On first launch on Windows, Desktop Buddy automatically creates `%LOCALAPPDATA%\DesktopBuddy\settings.json` and `%LOCALAPPDATA%\DesktopBuddy\logs\desktop_buddy.log`, and launches the floating desktop buddy near the bottom-right corner of the primary monitor.
 
 ## Running Tests
 
