@@ -2,11 +2,22 @@
   "schema_version": 1,
   "character_id": "default_buddy",
   "display_name": "Mochi",
+  "description": "Sweet, playful, and affectionate little desktop cat.",
+  "tagline": "Sweet & playful cat ready to keep you company.",
+  "author": "Desktop Buddy",
+  "art_style": "pastel_vector_2d",
   "asset_version": "0.1.0",
   "canvas_width": 256,
   "canvas_height": 256,
   "default_scale": 1.0,
   "default_animation": "idle",
+  "state_fallbacks": {
+    "hugging": "excited",
+    "listening": "thinking",
+    "watching": "thinking",
+    "typing": "talking",
+    "walking": "happy"
+  },
   "supported_states": [
     "idle",
     "happy",

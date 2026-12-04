@@ -1,4 +1,4 @@
-"""UI-independent animation state machine and transition controller."""
+"""UI-independent animation state machine, semantic fallbacks, and live switching."""
 
 from __future__ import annotations
 
@@ -9,7 +9,11 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QPixmap
 
 from desktop_buddy.animation.animation_player import AnimationPlayer
-from desktop_buddy.animation.animation_state import AnimationState, normalize_animation_state
+from desktop_buddy.animation.animation_state import (
+    AnimationState,
+    normalize_animation_state,
+    resolve_fallback_state,
+)
 
 if TYPE_CHECKING:
     from desktop_buddy.characters.asset_loader import CharacterAssetLoader
@@ -19,7 +23,7 @@ logger = logging.getLogger("desktop_buddy.animation.controller")
 
 
 class AnimationController(QObject):
-    """Coordinates character animation states, priorities, and fallback transitions."""
+    """Coordinates character animation states, priorities, fallbacks, and runtime swaps."""
 
     state_changed = Signal(str)
     frame_ready = Signal(object)
@@ -80,6 +84,17 @@ class AnimationController(QObject):
         """Return the currently active character frame QPixmap, if any."""
         return self._player.current_pixmap
 
+    def resolve_state(self, state: str | AnimationState) -> str | None:
+        """Resolve a state directly or via explicit/semantic fallbacks for this manifest."""
+        if self._manifest is None:
+            return None
+        return resolve_fallback_state(
+            state,
+            self._manifest.supported_states,
+            explicit_fallbacks=self._manifest.state_fallbacks,
+            default_state=self._manifest.default_animation,
+        )
+
     def start(self) -> bool:
         """Load the default animation state (typically idle) and start playback."""
         if self._manifest is None:
@@ -91,24 +106,62 @@ class AnimationController(QObject):
 
         return self.request_state(self._manifest.default_animation, force=True)
 
-    def request_state(self, state: str | AnimationState, *, force: bool = False) -> bool:
-        """Request transition to ``state`` respecting active state, priorities, and fallbacks."""
-        target = normalize_animation_state(state)
-
-        if self._manifest is None:
-            logger.warning("Cannot switch to state '%s': no character manifest loaded.", target)
-            self.state_rejected.emit(target, "no_manifest")
+    def switch_character(self, new_manifest: CharacterManifest) -> bool:
+        """Safely swap to ``new_manifest`` in idle without timer leaks or blank frames."""
+        idle_state = new_manifest.default_animation
+        idle_clip = self._asset_loader.load_animation(new_manifest, idle_state)
+        if idle_clip is None or idle_clip.frame_count == 0:
+            logger.error(
+                "Aborting character switch to '%s': default state '%s' failed to load.",
+                new_manifest.character_id,
+                idle_state,
+            )
             return False
 
-        if target not in self._manifest.supported_states:
+        old_id = self._manifest.character_id if self._manifest is not None else None
+        was_started = self._started
+        previous_state = self._current_state
+
+        self._player.stop()
+        self._manifest = new_manifest
+        self._current_state = idle_state
+        self._started = True
+        self._player.play(idle_clip)
+
+        if old_id and old_id != new_manifest.character_id:
+            self._asset_loader.evict_character(old_id)
+
+        if not was_started or previous_state != self._current_state:
+            self.state_changed.emit(self._current_state)
+        return True
+
+    def request_state(self, state: str | AnimationState, *, force: bool = False) -> bool:
+        """Request transition to ``state`` respecting active state, priorities, and fallbacks."""
+        requested = normalize_animation_state(state)
+
+        if self._manifest is None:
+            logger.warning("Cannot switch to state '%s': no character manifest loaded.", requested)
+            self.state_rejected.emit(requested, "no_manifest")
+            return False
+
+        target = self.resolve_state(requested)
+        if target is None:
             logger.warning(
                 "Unsupported animation state '%s' for character '%s'; keeping '%s'.",
-                target,
+                requested,
                 self._manifest.character_id,
                 self._current_state,
             )
-            self.state_rejected.emit(target, "unsupported")
+            self.state_rejected.emit(requested, "unsupported")
             return False
+
+        if target != requested:
+            logger.debug(
+                "Mapped state '%s' -> fallback '%s' for character '%s'.",
+                requested,
+                target,
+                self._manifest.character_id,
+            )
 
         if not force and self._started and self._current_state == target and self._player.is_playing:
             return True

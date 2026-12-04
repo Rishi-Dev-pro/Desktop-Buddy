@@ -19,6 +19,7 @@ class AnimationDefinition:
     priority: int = 0
     interruptible: bool = True
     next_state: str | None = None
+    fallback_state: str | None = None
 
     def __post_init__(self) -> None:
         if not self.name.strip():
