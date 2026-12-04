@@ -155,3 +155,25 @@ This document records key technical decisions across Desktop Buddy phases.
 ## ADR-020: Missing Custom Pack Fallback While Keeping Explicit Load Diagnostics (Phase 08)
 - **Decision:** Automatically recover to `default_buddy` (`Mochi`) at startup when `settings["character_id"]` references a missing or deleted custom character pack, while keeping explicit `initialize_application(..., character_id="...")` overrides (`allow_fallback_to_default=False`) strict for diagnostic/test contracts.
 - **Rationale:** Ensures deleting a custom pack externally never crashes startup for real users, while preserving deterministic failure detection when callers explicitly request a nonexistent character ID.
+
+---
+
+## ADR-021: Settings Schema v2 Migration With Read-Only Compatibility & Future-Schema Preservation (Phase 09)
+- **Decision:** Advance `SETTINGS_SCHEMA_VERSION` to `2` cleanly, run `v0`/`v1 -> v2` migrations in memory during `SettingsManager.load()` without modifying valid existing files on pure read, write `.v{old}.bak` pre-upgrade backups when persisting migrated configs or calling `migrate_on_disk()`, and preserve untouched files when encountering unknown future versions (`schema_version > 2`) while recording `unsupported_future_version`.
+- **Rationale:** Maintains full backward compatibility with pre-existing Phase 01–08 configurations and non-destructive reads while protecting users cleanly against partial upgrades or downgraded installs.
+
+## ADR-022: Centralized Settings Application & Re-Entrancy Guards Over Direct File Writes (Phase 09)
+- **Decision:** Route every setting update from `BuddySettingsWindow` through `ApplicationContext.apply_settings_updates()`, performing one atomic `SettingsManager.update()`, applying changes live across existing singleton timers/controllers without spawning duplicates, and guarding bi-directional UI sync with `_syncing` checks across both `BuddySettingsWindow` and `BuddyUtilityPanel`.
+- **Rationale:** Prevents duplicate `QTimer` / signal leaks across repeated slider/checkbox changes, guarantees Focus sessions never reset on default updates, and prevents Qt `valueChanged` spinbox ordering side effects during initial UI population.
+
+## ADR-023: Shared Hardened ZIP Security Primitive Layer for Both Custom Imports and Backups (Phase 09)
+- **Decision:** Extract path-traversal, UNC/drive, symlink, encryption, case-collision, entry-count, single-file, uncompressed-cap, compression-ratio, and streaming extraction validation into `desktop_buddy.utils.archive_security` shared by `characters/importer.py` and `config/backup.py`.
+- **Rationale:** Eliminates duplicate security logic between two adversarial archive boundaries, ensuring backup inspection enforces the exact same ZIP-slip and zip-bomb defenses as custom character imports alongside SHA-256 manifest verification.
+
+## ADR-024: Snapshot-Based Atomic Rollback on Backup Restore & Data Reset Failures (Phase 09)
+- **Decision:** Before mutating `%LOCALAPPDATA%/DesktopBuddy` during `restore_backup_archive()` or `reset_all_application_data()`, snapshot existing user stores and custom character packs into an adjacent temporary rollback directory, verify restored/backup artifacts up front, and automatically restore the snapshot if any filesystem failure occurs mid-operation.
+- **Rationale:** Prevents partial restores or locked-file errors on Windows from stranding desktop users with half-replaced tasks, missing characters, or corrupt settings.
+
+## ADR-025: Keeping Open Diagnostic Logs Out of Personal Backups and Live Windows Resets (Phase 09)
+- **Decision:** Exclude `logs/`, `.tmp`, `.bak`, and `.corrupt` files from backup archives and preserve `logs/` during live `reset_all_application_data()` resets unless explicitly targeted outside an open session, while keeping private task titles and chat text out of logs.
+- **Rationale:** Prevents Windows sharing-violation lock errors against `RotatingFileHandler` while the application runs, keeps personal backups small and private, and preserves crash diagnostics across user troubleshooting resets.

@@ -8,9 +8,9 @@ Desktop Buddy is designed to become an approachable, resource-conscious Windows 
 
 ## Current Development Status
 
-**Current Phase:** Phase 08 — Character Collection & Custom Imports (Completed)
+**Current Phase:** Phase 09 — Settings, Privacy & Persistence (Completed)
 
-Desktop Buddy now includes the Phases 01–08 stack: configuration/logging foundation, frameless always-on-top `BuddyWindow` with multi-monitor positioning, lazy 12-state character animation engine with semantic fallbacks, dynamic 6-screen onboarding, contextual interaction menu + non-activating `SpeechBubble` + per-character personality engine, privacy-preserving Win32 `GetLastInputInfo` desktop activity synchronization, lightweight companion utilities (`Timer` & `Alarm`, `Focus` Pomodoro sessions, local `%LOCALAPPDATA%\DesktopBuddy\tasks.json` daily task manager, and `Breaks & DND` reminders with quiet hours), and a 4-character built-in collection (**Mochi**, **Byte**, **Bubbles**, **Boo**) with an interactive **Companion Library** and security-hardened custom `.zip` character pack importer. Dedicated settings UI, system tray integration, OS startup registration, and installer packaging belong to Phase 09+.
+Desktop Buddy now includes the Phases 01–09 stack: configuration/logging foundation, frameless always-on-top `BuddyWindow` with multi-monitor positioning, lazy 12-state character animation engine with semantic fallbacks, dynamic 6-screen onboarding, contextual interaction menu + non-activating `SpeechBubble` + per-character personality engine, privacy-preserving Win32 `GetLastInputInfo` desktop activity synchronization, lightweight companion utilities (`Timer` & `Alarm`, `Focus` Pomodoro sessions, local `%LOCALAPPDATA%\DesktopBuddy\tasks.json` daily task manager, and `Breaks & DND` reminders with quiet hours), a 4-character built-in collection (**Mochi**, **Byte**, **Bubbles**, **Boo**) with an interactive **Companion Library** and secure `.zip` custom character importer, and a unified 7-section **Settings, Privacy Control Center & Local Backup/Restore** experience with schema `v2` migrations and safe data resets. Windows OS startup integration (`start_with_windows` Registry wiring), System Tray integration, and PyInstaller/Inno Setup packaging belong to Phase 10.
 
 ## Technology Stack
 
@@ -119,3 +119,12 @@ Package a `.zip` containing either files at the archive root or a single `<chara
 ```
 
 Mandatory states: `idle`, `happy`, `thinking`, `sleeping`, `talking`, `excited` (each listed state needs a corresponding entry in `animations`). Optional states (`typing`, `watching`, `sad`, `walking`, `hugging`, `listening`) fall back cleanly via `state_fallbacks` or semantic chains. Imports reject path traversal (`..`, drive/UNC paths), symlinks, encrypted archives, disguised non-image binaries, archives over `15 MiB` compressed / `32 MiB` extracted, unreferenced files, and duplicate IDs. Built-in or currently active buddies cannot be removed while active.
+
+## Settings, Privacy, Backups & Safe Reset
+
+Click your buddy and select **Settings...** to open the 7-section settings window (`General`, `Appearance`, `Interaction`, `Activity & Focus`, `Notifications`, `Privacy & Data`, `About`):
+
+- **Schema v2 & Migrations:** Stored in `%LOCALAPPDATA%\DesktopBuddy\settings.json` (`SETTINGS_SCHEMA_VERSION = 2`) with atomic writes, automatic in-memory `v0`/`v1 -> v2` migration, pre-upgrade `.bak` backups, and safe handling of newer future files. (`Start with Windows` remains preference-only until Phase 10.)
+- **Privacy Promises & Controls:** Activity awareness queries Win32 `GetLastInputInfo` idle duration only — zero keystrokes, screenshots, clipboard data, browser history, window titles, mouse coordinates, or cloud telemetry. Users can disable activity polling, proactive check-ins, or local conversation memory (`1–90` days retention) or clear conversation history at any time.
+- **Verified Backup & Rollback Restore:** Exports a SHA-256 verified `.zip` (`BACKUP_FORMAT_VERSION = 1`, `backup_manifest.json` + `data/{settings.json,tasks.json,conversation_history.json,characters/...}` excluding logs and temp files). Restores validate paths, checksums, compatibility, and custom character frames before staging and automatically roll back prior data if replacement fails.
+- **Scoped Confirmation-Guarded Reset:** Allows clearing tasks, conversation history, custom characters (safely switching back to **Mochi** if custom buddy is active), resetting settings sections/defaults, or resetting all personal AppData stores while protecting built-in assets and open logs.

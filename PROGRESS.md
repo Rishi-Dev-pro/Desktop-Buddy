@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-**Phase 08 — Character Collection & Custom Imports** (Complete)
+**Phase 09 — Settings, Privacy & Persistence** (Complete)
 
 ## Completed Tasks
 
@@ -102,25 +102,42 @@
   - Wired `ApplicationContext.switch_character()` preserving custom user nicknames, active timers/tasks, DND, hidden visibility, and clean pixmap eviction, plus automatic recovery fallback to `default_buddy` (`Mochi`) if a saved custom character folder is missing on startup.
 - [x] Added Phase 08 test suites (`tests/test_characters_collection.py`, `tests/test_custom_import_security.py`, `tests/test_character_switching_and_ui.py`).
 
+### Phase 09 — Settings, Privacy & Persistence
+- [x] **Extended Settings Schema (`v2`), Validation & Safe Migrations (`core/constants.py`, `config/preferences.py`, `config/settings.py`):**
+  - Bumped `SETTINGS_SCHEMA_VERSION = 2` with typed immutable preference dataclasses (`GeneralPreferences`, `AppearancePreferences`, `InteractionPreferences`, `PrivacyPreferences`) and strict clamping/coercion across size (`0.75–1.50`), animation speed (`0.50–1.50`), opacity (`0.60–1.00`), cooldown pace (`0.50–2.00`), history retention (`1–90` days), names, and Phase 06/07 settings.
+  - Added lossless in-memory schema migration (`v0`/`v1 -> v2`, preserving custom unknown keys without spurious disk rewrites), explicit `migrate_on_disk()` creating `.v{old}.bak` backups, unsupported future-version protection (no overwrite on load + `.v{ver}.future.bak`), and `.tmp`/`.corrupt` atomic write resilience.
+- [x] **Runtime Privacy, Interaction & Visual Controls (`interaction/`, `utilities/`, `ui/`, `core/application.py`):**
+  - Wired `ApplicationContext.apply_settings_updates()` to live-apply General, Appearance (aspect-preserving scaling combined cleanly with character scale, `AnimationController.set_speed()`, `BuddyWindow.set_buddy_opacity()`, `SpeechBubble` animation suppression / visibility), Interaction (`proactive_interactions_enabled`, `interaction_cooldown_scale`, `affection_bubbles_enabled`, `suppress_proactive_during_focus` backed by `FocusSessionManager`), Privacy (`conversation_history_enabled`, `retention_days`), Activity (`ActivityMonitor` stop/resume without duplicate timers), and DND/Quiet Hours (immediately hiding active bubbles on DND toggle and syncing `BuddyUtilityPanel` cleanly without resetting running focus sessions).
+  - Added `Settings...` entry beside `Buddies...` inside `BuddyInteractionMenu`.
+- [x] **Unified Companion Settings UI & Privacy Control Center (`ui/settings_window.py`):**
+  - Built scrollable 7-section `BuddySettingsWindow` (`General`, `Appearance`, `Interaction`, `Activity & Focus`, `Notifications`, `Privacy & Data`, `About`) with plain-language controls, instant local persistence indicator, inline validation, per-section reset, honest Phase 10 distinction for `start_with_windows` / System Tray, verified offline/zero-keylogging Privacy Promises, and `%LOCALAPPDATA%/DesktopBuddy` overview + shell folder action.
+- [x] **Shared Archive Security, Local Backups & Rollback Restore (`utils/archive_security.py`, `config/backup.py`, `characters/importer.py`):**
+  - Extracted shared `utils/archive_security.py` ZIP traversal/symlink/encryption/bomb/case-collision guards shared by both custom pack import and full backups.
+  - Implemented `create_backup_archive()` (`BACKUP_FORMAT_VERSION = 1`, `backup_manifest.json` with SHA-256 integrity hashes covering settings, tasks, custom characters, and enabled conversation history while excluding logs/temps) and `inspect_backup_archive()` / `restore_backup_archive()` enforcing strict manifest checksum/version/character-media verification, user preview confirmation, and automatic atomic rollback on mid-restore failure.
+- [x] **Safe Partial & Full Data Reset (`config/data_reset.py`, `core/application.py`):**
+  - Implemented confirmation-guarded `clear_conversation_history_data`, `clear_tasks_data`, `remove_all_custom_characters` (switching active custom buddy safely back to **Mochi** first), `reset_settings_to_defaults`, and `reset_all_application_data` with rollback snapshot recovery, zero deletion outside `app_data_dir`, and built-in character/log protection.
+- [x] Added Phase 09 test suites (`tests/test_settings_persistence_and_migration.py`, `tests/test_backup_restore_and_reset.py`, `tests/test_settings_ui_and_runtime.py`).
+
 ## Pending Tasks
 
-- [ ] Phase 09+: Dedicated Settings UI, system tray integration, Windows OS startup registration, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 08).
+- [ ] Phase 10+: Windows OS startup integration (`start_with_windows` Registry wiring), System Tray integration, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 09).
 
 ## Automated Test Results
 
 - `python -m compileall -q src tests scripts`: **passed**.
-- `python -m pytest`: **121 passed in 18.04s** (Phases 01–07: 103 passed; Phase 08: `test_characters_collection.py`: 4, `test_custom_import_security.py`: 10, `test_character_switching_and_ui.py`: 4) in Qt `offscreen` mode using isolated `tmp_path` directories.
-- `%LOCALAPPDATA%/DesktopBuddy` remained untouched during automated tests.
+- `python -m pytest`: **139 passed in 24.34s** (Phases 01–08: 121 passed; Phase 09: `test_settings_persistence_and_migration.py`: 6, `test_backup_restore_and_reset.py`: 9, `test_settings_ui_and_runtime.py`: 3) in Qt `offscreen` mode using isolated `tmp_path` directories.
+- `%LOCALAPPDATA%/DesktopBuddy` remained untouched during all automated tests.
 
 ## Live Windows Verification Results & Limitations
 
-- Verified Phases 03–08 runtime under live Windows QPA (`windows`) on `\\.\DISPLAY1` (`1536x816` available work area, `1.25` DPR):
+- Verified Phases 03–09 runtime under live Windows QPA (`windows`) on `\\.\DISPLAY1` (`1536x816` available work area, `1.25` DPR):
   - Phase 06 live `get_os_idle_seconds()` benchmark: 1,000 `poll_once()` queries measured `20.568 ms` total (`20.57 us` per poll = ~0.001% CPU at 0.5 Hz, `1,646 bytes` peak traced allocation).
-  - Phase 07 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `initialize_application` completed in `227.63 ms`, process working set `70.92 MB -> 85.24 MB` after all 4 utility tabs rendered, 500 `BreakReminderManager.check()` + `AlarmScheduler.check_alarms()` calls completed in `1.917 ms` (`~3.8 us` per check), and standalone exit cleanly persisted `tasks.json`.
-  - Phase 08 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `initialize_application` completed in `202.46 ms`, average isolated library preview load `53.53 ms`, average runtime character switch `168.46 ms` (with old cache eviction & zero desktop flicker on preview), custom ZIP validation & import `256.20 ms`, process working set `88.04 MB -> 98.44 MB` after cycling all 4 built-in characters + imported custom pack; standalone `python -m desktop_buddy.main` restarted into **Byte** and recovered missing saved custom packs automatically back to **Mochi**, both exiting `0` on `WM_CLOSE`; screenshots of `OnboardingWindow`, all 4 floating buddies, `BuddyCharacterLibrary`, error feedback, and custom pack import passed visual inspection.
+  - Phase 07 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `initialize_application` completed in `227.63 ms`, process working set `70.92 MB -> 85.24 MB` after all 4 utility tabs rendered, 500 checks in `1.917 ms`.
+  - Phase 08 live QPA verification: `initialize_application` `202.46 ms`, avg preview `53.53 ms`, avg switch `168.46 ms`, custom ZIP import `256.20 ms`, working set `88.04 MB -> 98.44 MB`.
+  - Phase 09 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `initialize_application` `427.42 ms`, `BuddySettingsWindow` open & sync `99.06 ms`, backup archive creation `40.86 ms`, verified restore with custom buddy & tasks `515.57 ms`, process working set `81.6 MB -> 98.46 MB` across all 7 tabs, live scaling (`1.25x`), speed (`1.30x`), opacity (`0.80`), DND instant bubble suppression, activity monitor toggle, backup rejection/restore, and full reset; standalone `python -m desktop_buddy.main` restarted into restored state and exited cleanly (`rc == 0`, empty stderr, zero leaked task titles in logs) on `WM_CLOSE`; screenshots of all 7 tabs, menu, and scaled buddy passed visual inspection.
 - **Remaining Limitations:**
-  - Single physical monitor (`\\.\DISPLAY1`) and non-interactive session (`GetForegroundWindow() == 0`); multi-monitor drag across asymmetric DPI monitors and interactive file-picker dialogs (`QFileDialog`) should be spot-checked manually on a live unlocked Windows desktop.
+  - Single physical monitor (`\\.\DISPLAY1`) and non-interactive OS session (`GetForegroundWindow() == 0`); OS native `QFileDialog` save/open picker dialogs, `QDesktopServices.openUrl` Windows Explorer shell invocation, and multi-monitor dragging across mixed DPI monitors were exercised via controlled callbacks/hooks and should be spot-checked manually on a live unlocked Windows desktop.
 
 ## Next Phase
 
-**Phase 09** (Not Started): Dedicated Settings UI / System Tray / Windows Packaging (explicitly out of scope for Phase 08).
+**Phase 10** (Not Started): System Tray / Windows OS Startup Integration / PyInstaller & Inno Setup Packaging (explicitly out of scope for Phase 09).

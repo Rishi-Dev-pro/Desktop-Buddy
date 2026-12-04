@@ -34,7 +34,10 @@ D-buddy/
 │       │   └── constants.py              # App metadata, defaults, sizing, default character
 │       ├── config/
 │       │   ├── __init__.py
-│       │   └── settings.py               # JSON SettingsManager with atomic writes
+│       │   ├── backup.py                 # AppData overview, secure ZIP backup & rollback restore
+│       │   ├── data_reset.py             # Scoped confirmed partial/full AppData reset helpers
+│       │   ├── preferences.py            # Schema v2 migrations, typed models & bounds validation
+│       │   └── settings.py               # JSON SettingsManager with atomic writes & upgrade backups
 │       ├── interaction/
 │       │   ├── __init__.py
 │       │   ├── context.py                # Cooldowns, suppression, preference policies
@@ -64,9 +67,11 @@ D-buddy/
 │       │   ├── interaction_menu.py       # Compact floating contextual action/talk/utility/library popup
 │       │   ├── main_window.py            # Preserved Phase 01 welcome QMainWindow
 │       │   ├── positioning.py            # Multi-monitor bounds, clamping, anchor placement
+│       │   ├── settings_window.py        # Unified 7-tab Settings, Privacy Control Center & Data UI
 │       │   └── speech_bubble.py          # Non-activating floating speech bubble widget
 │       └── utils/
 │           ├── __init__.py
+│           ├── archive_security.py       # Shared hardened ZIP entry/stream/bomb validation helpers
 │           └── paths.py                  # Platform-aware user data path resolution
 ├── assets/
 │   ├── characters/
@@ -89,6 +94,7 @@ D-buddy/
 │   ├── test_animation_controller.py
 │   ├── test_animation_player.py
 │   ├── test_application.py
+│   ├── test_backup_restore_and_reset.py
 │   ├── test_buddy_window.py
 │   ├── test_character_switching_and_ui.py
 │   ├── test_characters.py
@@ -103,6 +109,8 @@ D-buddy/
 │   ├── test_personality.py
 │   ├── test_positioning.py
 │   ├── test_renderer.py
+│   ├── test_settings_persistence_and_migration.py
+│   ├── test_settings_ui_and_runtime.py
 │   └── test_speech_bubble.py
 ├── .gitignore
 ├── pyproject.toml
@@ -214,3 +222,18 @@ D-buddy/
 ### 3. Built-in Character Personalities & Safe Runtime Switching (`personality/`, `ui/`, `onboarding/`, `core/`)
 - **4 Distinct Companions:** **Mochi** (`default_buddy`, `1.0` scale, `1.0` proactive mult), **Byte** (`byte`, retro robot, `1.0` scale, `0.85` mult, `watching`), **Bubbles** (`bubbles`, aqua slime, `0.95` scale, `1.15` mult capped `<= 1.0` under `quiet`, `hugging`), and **Boo** (`boo`, moonlight ghost, `0.95` scale, `0.45` mult, `listening`, calm `emotion_overrides`). Custom manifests safely adapt `PersonalityProfile` templates/traits without executing custom code.
 - **UI & Lifecycle Wiring (`BuddyCharacterLibrary`, `OnboardingWindow`, `ApplicationContext`):** `BuddyCharacterLibrary` (`486x476`) runs an isolated `_preview_loader` + `_preview_player` so previewing buddies causes zero active desktop flicker and clears preview resources on `Escape`/`dismiss`/`shutdown`; `Switch Buddy...` opens the library from `BuddyInteractionMenu`; Onboarding Screen 3 dynamically renders `CharacterRegistry` buddies; `ApplicationContext.switch_character()` updates animation/personality/menu choices cleanly while preserving user nicknames, active timers, tasks, DND, and hidden window state, and auto-recovers to `default_buddy` (`Mochi`) when a saved custom pack is missing on disk.
+
+## Phase 09 Subsystems
+
+### 1. Settings Schema v2, Typed Preferences & Migrations (`config/preferences.py`, `settings.py`, `core/constants.py`)
+- **`SETTINGS_SCHEMA_VERSION = 2`:** Adds validated runtime defaults (`buddy_size_scale`, `animation_speed`, `buddy_opacity`, `reduced_visual_effects`, `speech_bubbles_enabled`, `proactive_interactions_enabled`, `interaction_cooldown_scale`, `startup_greeting_enabled`, `affection_bubbles_enabled`, `suppress_proactive_during_focus`, `focus_auto_continue_cycles`, `conversation_history_enabled`, `conversation_history_retention_days`).
+- **Safe Migrations & Non-Destructive Reads:** `migrate_settings_dict()` upgrades unversioned (`v0` + legacy key aliases) and `v1` files in memory without mutating existing valid files during pure `load()` calls, creates `settings.json.v{old}.bak` before upgrading on explicit write/migration, records `unsupported_future_version` without losing newer configs, and uses temp-file + `os.fsync` + `os.replace` atomic writes (`SettingsManager`) with `.corrupt` recovery backups.
+
+### 2. Centralized Runtime Application & Privacy Control (`core/application.py`, `interaction/`, `ui/`)
+- **`ApplicationContext.apply_settings_updates()`:** Single entry point validating, persisting once atomically, and live-syncing General (`user_name`, `character_display_name`, `always_on_top`, preference-only `start_with_windows`), Appearance (aspect-preserving size multiplier `0.75–1.50` combined with character scale, `AnimationController.set_speed()` `0.50–1.50`, `BuddyWindow.set_buddy_opacity()` `0.60–1.00`, fade disablement, bubble visibility), Interaction (`interaction_preference`, proactive enable, cooldown multiplier, affection bubble toggle, Focus-active proactive suppression), Activity/Focus (starts/stops single `ActivityMonitor` cleanly; preserves active `FocusSessionManager` countdowns), and Notifications/DND (immediately clears active bubble on DND toggle and keeps `BuddyUtilityPanel` & `BuddySettingsWindow` bidirectionally synced via `_syncing` re-entrancy guards).
+- **`BuddySettingsWindow` (`ui/settings_window.py`) & `BuddyInteractionMenu`:** Clickable `Settings...` entry opens a scrollable 7-section desktop companion settings & privacy console (`General`, `Appearance`, `Interaction`, `Activity & Focus`, `Notifications`, `Privacy & Data`, `About`) with inline validation, section-level reset, code-audited Privacy Promises, `%LOCALAPPDATA%/DesktopBuddy` inspector, and confirmed Backup/Restore/Reset actions.
+
+### 3. Hardened Local Backup, Rollback Restore & Scoped Reset (`utils/archive_security.py`, `config/backup.py`, `data_reset.py`)
+- **`utils/archive_security.py`:** Shared pure ZIP validation primitives (`validate_archive_file_bounds`, `validate_archive_entry_name`, `check_archive_entry_security`, `collect_validated_archive_entries`, `stream_archive_entry`) used identically by custom pack imports (`importer.py`) and backup inspection (`backup.py`).
+- **`backup.py` (`BACKUP_FORMAT_VERSION = 1`):** Packages validated `data/{settings.json,tasks.json,conversation_history.json,characters/...}` and `backup_manifest.json` (SHA-256 checksums + byte sizes), excluding logs, `.tmp`/`.corrupt`/`.bak`, existing backups, executables, and escaping symlinks. `inspect_backup_archive()` + `restore_backup_archive()` validate integrity hashes, schema compatibility, and full custom character pack frames prior to snapshotting existing AppData and performing atomic replacement with automatic rollback on mid-restore failure.
+- **`data_reset.py`:** Implements confirmation-guarded partial (`history`, `tasks`, settings sections, custom characters) and full resets strictly inside verified resolved `app_data_dir`, switching custom buddies safely back to `default_buddy` (`Mochi`) first, preserving built-in assets, external files, and open rotating log files, with rollback protection on filesystem failure.
