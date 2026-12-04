@@ -1,0 +1,43 @@
+"""Companion utilities: shared deadline timer, alarms, focus sessions, break reminders, and tasks."""
+
+from desktop_buddy.utilities.models import (
+    DEFAULT_FOCUS_PRESETS,
+    TIMER_PRESET_MINUTES,
+    AlarmEntry,
+    FocusPhase,
+    FocusPreset,
+    TaskItem,
+    TaskPriority,
+    TimerState,
+    UtilitySettings,
+    normalize_hhmm,
+    normalize_task_priority,
+    parse_utility_settings,
+)
+from desktop_buddy.utilities.timer import (
+    MAX_TIMER_SECONDS,
+    AlarmScheduler,
+    CountdownTimer,
+    TimerValidationError,
+    format_duration,
+)
+
+__all__ = [
+    "AlarmEntry",
+    "AlarmScheduler",
+    "CountdownTimer",
+    "DEFAULT_FOCUS_PRESETS",
+    "FocusPhase",
+    "FocusPreset",
+    "MAX_TIMER_SECONDS",
+    "TIMER_PRESET_MINUTES",
+    "TaskItem",
+    "TaskPriority",
+    "TimerState",
+    "TimerValidationError",
+    "UtilitySettings",
+    "format_duration",
+    "normalize_hhmm",
+    "normalize_task_priority",
+    "parse_utility_settings",
+]
