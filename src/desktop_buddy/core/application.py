@@ -24,6 +24,15 @@ from desktop_buddy.core.constants import (
     DEFAULT_BUDDY_DISPLAY_NAME,
     DEFAULT_CHARACTER_ID,
 )
+from desktop_buddy.interaction import (
+    ConversationHistoryStore,
+    InteractionCategory,
+    InteractionContextManager,
+    InteractionController,
+    InteractionEvent,
+    InteractionReaction,
+    InteractionSource,
+)
 from desktop_buddy.logging.logger import (
     configure_logging,
     log_shutdown,
@@ -36,9 +45,12 @@ from desktop_buddy.onboarding.profile import (
     load_onboarding_profile,
 )
 from desktop_buddy.onboarding.window import OnboardingWindow
+from desktop_buddy.personality import load_personality_profile
 from desktop_buddy.ui.buddy_window import BuddyWindow
+from desktop_buddy.ui.interaction_menu import BuddyInteractionMenu
 from desktop_buddy.ui.main_window import MainWindow
 from desktop_buddy.ui.positioning import ScreenBounds, serialize_position
+from desktop_buddy.ui.speech_bubble import SpeechBubble
 from desktop_buddy.utils.paths import get_app_data_dir
 
 
@@ -55,6 +67,9 @@ class ApplicationContext:
     animation_controller: AnimationController
     app_data_dir: Path
     onboarding_window: OnboardingWindow | None = None
+    interaction_controller: InteractionController | None = None
+    speech_bubble: SpeechBubble | None = None
+    interaction_menu: BuddyInteractionMenu | None = None
 
     def needs_onboarding(self) -> bool:
         """Return True when first-time onboarding has not yet been completed."""
@@ -90,8 +105,21 @@ class ApplicationContext:
             app_logger=self.logger,
         )
         self.buddy_window.set_always_on_top(always_on_top)
+        if self.speech_bubble is not None:
+            self.speech_bubble.set_always_on_top(always_on_top)
+        if self.interaction_menu is not None:
+            self.interaction_menu.set_always_on_top(always_on_top)
+            self.interaction_menu.set_buddy_display_name(display_name)
+        if self.interaction_controller is not None:
+            self.interaction_controller.update_user_preferences(
+                user_name=str(updated_settings.get("user_name", "")),
+                buddy_display_name=display_name,
+                interaction_preference=str(updated_settings.get("interaction_preference", "balanced")),
+            )
         self.set_animation_state(AnimationState.IDLE, force=True)
         self.show_buddy()
+        if self.interaction_controller is not None:
+            self.interaction_controller.schedule_welcome_greeting(250)
         self.logger.info(
             "Onboarding finished; showing buddy '%s' (%s).",
             self.buddy_window.buddy_display_name,
@@ -103,6 +131,101 @@ class ApplicationContext:
         self.logger.info(
             "Onboarding closed before completion; onboarding_completed remains False."
         )
+
+    def open_interaction_menu(self) -> None:
+        """Open or toggle the compact companion interaction menu near BuddyWindow."""
+        if self.interaction_menu is None or not self.buddy_window.isVisible():
+            return
+        if self.interaction_menu.isVisible():
+            self.interaction_menu.dismiss()
+            return
+        if self.interaction_controller is not None:
+            self.interaction_controller.context.set_runtime_flags(menu_open=True)
+        self.interaction_menu.open_for_anchor(self.buddy_window.geometry())
+
+    def trigger_user_interaction(
+        self,
+        category: str | InteractionCategory,
+        topic_tag: str = "",
+        *,
+        force: bool = False,
+    ) -> InteractionReaction | None:
+        """Dispatch a structured user interaction event through InteractionController."""
+        if self.interaction_controller is None:
+            return None
+        return self.interaction_controller.handle_event(
+            InteractionEvent(
+                category=category,
+                source=InteractionSource.USER,
+                topic_tag=topic_tag,
+                force=force,
+            )
+        )
+
+    def dismiss_interaction(self) -> None:
+        """Dismiss active speech bubble/menu cleanly and notify context suppression."""
+        if self.interaction_menu is not None and self.interaction_menu.isVisible():
+            self.interaction_menu.dismiss()
+        if self.interaction_controller is not None:
+            self.interaction_controller.handle_event(
+                InteractionEvent(
+                    category=InteractionCategory.DISMISS,
+                    source=InteractionSource.USER,
+                )
+            )
+
+    def trigger_startup_greeting(self) -> None:
+        """Schedule a friendly greeting for returning users unless set to quiet mode."""
+        if self.interaction_controller is None or not self.buddy_window.isVisible():
+            return
+        if self.interaction_controller.context.interaction_preference == "quiet":
+            return
+        self.interaction_controller.schedule_welcome_greeting(250)
+
+    def _on_interaction_menu_closed(self, was_action_taken: bool) -> None:
+        if self.interaction_controller is None:
+            return
+        self.interaction_controller.context.set_runtime_flags(menu_open=False)
+        if not was_action_taken:
+            self.interaction_controller.end_conversation()
+
+    def _on_drag_state_changed(self, dragging: bool) -> None:
+        if dragging and self.interaction_menu is not None and self.interaction_menu.isVisible():
+            self.interaction_menu.dismiss()
+        if self.interaction_controller is not None:
+            self.interaction_controller.context.set_runtime_flags(is_dragging=dragging)
+
+    def _reposition_active_bubble(self) -> None:
+        if self.speech_bubble is not None and self.speech_bubble.isVisible():
+            self.speech_bubble.reposition_for_anchor(self.buddy_window.geometry())
+
+    def _show_speech_bubble(self, text: str, duration_ms: int, category: str) -> None:
+        if self.speech_bubble is None or not self.buddy_window.isVisible():
+            return
+        self.speech_bubble.show_message(
+            text,
+            self.buddy_window.geometry(),
+            duration_ms=duration_ms,
+            category=category,
+        )
+
+    def _on_speech_bubble_dismissed(self, category: str) -> None:
+        if self.interaction_controller is not None:
+            self.interaction_controller.handle_event(
+                InteractionEvent(
+                    category=InteractionCategory.DISMISS,
+                    source=InteractionSource.USER,
+                    dismissed_category=category,
+                )
+            )
+
+    def _cleanup_interaction_ui(self) -> None:
+        if self.interaction_controller is not None:
+            self.interaction_controller.shutdown()
+        if self.interaction_menu is not None:
+            self.interaction_menu.close()
+        if self.speech_bubble is not None:
+            self.speech_bubble.close()
 
     def persist_setting(self, key: str, value: Any) -> None:
         """Persist a single runtime setting cleanly without crashing on I/O errors."""
@@ -134,6 +257,8 @@ class ApplicationContext:
         """Show or restore the floating buddy window without stealing focus."""
         self.animation_controller.resume()
         self.buddy_window.show_buddy()
+        if self.interaction_controller is not None:
+            self.interaction_controller.start()
         if persist:
             self.persist_setting("buddy_visible", True)
         else:
@@ -142,6 +267,12 @@ class ApplicationContext:
 
     def hide_buddy(self, *, persist: bool = True) -> None:
         """Hide the floating buddy window and pause animation timers to save resources."""
+        if self.interaction_menu is not None and self.interaction_menu.isVisible():
+            self.interaction_menu.dismiss()
+        if self.speech_bubble is not None and self.speech_bubble.isVisible():
+            self.speech_bubble.hide_bubble(animated=False)
+        if self.interaction_controller is not None:
+            self.interaction_controller.pause()
         self.buddy_window.hide_buddy()
         self.animation_controller.pause()
         if persist:
@@ -162,6 +293,10 @@ class ApplicationContext:
         """Update always-on-top window flag and persist preference."""
         desired = bool(enabled)
         self.buddy_window.set_always_on_top(desired)
+        if self.speech_bubble is not None:
+            self.speech_bubble.set_always_on_top(desired)
+        if self.interaction_menu is not None:
+            self.interaction_menu.set_always_on_top(desired)
         self.persist_setting("always_on_top", desired)
         self.logger.info("Buddy always_on_top set to %s.", desired)
 
@@ -186,6 +321,7 @@ class ApplicationContext:
         """Persist position, shut down animations, and close the floating buddy gracefully."""
         self.persist_buddy_position()
         was_hidden = not self.buddy_window.isVisible()
+        self._cleanup_interaction_ui()
         self.animation_controller.shutdown()
         self.buddy_window.close()
         if was_hidden:
@@ -296,6 +432,38 @@ def initialize_application(
             target_character_id,
         )
 
+    personality_profile = load_personality_profile(
+        target_character_id,
+        display_name=profile.character_display_name,
+    )
+    history_store = ConversationHistoryStore(app_data_dir=resolved_data_dir)
+    interaction_context = InteractionContextManager(
+        user_name=profile.user_name,
+        buddy_display_name=profile.character_display_name,
+        interaction_preference=profile.interaction_preference,
+    )
+    interaction_context.set_runtime_flags(
+        buddy_visible=False,
+        onboarding_active=not is_onboarding_completed(settings),
+    )
+    interaction_controller = InteractionController(
+        animation_controller,
+        personality_profile=personality_profile,
+        context_manager=interaction_context,
+        history_store=history_store,
+        enable_proactive_timer=True,
+    )
+    speech_bubble = SpeechBubble(
+        always_on_top=always_on_top,
+        screens_provider=screens_provider,
+    )
+    interaction_menu = BuddyInteractionMenu(
+        buddy_display_name=profile.character_display_name,
+        conversation_choices=interaction_controller.conversation_choices(),
+        always_on_top=always_on_top,
+        screens_provider=screens_provider,
+    )
+
     context = ApplicationContext(
         qt_app=qt_app,
         settings_manager=settings_manager,
@@ -305,12 +473,28 @@ def initialize_application(
         buddy_window=buddy_window,
         animation_controller=animation_controller,
         app_data_dir=resolved_data_dir,
+        interaction_controller=interaction_controller,
+        speech_bubble=speech_bubble,
+        interaction_menu=interaction_menu,
     )
 
     buddy_window.position_changed.connect(
         lambda x, y, name: context.persist_buddy_position(x, y, name)
     )
+    buddy_window.clicked.connect(lambda _pt: context.open_interaction_menu())
+    buddy_window.drag_state_changed.connect(context._on_drag_state_changed)
+    buddy_window.moved.connect(lambda _x, _y: context._reposition_active_bubble())
+    buddy_window.closed.connect(context._cleanup_interaction_ui)
     buddy_window.closed.connect(lambda: context.persist_buddy_position())
+
+    interaction_menu.interaction_requested.connect(context.trigger_user_interaction)
+    interaction_menu.conversation_opened.connect(interaction_controller.start_conversation)
+    interaction_menu.menu_closed.connect(context._on_interaction_menu_closed)
+    interaction_controller.bubble_requested.connect(context._show_speech_bubble)
+    interaction_controller.bubble_dismiss_requested.connect(
+        lambda: speech_bubble.hide_bubble(animated=False)
+    )
+    speech_bubble.dismissed.connect(context._on_speech_bubble_dismissed)
 
     return context
 
@@ -350,6 +534,7 @@ def run_application(
             onboarding_window.activateWindow()
         else:
             context.show_buddy()
+            context.trigger_startup_greeting()
         exit_code = int(context.qt_app.exec())
         return exit_code
     except Exception as exc:
@@ -363,6 +548,7 @@ def run_application(
         return 1
     finally:
         if context is not None:
+            context._cleanup_interaction_ui()
             context.animation_controller.shutdown()
             if context.onboarding_window is not None and context.onboarding_window.isVisible():
                 context.onboarding_window.close()

@@ -77,6 +77,10 @@ class InteractionController(QObject):
         self._proactive_timer.setSingleShot(True)
         self._proactive_timer.timeout.connect(self._on_proactive_timer)
 
+        self._welcome_timer = QTimer(self)
+        self._welcome_timer.setSingleShot(True)
+        self._welcome_timer.timeout.connect(lambda: self.greet(force=True))
+
     @property
     def profile(self) -> PersonalityProfile:
         """Return the loaded character personality profile."""
@@ -141,6 +145,7 @@ class InteractionController(QObject):
         self._context.set_runtime_flags(buddy_visible=False)
         self._proactive_timer.stop()
         self._followup_timer.stop()
+        self._welcome_timer.stop()
         self._expected_temporary_state = None
 
     def shutdown(self) -> None:
@@ -148,7 +153,14 @@ class InteractionController(QObject):
         self._active = False
         self._proactive_timer.stop()
         self._followup_timer.stop()
+        self._welcome_timer.stop()
         self._expected_temporary_state = None
+
+    def schedule_welcome_greeting(self, delay_ms: int = 250) -> None:
+        """Trigger one friendly welcome greeting shortly after desktop launch."""
+        if not self._active:
+            return
+        self._welcome_timer.start(max(0, int(delay_ms)))
 
     def handle_event(self, event: InteractionEvent) -> InteractionReaction:
         """Validate, contextualize, animate, and respond to one interaction event."""
