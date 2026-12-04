@@ -28,6 +28,7 @@ BUDDY_DEFAULT_HEIGHT: int = 160
 BUDDY_EDGE_MARGIN: int = 24
 BUDDY_DRAG_THRESHOLD: int = 4
 DEFAULT_CHARACTER_ID: str = "default_buddy"
+SETTINGS_SCHEMA_VERSION: int = 2
 
 USER_NAME_MAX_LENGTH: int = 32
 BUDDY_NAME_MAX_LENGTH: int = 32
@@ -43,7 +44,7 @@ ACTIVITY_RETURN_GREETING_ENABLED_DEFAULT: bool = True
 ACTIVITY_RETURN_GREETING_COOLDOWN_SECONDS_DEFAULT: float = 180.0
 
 DEFAULT_SETTINGS: dict[str, Any] = {
-    "schema_version": 1,
+    "schema_version": SETTINGS_SCHEMA_VERSION,
     "log_level": "INFO",
     "window_width": 480,
     "window_height": 320,
@@ -56,6 +57,19 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "character_display_name": DEFAULT_BUDDY_DISPLAY_NAME,
     "start_with_windows": False,
     "interaction_preference": DEFAULT_INTERACTION_PREFERENCE,
+    "buddy_size_scale": 1.0,
+    "animation_speed": 1.0,
+    "buddy_opacity": 1.0,
+    "reduced_visual_effects": False,
+    "speech_bubbles_enabled": True,
+    "proactive_interactions_enabled": True,
+    "interaction_cooldown_scale": 1.0,
+    "startup_greeting_enabled": True,
+    "affection_bubbles_enabled": True,
+    "suppress_proactive_during_focus": True,
+    "focus_auto_continue_cycles": False,
+    "conversation_history_enabled": True,
+    "conversation_history_retention_days": 14,
     "activity_awareness_enabled": ACTIVITY_AWARENESS_ENABLED_DEFAULT,
     "activity_poll_interval_ms": ACTIVITY_POLL_INTERVAL_MS_DEFAULT,
     "inactivity_threshold_seconds": INACTIVITY_THRESHOLD_SECONDS_DEFAULT,

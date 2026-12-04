@@ -23,6 +23,7 @@ from desktop_buddy.core.constants import (
     DEFAULT_BUDDY_DISPLAY_NAME,
     DEFAULT_SETTINGS,
     PRIMARY_PLATFORM,
+    SETTINGS_SCHEMA_VERSION,
     SUPPORTED_PLATFORMS,
     get_platform_info,
 )
@@ -42,7 +43,7 @@ def test_application_metadata_constants() -> None:
     assert APP_IDENTIFIER == "com.desktopbuddy.desktop"
     assert PRIMARY_PLATFORM == "Windows"
     assert "win32" in SUPPORTED_PLATFORMS
-    assert DEFAULT_SETTINGS["schema_version"] == 1
+    assert DEFAULT_SETTINGS["schema_version"] == SETTINGS_SCHEMA_VERSION
 
     platform_info = get_platform_info()
     assert platform_info["primary_platform"] == "Windows"
