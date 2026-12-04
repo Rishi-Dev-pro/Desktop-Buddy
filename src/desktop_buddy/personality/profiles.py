@@ -110,6 +110,12 @@ MOCHI_PERSONALITY_PROFILE = PersonalityProfile(
             "Yes, {user_or_friend}?",
             "Peek-a-boo!",
         ),
+        "user_returned": (
+            "Oh! Welcome back, {user_or_friend}!",
+            "Yawn... hi again! Ready whenever you are!",
+            "Nap complete! Nice to see you back, {user_or_friend}!",
+            "Ear wiggle! Did you have a good little break?",
+        ),
     },
 )
 
@@ -154,6 +160,10 @@ def build_generic_personality_profile(
             "negative_share": ("Sorry it's been rough. Take things gently.",),
             "buddy_initiated": ("Just stopping by to say hello!",),
             "click": ("Hi there!",),
+            "user_returned": (
+                "Welcome back, {user_or_friend}!",
+                "Good to see you again!",
+            ),
         },
     )
 

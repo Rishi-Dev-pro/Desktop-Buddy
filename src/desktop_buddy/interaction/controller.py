@@ -192,12 +192,32 @@ class InteractionController(QObject):
             profile_overrides=self._profile.emotion_overrides,
         )
 
+        # Quiet mode keeps return-to-active calm (no happy popups or speech bubbles).
+        show_bubble = False
+        if category == InteractionCategory.USER_RETURNED:
+            if self._context.interaction_preference == "quiet":
+                target_state = AnimationState.IDLE.value
+            elif (
+                self._context.interaction_preference == "very_interactive"
+                and AnimationState.EXCITED.value in self._animation_controller.available_states
+            ):
+                target_state = AnimationState.EXCITED.value
+            show_bubble = self._context.can_show_return_greeting()
+        else:
+            duration_candidate = int(
+                round(spec.bubble_duration_ms * self._context.policy.bubble_duration_multiplier)
+            )
+            show_bubble = duration_candidate > 0
+
         self._followup_timer.stop()
         self._expected_temporary_state = None
 
         animation_accepted = self._animation_controller.request_state(
             target_state,
-            force=bool(event.force and category != InteractionCategory.BUDDY_INITIATED),
+            force=bool(
+                event.force
+                and category not in {InteractionCategory.BUDDY_INITIATED, InteractionCategory.USER_RETURNED}
+            ),
         )
 
         restore_ms = spec.restore_to_idle_after_ms
@@ -205,15 +225,24 @@ class InteractionController(QObject):
             self._expected_temporary_state = target_state
             self._followup_timer.start(restore_ms)
 
-        message = self._selector.select_response(
-            self._profile,
-            category.value,
-            user_name=self._context.user_name,
-            buddy_display_name=self._context.buddy_display_name,
-            recent_messages=self._context.recent_messages,
+        duration_ms = (
+            int(round(spec.bubble_duration_ms * self._context.policy.bubble_duration_multiplier))
+            if show_bubble
+            else 0
         )
-        duration_ms = int(round(spec.bubble_duration_ms * self._context.policy.bubble_duration_multiplier))
-        show_bubble = duration_ms > 0
+        message = (
+            self._selector.select_response(
+                self._profile,
+                category.value,
+                user_name=self._context.user_name,
+                buddy_display_name=self._context.buddy_display_name,
+                recent_messages=self._context.recent_messages,
+            )
+            if show_bubble
+            else ""
+        )
+        if category == InteractionCategory.USER_RETURNED and show_bubble:
+            self._context.record_return_greeting()
 
         self._context.record_reaction(
             category,
@@ -305,6 +334,41 @@ class InteractionController(QObject):
         if self._animation_controller.current_state == AnimationState.THINKING.value:
             self._expected_temporary_state = None
             self._animation_controller.request_state(AnimationState.IDLE)
+
+    def is_busy_with_user(self) -> bool:
+        """Return True while an active user interaction or temporary emotion is running."""
+        if self._context.is_interaction_busy():
+            return True
+        return self._animation_controller.current_state not in {
+            AnimationState.IDLE.value,
+            AnimationState.SLEEPING.value,
+        }
+
+    def handle_activity_state_change(self, new_state: str) -> None:
+        """Keep interaction context aligned with coarse desktop activity state."""
+        self._context.set_runtime_flags(user_activity_state=new_state)
+
+    def handle_activity_sleep(self) -> InteractionReaction:
+        """Transition Mochi gently into silent sleeping animation on extended inactivity."""
+        return self.handle_event(
+            InteractionEvent(
+                category=InteractionCategory.ACTIVITY_SLEEP,
+                source=InteractionSource.SYSTEM,
+            )
+        )
+
+    def handle_activity_wake(self, was_extended: bool = True) -> InteractionReaction | None:
+        """Wake Mochi naturally on resumed activity, respecting short pauses and cooldowns."""
+        if not was_extended:
+            if self._animation_controller.current_state == AnimationState.SLEEPING.value:
+                self._animation_controller.request_state(AnimationState.IDLE)
+            return None
+        return self.handle_event(
+            InteractionEvent(
+                category=InteractionCategory.USER_RETURNED,
+                source=InteractionSource.SYSTEM,
+            )
+        )
 
     def try_buddy_initiated_interaction(self, *, force: bool = False) -> InteractionReaction:
         """Attempt one polite, rate-limited buddy-initiated check-in."""

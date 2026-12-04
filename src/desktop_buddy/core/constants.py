@@ -35,6 +35,13 @@ DEFAULT_BUDDY_DISPLAY_NAME: str = "Mochi"
 INTERACTION_PREFERENCES: tuple[str, ...] = ("quiet", "balanced", "very_interactive")
 DEFAULT_INTERACTION_PREFERENCE: str = "balanced"
 
+ACTIVITY_AWARENESS_ENABLED_DEFAULT: bool = True
+ACTIVITY_POLL_INTERVAL_MS_DEFAULT: int = 2000
+INACTIVITY_THRESHOLD_SECONDS_DEFAULT: float = 90.0
+EXTENDED_INACTIVITY_THRESHOLD_SECONDS_DEFAULT: float = 300.0
+ACTIVITY_RETURN_GREETING_ENABLED_DEFAULT: bool = True
+ACTIVITY_RETURN_GREETING_COOLDOWN_SECONDS_DEFAULT: float = 180.0
+
 DEFAULT_SETTINGS: dict[str, Any] = {
     "schema_version": 1,
     "log_level": "INFO",
@@ -49,6 +56,12 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "character_display_name": DEFAULT_BUDDY_DISPLAY_NAME,
     "start_with_windows": False,
     "interaction_preference": DEFAULT_INTERACTION_PREFERENCE,
+    "activity_awareness_enabled": ACTIVITY_AWARENESS_ENABLED_DEFAULT,
+    "activity_poll_interval_ms": ACTIVITY_POLL_INTERVAL_MS_DEFAULT,
+    "inactivity_threshold_seconds": INACTIVITY_THRESHOLD_SECONDS_DEFAULT,
+    "extended_inactivity_threshold_seconds": EXTENDED_INACTIVITY_THRESHOLD_SECONDS_DEFAULT,
+    "activity_return_greeting_enabled": ACTIVITY_RETURN_GREETING_ENABLED_DEFAULT,
+    "activity_return_greeting_cooldown_seconds": ACTIVITY_RETURN_GREETING_COOLDOWN_SECONDS_DEFAULT,
 }
 
 

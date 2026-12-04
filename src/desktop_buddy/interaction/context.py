@@ -102,6 +102,10 @@ class InteractionContextManager:
         self._menu_open: bool = False
         self._is_dragging: bool = False
         self._onboarding_active: bool = False
+        self._user_activity_state: str = "active_working"
+        self._return_greeting_enabled: bool = True
+        self._return_greeting_cooldown_seconds: float = 180.0
+        self._last_return_greeting_at: float | None = None
 
     @property
     def user_name(self) -> str:
@@ -165,6 +169,7 @@ class InteractionContextManager:
         menu_open: bool | None = None,
         is_dragging: bool | None = None,
         onboarding_active: bool | None = None,
+        user_activity_state: str | None = None,
     ) -> None:
         """Update UI visibility/interaction flags cleanly."""
         if buddy_visible is not None:
@@ -175,6 +180,48 @@ class InteractionContextManager:
             self._is_dragging = bool(is_dragging)
         if onboarding_active is not None:
             self._onboarding_active = bool(onboarding_active)
+        if user_activity_state is not None:
+            self._user_activity_state = str(user_activity_state).strip().lower()
+
+    def set_return_greeting_policy(
+        self,
+        *,
+        enabled: bool | None = None,
+        cooldown_seconds: float | None = None,
+    ) -> None:
+        """Configure wake-up return greeting toggle and cooldown."""
+        if enabled is not None:
+            self._return_greeting_enabled = bool(enabled)
+        if cooldown_seconds is not None:
+            self._return_greeting_cooldown_seconds = max(10.0, float(cooldown_seconds))
+
+    @property
+    def user_activity_state(self) -> str:
+        """Return latest reported coarse user activity state."""
+        return self._user_activity_state
+
+    def is_interaction_busy(self) -> bool:
+        """Return True while user menu, drag, or active speech bubble is running."""
+        return self._menu_open or self._is_dragging or self.is_speaking()
+
+    def can_show_return_greeting(self) -> bool:
+        """Return True if waking from inactivity may show a polite greeting bubble."""
+        if not self._return_greeting_enabled or self._preference == "quiet":
+            return False
+        if not self._buddy_visible or self._onboarding_active or self.is_interaction_busy():
+            return False
+        if self.is_suppressed(InteractionCategory.USER_RETURNED.value) or self.is_suppressed(
+            InteractionCategory.BUDDY_INITIATED.value
+        ):
+            return False
+        if self._last_return_greeting_at is not None:
+            if (self._monotonic() - self._last_return_greeting_at) < self._return_greeting_cooldown_seconds:
+                return False
+        return True
+
+    def record_return_greeting(self) -> None:
+        """Record timestamp of an emitted wake-up greeting bubble."""
+        self._last_return_greeting_at = self._monotonic()
 
     def is_speaking(self) -> bool:
         """Return True while a speech bubble is actively being shown."""
@@ -208,6 +255,8 @@ class InteractionContextManager:
                 return False, "proactive_disabled", 0.0
             if not self._buddy_visible or self._onboarding_active:
                 return False, "buddy_inactive", 0.0
+            if self._user_activity_state == "extended_inactive":
+                return False, "user_inactive", 0.0
             if self._menu_open or self._is_dragging:
                 return False, "user_busy", 0.0
             if self.is_speaking():
@@ -223,6 +272,18 @@ class InteractionContextManager:
             if len(self._unsolicited_timestamps) >= policy.max_unsolicited_per_hour and not event.force:
                 return False, "rate_limited", policy.proactive_cooldown_seconds
             return True, "", policy.proactive_cooldown_seconds
+
+        if category == InteractionCategory.ACTIVITY_SLEEP:
+            if not self._buddy_visible or self._onboarding_active:
+                return False, "buddy_inactive", 0.0
+            if self.is_interaction_busy():
+                return False, "user_busy", 0.0
+            return True, "", 0.0
+
+        if category == InteractionCategory.USER_RETURNED:
+            if not self._buddy_visible or self._onboarding_active:
+                return False, "buddy_inactive", 0.0
+            return True, "", 0.0
 
         if not event.force:
             last_ts = self._last_category_at.get(category.value)

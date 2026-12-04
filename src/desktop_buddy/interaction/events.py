@@ -23,6 +23,8 @@ class InteractionCategory(StrEnum):
     NEGATIVE_SHARE = "negative_share"
     ENCOURAGEMENT = "encouragement"
     BUDDY_INITIATED = "buddy_initiated"
+    ACTIVITY_SLEEP = "activity_sleep"
+    USER_RETURNED = "user_returned"
     DISMISS = "dismiss"
 
 

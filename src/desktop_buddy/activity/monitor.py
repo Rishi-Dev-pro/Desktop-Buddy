@@ -36,17 +36,26 @@ class ActivityMonitor(QObject):
         idle_seconds_provider: Callable[[], float | None] | None = None,
         monotonic_fn: Callable[[], float] | None = None,
         active_cutoff_seconds: float = DEFAULT_ACTIVE_IDLE_CUTOFF_SECONDS,
+        cap_stale_startup_idle: bool | None = None,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
         self._poll_interval_ms = self._clamp_poll_interval(poll_interval_ms)
+        self._uses_custom_provider = idle_seconds_provider is not None
         self._idle_provider = idle_seconds_provider or get_os_idle_seconds
         self._monotonic = monotonic_fn or time.monotonic
         self._active_cutoff_seconds = max(0.5, float(active_cutoff_seconds))
+        self._cap_stale_startup_idle = (
+            (not self._uses_custom_provider)
+            if cap_stale_startup_idle is None
+            else bool(cap_stale_startup_idle)
+        )
 
         self._enabled: bool = True
         self._running: bool = False
-        self._last_activity_monotonic: float = self._monotonic()
+        now = self._monotonic()
+        self._startup_idle_offset: float | None = None
+        self._last_activity_monotonic: float = now
         self._last_idle_seconds: float = 0.0
         self._is_active: bool = True
 
@@ -108,7 +117,10 @@ class ActivityMonitor(QObject):
             return False
         now = self._monotonic()
         if not self._running:
+            self._startup_idle_offset = None
             self._last_activity_monotonic = now
+            self._last_idle_seconds = 0.0
+            self._is_active = True
         self._running = True
         if not self._poll_timer.isActive():
             self._poll_timer.start(self._poll_interval_ms)
@@ -129,6 +141,9 @@ class ActivityMonitor(QObject):
     def mark_manual_activity(self) -> None:
         """Record a direct local interaction (e.g. clicking Mochi) as fresh activity."""
         now = self._monotonic()
+        if self._cap_stale_startup_idle:
+            raw = self._idle_provider()
+            self._startup_idle_offset = max(0.0, float(raw)) if raw is not None else 0.0
         self._last_activity_monotonic = now
         self._last_idle_seconds = 0.0
         was_active = self._is_active
@@ -153,21 +168,32 @@ class ActivityMonitor(QObject):
             return elapsed
 
         idle_seconds = max(0.0, float(raw_idle))
+        if self._cap_stale_startup_idle:
+            if self._startup_idle_offset is None:
+                # Re-anchor pre-existing desktop idle time at session start without masking active input.
+                self._startup_idle_offset = idle_seconds if idle_seconds >= self._active_cutoff_seconds else 0.0
+            elif idle_seconds + 0.1 < self._startup_idle_offset:
+                # Real HID input reset OS idle below startup baseline -> drop offset permanently.
+                self._startup_idle_offset = 0.0
+            effective_idle = max(0.0, idle_seconds - self._startup_idle_offset)
+        else:
+            effective_idle = idle_seconds
+
         previous_idle = self._last_idle_seconds
         was_active = self._is_active
 
-        # New user input occurred if OS idle dropped noticeably or lies inside the active cutoff.
-        input_observed = (idle_seconds + 0.1 < previous_idle) or (
-            idle_seconds < self._active_cutoff_seconds
+        # New user input occurred if adjusted idle dropped noticeably or lies inside active cutoff.
+        input_observed = (effective_idle + 0.1 < previous_idle) or (
+            effective_idle < self._active_cutoff_seconds
         )
         if input_observed:
-            self._last_activity_monotonic = max(0.0, now - idle_seconds)
+            self._last_activity_monotonic = max(0.0, now - effective_idle)
             self._is_active = True
         else:
             self._is_active = False
 
-        self._last_idle_seconds = idle_seconds
+        self._last_idle_seconds = effective_idle
         if input_observed and not was_active:
             self.activity_resumed.emit(self._last_activity_monotonic)
-        self.activity_sampled.emit(idle_seconds, self._last_activity_monotonic)
-        return idle_seconds
+        self.activity_sampled.emit(effective_idle, self._last_activity_monotonic)
+        return effective_idle

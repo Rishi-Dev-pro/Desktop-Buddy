@@ -4,13 +4,19 @@ from __future__ import annotations
 
 import logging
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from PySide6.QtWidgets import QApplication
 
+from desktop_buddy.activity import (
+    ActivityMonitor,
+    ActivitySettings,
+    ActivityStateManager,
+    parse_activity_settings,
+)
 from desktop_buddy.animation.animation_controller import AnimationController
 from desktop_buddy.animation.animation_state import AnimationState
 from desktop_buddy.characters.asset_loader import CharacterAssetLoader
@@ -70,6 +76,8 @@ class ApplicationContext:
     interaction_controller: InteractionController | None = None
     speech_bubble: SpeechBubble | None = None
     interaction_menu: BuddyInteractionMenu | None = None
+    activity_monitor: ActivityMonitor | None = None
+    activity_state_manager: ActivityStateManager | None = None
 
     def needs_onboarding(self) -> bool:
         """Return True when first-time onboarding has not yet been completed."""
@@ -136,6 +144,7 @@ class ApplicationContext:
         """Open or toggle the compact companion interaction menu near BuddyWindow."""
         if self.interaction_menu is None or not self.buddy_window.isVisible():
             return
+        self._mark_direct_buddy_activity()
         if self.interaction_menu.isVisible():
             self.interaction_menu.dismiss()
             return
@@ -153,6 +162,7 @@ class ApplicationContext:
         """Dispatch a structured user interaction event through InteractionController."""
         if self.interaction_controller is None:
             return None
+        self._mark_direct_buddy_activity()
         return self.interaction_controller.handle_event(
             InteractionEvent(
                 category=category,
@@ -190,10 +200,56 @@ class ApplicationContext:
             self.interaction_controller.end_conversation()
 
     def _on_drag_state_changed(self, dragging: bool) -> None:
+        if dragging:
+            self._mark_direct_buddy_activity()
         if dragging and self.interaction_menu is not None and self.interaction_menu.isVisible():
             self.interaction_menu.dismiss()
         if self.interaction_controller is not None:
             self.interaction_controller.context.set_runtime_flags(is_dragging=dragging)
+
+    def _mark_direct_buddy_activity(self) -> None:
+        if self.activity_monitor is not None:
+            self.activity_monitor.mark_manual_activity()
+        if self.activity_state_manager is not None:
+            self.activity_state_manager.notify_direct_buddy_interaction()
+
+    def set_activity_awareness_enabled(self, enabled: bool) -> None:
+        """Enable or disable desktop activity awareness and persist user preference."""
+        self.update_activity_settings({"activity_awareness_enabled": bool(enabled)})
+
+    def update_activity_settings(self, updates: Mapping[str, Any]) -> ActivitySettings:
+        """Validate, persist, and live-apply Phase 06 activity configuration changes."""
+        merged = dict(self.settings)
+        merged.update(dict(updates))
+        parsed = parse_activity_settings(merged, app_logger=self.logger)
+
+        validated_updates = {
+            "activity_awareness_enabled": parsed.enabled,
+            "activity_poll_interval_ms": parsed.poll_interval_ms,
+            "inactivity_threshold_seconds": parsed.inactivity_threshold_seconds,
+            "extended_inactivity_threshold_seconds": parsed.extended_inactivity_threshold_seconds,
+            "activity_return_greeting_enabled": parsed.return_greeting_enabled,
+            "activity_return_greeting_cooldown_seconds": parsed.return_greeting_cooldown_seconds,
+        }
+        self.settings.update(validated_updates)
+        try:
+            self.settings_manager.update(validated_updates)
+        except OSError as exc:
+            self.logger.warning("Failed to persist activity settings (%s).", type(exc).__name__)
+
+        if self.interaction_controller is not None:
+            self.interaction_controller.context.set_return_greeting_policy(
+                enabled=parsed.return_greeting_enabled,
+                cooldown_seconds=parsed.return_greeting_cooldown_seconds,
+            )
+        if self.activity_state_manager is not None:
+            self.activity_state_manager.apply_settings(parsed)
+        if self.activity_monitor is not None:
+            self.activity_monitor.set_poll_interval_ms(parsed.poll_interval_ms)
+            self.activity_monitor.set_enabled(parsed.enabled)
+            if parsed.enabled and self.buddy_window.isVisible():
+                self.activity_monitor.start()
+        return parsed
 
     def _reposition_active_bubble(self) -> None:
         if self.speech_bubble is not None and self.speech_bubble.isVisible():
@@ -220,6 +276,8 @@ class ApplicationContext:
             )
 
     def _cleanup_interaction_ui(self) -> None:
+        if self.activity_monitor is not None:
+            self.activity_monitor.shutdown()
         if self.interaction_controller is not None:
             self.interaction_controller.shutdown()
         if self.interaction_menu is not None:
@@ -259,6 +317,8 @@ class ApplicationContext:
         self.buddy_window.show_buddy()
         if self.interaction_controller is not None:
             self.interaction_controller.start()
+        if self.activity_monitor is not None:
+            self.activity_monitor.start()
         if persist:
             self.persist_setting("buddy_visible", True)
         else:
@@ -267,6 +327,8 @@ class ApplicationContext:
 
     def hide_buddy(self, *, persist: bool = True) -> None:
         """Hide the floating buddy window and pause animation timers to save resources."""
+        if self.activity_monitor is not None:
+            self.activity_monitor.stop()
         if self.interaction_menu is not None and self.interaction_menu.isVisible():
             self.interaction_menu.dismiss()
         if self.speech_bubble is not None and self.speech_bubble.isVisible():
@@ -359,6 +421,7 @@ def initialize_application(
     screens_provider: Callable[[], Sequence[ScreenBounds]] | None = None,
     characters_dir: Path | str | None = None,
     character_id: str | None = None,
+    idle_seconds_provider: Callable[[], float | None] | None = None,
 ) -> ApplicationContext:
     """Initialize configuration, logging, Qt application, character engine, and windows."""
     resolved_data_dir = get_app_data_dir(app_data_dir)
@@ -446,12 +509,26 @@ def initialize_application(
         buddy_visible=False,
         onboarding_active=not is_onboarding_completed(settings),
     )
+    activity_settings = parse_activity_settings(settings, app_logger=app_logger)
+    interaction_context.set_return_greeting_policy(
+        enabled=activity_settings.return_greeting_enabled,
+        cooldown_seconds=activity_settings.return_greeting_cooldown_seconds,
+    )
     interaction_controller = InteractionController(
         animation_controller,
         personality_profile=personality_profile,
         context_manager=interaction_context,
         history_store=history_store,
         enable_proactive_timer=True,
+    )
+    activity_monitor = ActivityMonitor(
+        poll_interval_ms=activity_settings.poll_interval_ms,
+        idle_seconds_provider=idle_seconds_provider,
+    )
+    activity_monitor.set_enabled(activity_settings.enabled)
+    activity_state_manager = ActivityStateManager(
+        activity_settings,
+        is_interaction_busy_fn=interaction_controller.is_busy_with_user,
     )
     speech_bubble = SpeechBubble(
         always_on_top=always_on_top,
@@ -476,6 +553,8 @@ def initialize_application(
         interaction_controller=interaction_controller,
         speech_bubble=speech_bubble,
         interaction_menu=interaction_menu,
+        activity_monitor=activity_monitor,
+        activity_state_manager=activity_state_manager,
     )
 
     buddy_window.position_changed.connect(
@@ -495,6 +574,13 @@ def initialize_application(
         lambda: speech_bubble.hide_bubble(animated=False)
     )
     speech_bubble.dismissed.connect(context._on_speech_bubble_dismissed)
+
+    activity_monitor.activity_sampled.connect(activity_state_manager.process_idle_sample)
+    activity_state_manager.activity_state_changed.connect(
+        interaction_controller.handle_activity_state_change
+    )
+    activity_state_manager.sleep_requested.connect(interaction_controller.handle_activity_sleep)
+    activity_state_manager.wake_requested.connect(interaction_controller.handle_activity_wake)
 
     return context
 

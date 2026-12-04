@@ -106,6 +106,20 @@ EMOTION_MAPPINGS: dict[InteractionCategory, EmotionSpec] = {
         bubble_duration_ms=4000,
         visual_feedback="friendly_checkin",
     ),
+    InteractionCategory.ACTIVITY_SLEEP: EmotionSpec(
+        preferred_state=AnimationState.SLEEPING,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=None,
+        bubble_duration_ms=0,
+        visual_feedback="sleeping",
+    ),
+    InteractionCategory.USER_RETURNED: EmotionSpec(
+        preferred_state=AnimationState.HAPPY,
+        fallback_state=AnimationState.IDLE,
+        restore_to_idle_after_ms=None,
+        bubble_duration_ms=3400,
+        visual_feedback="wake_greeting",
+    ),
     InteractionCategory.DISMISS: EmotionSpec(
         preferred_state=AnimationState.IDLE,
         fallback_state=AnimationState.IDLE,
