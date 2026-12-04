@@ -2,6 +2,7 @@
 
 from desktop_buddy.ui.buddy_surface import BuddySurface
 from desktop_buddy.ui.buddy_window import BuddyWindow, build_buddy_window_flags
+from desktop_buddy.ui.character_library import BuddyCharacterLibrary
 from desktop_buddy.ui.interaction_menu import BuddyInteractionMenu
 from desktop_buddy.ui.main_window import MainWindow
 from desktop_buddy.ui.positioning import (
@@ -18,6 +19,7 @@ from desktop_buddy.ui.speech_bubble import SpeechBubble
 from desktop_buddy.ui.utility_panel import BuddyUtilityPanel
 
 __all__ = [
+    "BuddyCharacterLibrary",
     "BuddyInteractionMenu",
     "BuddySurface",
     "BuddyUtilityPanel",
