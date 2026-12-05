@@ -25,6 +25,7 @@ wheels/
 .installed.cfg
 *.egg
 *.spec
+!packaging/*.spec
 
 # Testing / tooling caches
 .pytest_cache/

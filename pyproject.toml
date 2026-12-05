@@ -24,6 +24,9 @@ classifiers = [
 dev = [
   "pytest>=8.0,<10.0",
 ]
+build = [
+  "pyinstaller>=6.0,<7.0",
+]
 
 [project.gui-scripts]
 desktop-buddy = "desktop_buddy.main:main"
