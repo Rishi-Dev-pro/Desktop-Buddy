@@ -61,6 +61,7 @@ class ConversationHistoryStore:
         self._history_path = self._app_data_dir / HISTORY_FILENAME
         self._max_records = max(1, int(max_records))
         self._retention_days = max(1, int(retention_days))
+        self.last_load_recovered: bool = False
 
     @property
     def history_path(self) -> Path:
@@ -82,6 +83,7 @@ class ConversationHistoryStore:
 
     def load(self, *, now_utc: datetime | None = None) -> list[InteractionRecord]:
         """Load non-expired history entries safely without crashing on corrupt JSON."""
+        self.last_load_recovered = False
         if not self._history_path.exists():
             return []
 
@@ -94,10 +96,12 @@ class ConversationHistoryStore:
                 self._history_path,
                 type(exc).__name__,
             )
+            self.last_load_recovered = True
             return []
 
         if not isinstance(payload, list):
             logger.warning("Conversation history must be a JSON list; ignoring invalid payload.")
+            self.last_load_recovered = True
             return []
 
         parsed: list[InteractionRecord] = []
@@ -105,6 +109,8 @@ class ConversationHistoryStore:
             record = _coerce_record(item)
             if record is not None:
                 parsed.append(record)
+            else:
+                self.last_load_recovered = True
 
         return self._prune(parsed, now_utc=now_utc)
 
@@ -153,6 +159,7 @@ class ConversationHistoryStore:
                 if ts >= cutoff:
                     kept.append(rec)
             except ValueError:
+                self.last_load_recovered = True
                 continue
         if len(kept) > self._max_records:
             kept = kept[-self._max_records :]

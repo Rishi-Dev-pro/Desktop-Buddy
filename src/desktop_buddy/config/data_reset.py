@@ -133,7 +133,13 @@ def reset_settings_to_defaults(
             logger.info("Reset settings scope=%s.", scope)
             return ResetResult(scope=scope, cleared_items=cleared)
         except Exception as exc:
-            _restore_snapshot_rollback(root, snap)
+            rollback_errors = _restore_snapshot_rollback(root, snap)
+            if rollback_errors:
+                logger.error("Settings reset rollback hit locked path(s): %s", ", ".join(rollback_errors[:5]))
+                raise DataResetError(
+                    f"Failed to reset settings ({type(exc).__name__}) and rollback hit file locks "
+                    f"({', '.join(rollback_errors[:3])})."
+                ) from exc
             raise DataResetError(
                 f"Failed to reset settings and previous configuration was preserved ({type(exc).__name__})."
             ) from exc
@@ -189,7 +195,13 @@ def reset_all_application_data(
             cleared.append(CONFIG_FILENAME)
         except Exception as exc:
             logger.error("Full reset failed (%s); rolling back user data.", type(exc).__name__)
-            _restore_snapshot_rollback(root, snap_dir)
+            rollback_errors = _restore_snapshot_rollback(root, snap_dir)
+            if rollback_errors:
+                logger.error("Full reset rollback hit locked path(s): %s", ", ".join(rollback_errors[:5]))
+                raise DataResetError(
+                    f"Full reset failed ({type(exc).__name__}) and rollback hit file locks "
+                    f"({', '.join(rollback_errors[:3])})."
+                ) from exc
             raise DataResetError(
                 f"Full reset failed cleanly and your previous data was restored ({type(exc).__name__})."
             ) from exc

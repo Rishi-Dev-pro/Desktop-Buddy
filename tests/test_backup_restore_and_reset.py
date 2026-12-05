@@ -365,3 +365,131 @@ def test_partial_and_full_resets_protect_external_files_and_logs(tmp_path: Path)
     assert fresh["user_name"] == ""
     assert outside_sentinel.read_text(encoding="utf-8") == "do not delete"
     assert (logs_dir / "desktop_buddy.log").read_text(encoding="utf-8") == "startup log"
+
+
+def test_backup_rejects_partially_corrupted_tasks_and_history_records(tmp_path: Path) -> None:
+    """F-MED-01: Valid-JSON backup containing partial corrupt tasks or history must raise BackupError."""
+    app_dir = tmp_path / "partial_src"
+    SettingsManager(app_data_dir=app_dir).update({"user_name": "Alex"})
+    TaskManager(app_data_dir=app_dir).add_task("Valid task")
+    ConversationHistoryStore(app_data_dir=app_dir).append(
+        category="conversation_reply",
+        message="Valid memory",
+    )
+    base_zip = tmp_path / "clean.zip"
+    create_backup_archive(base_zip, app_data_dir=app_dir, include_history=True)
+
+    with zipfile.ZipFile(base_zip, "r") as zf:
+        items = {n: zf.read(n) for n in zf.namelist()}
+
+    def _rebuild_with(name: str, new_payload: bytes, out_path: Path) -> None:
+        manifest_obj = json.loads(items["backup_manifest.json"].decode("utf-8"))
+        manifest_obj["files"][name] = {
+            "sha256": hashlib.sha256(new_payload).hexdigest(),
+            "size": len(new_payload),
+        }
+        with zipfile.ZipFile(out_path, "w") as out_zf:
+            out_zf.writestr("backup_manifest.json", json.dumps(manifest_obj))
+            for k, v in items.items():
+                if k == "backup_manifest.json":
+                    continue
+                out_zf.writestr(k, new_payload if k == name else v)
+
+    # 1. Partial corrupt tasks.json: 1 valid task + 1 invalid object (updated SHA-256)
+    tasks_list = json.loads(items["data/tasks.json"].decode("utf-8"))
+    tasks_list.append({"task_id": "broken_missing_title"})
+    bad_tasks_zip = tmp_path / "partial_tasks.zip"
+    _rebuild_with("data/tasks.json", json.dumps(tasks_list).encode("utf-8"), bad_tasks_zip)
+    with pytest.raises(BackupError, match="corrupted"):
+        inspect_backup_archive(bad_tasks_zip)
+
+    # 2. Partial corrupt conversation_history.json: 1 valid + 1 malformed timestamp
+    hist_list = json.loads(items["data/conversation_history.json"].decode("utf-8"))
+    hist_list.append(
+        {
+            "timestamp_utc": "not-a-timestamp",
+            "category": "conversation_reply",
+            "speaker": "buddy",
+            "message": "Corrupt timestamp entry",
+        }
+    )
+    bad_hist_zip = tmp_path / "partial_hist.zip"
+    _rebuild_with("data/conversation_history.json", json.dumps(hist_list).encode("utf-8"), bad_hist_zip)
+    with pytest.raises(BackupError, match="corrupted"):
+        inspect_backup_archive(bad_hist_zip)
+
+
+def test_restore_rollback_handles_partial_failure_locked_dir_and_real_windows_file_lock(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """F-HIGH-04: Rollback never crashes with FileExistsError and surfaces locked paths honestly."""
+    import sys
+
+    source_dir = tmp_path / "src_new"
+    SettingsManager(app_data_dir=source_dir).update({"user_name": "BackupUser"})
+    _install_custom_character(source_dir, "newpack", "NewPack")
+    backup_zip = tmp_path / "backup_new.zip"
+    create_backup_archive(backup_zip, app_data_dir=source_dir)
+
+    target_dir = tmp_path / "existing_user"
+    SettingsManager(app_data_dir=target_dir).update({"user_name": "OriginalOwner"})
+    TaskManager(app_data_dir=target_dir).add_task("Keep this task")
+    _install_custom_character(target_dir, "oldpack", "OldPack")
+
+    # 1. Partial swap created extra 'characters/newpack' before failing while chars dir stays non-removable
+    import shutil as _shutil
+
+    real_copytree = _shutil.copytree
+
+    def _fail_after_copy(src: Path, dst: Path, *args, **kwargs):
+        res = real_copytree(src, dst, *args, **kwargs)
+        # Trigger failure once newpack exists inside target/characters
+        if "newpack" in str(dst):
+            raise PermissionError("Simulated Windows sharing violation mid-pack copy")
+        return res
+
+    monkeypatch.setattr("desktop_buddy.config.backup.shutil.copytree", _fail_after_copy)
+    with pytest.raises(BackupError, match="restored"):
+        restore_backup_archive(backup_zip, app_data_dir=target_dir)
+    monkeypatch.undo()
+
+    # Rollback restored oldpack + removed partial newpack without FileExistsError!
+    assert SettingsManager(app_data_dir=target_dir).load()["user_name"] == "OriginalOwner"
+    assert (target_dir / "characters" / "oldpack" / "character.json").is_file()
+    assert not (target_dir / "characters" / "newpack").exists()
+
+    # 2. Simulate rollback hitting a locked target file in oldpack while sibling files recover
+    real_atomic_write = __import__("desktop_buddy.config.backup", fromlist=["_atomic_write_bytes"])._atomic_write_bytes
+
+    def _fail_swap_and_lock_json(dest: Path, payload: bytes) -> None:
+        if dest.name == "character.json":
+            raise PermissionError("Simulated persistent file lock during rollback")
+        real_atomic_write(dest, payload)
+
+    monkeypatch.setattr("desktop_buddy.config.backup._atomic_write_bytes", _fail_swap_and_lock_json)
+
+    # Trigger failure mid-swap after characters removal starts
+    def _fail_on_newpack_copy(src: Path, dst: Path, *args, **kwargs):
+        if "newpack" in str(dst):
+            raise OSError("Mid-restore failure")
+        return real_copytree(src, dst, *args, **kwargs)
+
+    monkeypatch.setattr("desktop_buddy.config.backup.shutil.copytree", _fail_on_newpack_copy)
+    with pytest.raises(BackupError, match="file locks"):
+        restore_backup_archive(backup_zip, app_data_dir=target_dir)
+    monkeypatch.undo()
+    assert SettingsManager(app_data_dir=target_dir).load()["user_name"] == "OriginalOwner"
+    assert (target_dir / "characters" / "oldpack" / "idle" / "frame_001.png").is_file()
+
+    # 3. Real Windows NTFS file-lock verification (unmocked open handle causing WinError 32/5 on unlink)
+    if sys.platform == "win32":
+        win_dir = tmp_path / "win_real_lock"
+        SettingsManager(app_data_dir=win_dir).update({"user_name": "WinOwner"})
+        _install_custom_character(win_dir, "winpack", "WinPack")
+        locked_png = win_dir / "characters" / "winpack" / "idle" / "frame_001.png"
+        with locked_png.open("rb"):
+            with pytest.raises(BackupError):
+                restore_backup_archive(backup_zip, app_data_dir=win_dir)
+        assert SettingsManager(app_data_dir=win_dir).load()["user_name"] == "WinOwner"
+        assert locked_png.is_file()

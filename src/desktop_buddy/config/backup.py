@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import logging
 import os
 import shutil
 import tempfile
+import time
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -585,8 +587,8 @@ def _extract_and_validate_backup(
             raise BackupError("Backup tasks.json must contain a JSON list.")
         probe_tm = TaskManager(app_data_dir=data_root)
         task_count = len(probe_tm.all_tasks())
-        if len(raw_tasks) > 0 and task_count == 0:
-            raise BackupError("Backup tasks.json contains invalid task records.")
+        if probe_tm.last_load_recovered or task_count != len(raw_tasks):
+            raise BackupError("Backup tasks.json contains invalid, corrupted, or duplicate task records.")
         tasks_bytes = tasks_file.read_bytes()
 
     history_bytes: bytes | None = None
@@ -599,9 +601,15 @@ def _extract_and_validate_backup(
             raise BackupError("Backup conversation_history.json is malformed.") from exc
         if not isinstance(raw_hist, list):
             raise BackupError("Backup conversation_history.json must contain a JSON list.")
-        history_count = len(
-            ConversationHistoryStore(app_data_dir=data_root, retention_days=36500).load()
+        probe_hist = ConversationHistoryStore(
+            app_data_dir=data_root,
+            max_records=max(30, len(raw_hist) + 1),
+            retention_days=365000,
         )
+        loaded_hist = probe_hist.load()
+        if probe_hist.last_load_recovered or len(loaded_hist) != len(raw_hist):
+            raise BackupError("Backup conversation_history.json contains invalid or corrupted history records.")
+        history_count = len(loaded_hist)
         history_bytes = history_file.read_bytes()
 
     chars_stage = data_root / "characters"
@@ -666,21 +674,181 @@ def _snapshot_existing_user_data(app_data_dir: Path, snapshot_dir: Path) -> None
         shutil.copytree(chars_dir, snapshot_dir / "characters", symlinks=False)
 
 
-def _restore_snapshot_rollback(app_data_dir: Path, snapshot_dir: Path) -> None:
+def _is_transient_lock_error(exc: OSError) -> bool:
+    return (
+        isinstance(exc, PermissionError)
+        or exc.errno in {errno.EACCES, errno.EPERM, errno.EBUSY}
+        or getattr(exc, "winerror", None) in {5, 32, 33}
+    )
+
+
+def _retry_fs_op(op: Callable[..., Any], *args: Any, attempts: int = 3, delay_s: float = 0.02) -> Any:
+    last_exc: OSError | None = None
+    for idx in range(max(1, attempts)):
+        try:
+            return op(*args)
+        except OSError as exc:
+            last_exc = exc
+            if idx + 1 >= max(1, attempts) or not _is_transient_lock_error(exc):
+                raise
+            time.sleep(delay_s)
+    if last_exc is not None:
+        raise last_exc
+    return None
+
+
+def _remove_tree_resilient(target_dir: Path, *, rel_prefix: str, errors: list[str]) -> None:
+    if target_dir.is_symlink():
+        try:
+            _retry_fs_op(target_dir.unlink)
+        except OSError as exc:
+            errors.append(f"{rel_prefix} ({type(exc).__name__})")
+        return
+    if not target_dir.exists():
+        return
+
+    try:
+        children = sorted(target_dir.iterdir())
+    except OSError as exc:
+        errors.append(f"{rel_prefix} ({type(exc).__name__})")
+        return
+
+    for child in children:
+        child_rel = f"{rel_prefix}/{child.name}"
+        if child.is_symlink() or child.is_file():
+            try:
+                _retry_fs_op(child.unlink)
+            except OSError as exc:
+                errors.append(f"{child_rel} ({type(exc).__name__})")
+        elif child.is_dir():
+            _remove_tree_resilient(child, rel_prefix=child_rel, errors=errors)
+
+    try:
+        _retry_fs_op(target_dir.rmdir)
+    except OSError as exc:
+        # Leave an empty locked directory only if no child files remain; otherwise surface lock error.
+        try:
+            has_children = any(target_dir.iterdir())
+        except OSError:
+            has_children = True
+        if has_children:
+            errors.append(f"{rel_prefix} ({type(exc).__name__})")
+
+
+def _reconcile_characters_from_snapshot(
+    chars_dir: Path,
+    snap_chars: Path,
+    *,
+    errors: list[str],
+) -> None:
+    if not snap_chars.is_dir():
+        _remove_tree_resilient(chars_dir, rel_prefix="characters", errors=errors)
+        return
+
+    if chars_dir.is_symlink():
+        try:
+            _retry_fs_op(chars_dir.unlink)
+        except OSError as exc:
+            errors.append(f"characters ({type(exc).__name__})")
+            return
+    elif chars_dir.is_file():
+        try:
+            _retry_fs_op(chars_dir.unlink)
+        except OSError as exc:
+            errors.append(f"characters ({type(exc).__name__})")
+            return
+
+    try:
+        chars_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        errors.append(f"characters ({type(exc).__name__})")
+        return
+
+    expected_dirs: set[Path] = set()
+    expected_files: dict[Path, Path] = {}
+    for entry in sorted(snap_chars.rglob("*")):
+        if entry.is_symlink():
+            continue
+        rel = entry.relative_to(snap_chars)
+        if entry.is_dir():
+            expected_dirs.add(rel)
+            for parent in rel.parents:
+                if parent != Path("."):
+                    expected_dirs.add(parent)
+        elif entry.is_file():
+            expected_files[rel] = entry
+            for parent in rel.parents:
+                if parent != Path("."):
+                    expected_dirs.add(parent)
+
+    # First clean extraneous/stale files and directories created prior to mid-operation failure.
+    try:
+        existing_entries = sorted(chars_dir.rglob("*"), key=lambda p: len(p.parts), reverse=True)
+    except OSError as exc:
+        errors.append(f"characters ({type(exc).__name__})")
+        existing_entries = []
+
+    for existing in existing_entries:
+        rel = existing.relative_to(chars_dir)
+        rel_str = f"characters/{rel.as_posix()}"
+        if existing.is_symlink():
+            try:
+                _retry_fs_op(existing.unlink)
+            except OSError as exc:
+                errors.append(f"{rel_str} ({type(exc).__name__})")
+        elif existing.is_file():
+            if rel not in expected_files:
+                try:
+                    _retry_fs_op(existing.unlink)
+                except OSError as exc:
+                    errors.append(f"{rel_str} ({type(exc).__name__})")
+        elif existing.is_dir():
+            if rel in expected_files:
+                _remove_tree_resilient(existing, rel_prefix=rel_str, errors=errors)
+            elif rel not in expected_dirs:
+                try:
+                    _retry_fs_op(existing.rmdir)
+                except OSError as exc:
+                    errors.append(f"{rel_str} ({type(exc).__name__})")
+
+    # Restore directories and overwrite snapshot files atomically without relying on copytree alone.
+    for rel_dir in sorted(expected_dirs):
+        try:
+            (chars_dir / rel_dir).mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            errors.append(f"characters/{rel_dir.as_posix()} ({type(exc).__name__})")
+
+    for rel_file, snap_file in sorted(expected_files.items()):
+        dest_file = chars_dir / rel_file
+        try:
+            dest_file.parent.mkdir(parents=True, exist_ok=True)
+            _retry_fs_op(_atomic_write_bytes, dest_file, snap_file.read_bytes())
+        except OSError as exc:
+            errors.append(f"characters/{rel_file.as_posix()} ({type(exc).__name__})")
+
+
+def _restore_snapshot_rollback(app_data_dir: Path, snapshot_dir: Path) -> list[str]:
+    """Reconcile settings, tasks, history, and custom characters back to ``snapshot_dir``.
+
+    Returns a list of locked/failed relative paths instead of crashing with ``FileExistsError``
+    or aborting recovery of remaining items.
+    """
+    rollback_errors: list[str] = []
     for filename in (CONFIG_FILENAME, TASKS_FILENAME, HISTORY_FILENAME):
         target = app_data_dir / filename
         snap = snapshot_dir / filename
-        if snap.is_file():
-            _atomic_write_bytes(target, snap.read_bytes())
-        elif target.exists() and not target.is_symlink():
-            target.unlink(missing_ok=True)
+        try:
+            if snap.is_file():
+                _retry_fs_op(_atomic_write_bytes, target, snap.read_bytes())
+            elif target.exists() and not target.is_symlink():
+                _retry_fs_op(target.unlink)
+        except OSError as exc:
+            rollback_errors.append(f"{filename} ({type(exc).__name__})")
 
     chars_dir = app_data_dir / "characters"
     snap_chars = snapshot_dir / "characters"
-    if chars_dir.is_dir() and not chars_dir.is_symlink():
-        shutil.rmtree(chars_dir, ignore_errors=True)
-    if snap_chars.is_dir():
-        shutil.copytree(snap_chars, chars_dir, symlinks=False)
+    _reconcile_characters_from_snapshot(chars_dir, snap_chars, errors=rollback_errors)
+    return rollback_errors
 
 
 def _atomic_write_bytes(dest: Path, payload: bytes) -> None:
@@ -742,8 +910,23 @@ def restore_backup_archive(
                 history_target.unlink(missing_ok=True)
 
             chars_target = target_dir / "characters"
-            if chars_target.is_dir() and not chars_target.is_symlink():
-                shutil.rmtree(chars_target)
+            if chars_target.is_symlink():
+                raise BackupSecurityError("Refused symlinked characters directory in target AppData.")
+            if chars_target.is_dir():
+                for existing_pack in sorted(chars_target.iterdir()):
+                    if existing_pack.is_symlink():
+                        raise BackupSecurityError(
+                            f"Refused symlinked entry '{existing_pack.name}' inside characters folder."
+                        )
+                    if existing_pack.is_dir():
+                        _retry_fs_op(shutil.rmtree, existing_pack)
+                    else:
+                        _retry_fs_op(existing_pack.unlink)
+                if staged_chars is None or not staged_chars.is_dir():
+                    try:
+                        _retry_fs_op(chars_target.rmdir)
+                    except OSError:
+                        pass
             if staged_chars is not None and staged_chars.is_dir():
                 chars_target.mkdir(parents=True, exist_ok=True)
                 for pack_dir in sorted(staged_chars.iterdir()):
@@ -753,7 +936,16 @@ def restore_backup_archive(
                         restored_count += sum(1 for p in dest_pack.rglob("*") if p.is_file())
         except Exception as exc:
             logger.error("Backup restore failed mid-swap (%s); rolling back previous data.", type(exc).__name__)
-            _restore_snapshot_rollback(target_dir, rollback_dir)
+            rollback_errors = _restore_snapshot_rollback(target_dir, rollback_dir)
+            if rollback_errors:
+                logger.error(
+                    "Backup rollback encountered locked/failed path(s): %s",
+                    ", ".join(rollback_errors[:5]),
+                )
+                raise BackupError(
+                    f"Restore could not complete ({type(exc).__name__}) and rollback hit file locks "
+                    f"({', '.join(rollback_errors[:3])})."
+                ) from exc
             raise BackupError(
                 f"Restore could not complete cleanly and your previous data was restored ({type(exc).__name__})."
             ) from exc
