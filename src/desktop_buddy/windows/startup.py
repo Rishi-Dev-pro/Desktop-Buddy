@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -134,7 +135,7 @@ def is_ephemeral_runtime_path(path: Path | str | None) -> bool:
         resolved = Path(path)
 
     norm_str = str(resolved).replace("/", "\\").lower()
-    if "pytest-of-" in norm_str or "\\pytest-" in norm_str:
+    if "pytest-of-" in norm_str or "\\pytest-" in norm_str or re.search(r"\\_mei\d+", norm_str):
         return True
 
     temp_candidates: list[Path] = []

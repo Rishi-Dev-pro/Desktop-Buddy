@@ -113,4 +113,5 @@ def get_platform_info() -> dict[str, Any]:
         "supported_platforms": SUPPORTED_PLATFORMS,
         "is_primary_platform": sys.platform in SUPPORTED_PLATFORMS,
         "python_version": platform.python_version(),
+        "frozen": bool(getattr(sys, "frozen", False)),
     }

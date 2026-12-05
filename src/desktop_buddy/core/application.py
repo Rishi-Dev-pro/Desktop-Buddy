@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import logging
+import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -11,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from desktop_buddy.activity import (
@@ -41,6 +44,7 @@ from desktop_buddy.config import (
     validate_settings_dict,
 )
 from desktop_buddy.core.constants import (
+    APP_IDENTIFIER,
     APP_NAME,
     APP_ORG_DOMAIN,
     APP_ORG_NAME,
@@ -90,7 +94,7 @@ from desktop_buddy.utilities import (
     parse_utility_settings,
 )
 from desktop_buddy.utilities.break_reminder import is_in_quiet_hours
-from desktop_buddy.utils.paths import get_app_data_dir
+from desktop_buddy.utils.paths import get_app_data_dir, get_app_icon_path
 from desktop_buddy.windows import (
     DesktopNotificationManager,
     NotificationPayload,
@@ -1397,6 +1401,12 @@ class ApplicationContext:
 
 def _get_or_create_qt_application(argv: Sequence[str] | None = None) -> QApplication:
     """Return the active QApplication or create and configure a new instance."""
+    if sys.platform == "win32" and "PYTEST_CURRENT_TEST" not in os.environ:
+        try:
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_IDENTIFIER)
+        except (AttributeError, OSError):
+            pass
+
     existing = QApplication.instance()
     if isinstance(existing, QApplication):
         qt_app = existing
@@ -1407,6 +1417,9 @@ def _get_or_create_qt_application(argv: Sequence[str] | None = None) -> QApplica
     qt_app.setApplicationVersion(APP_VERSION)
     qt_app.setOrganizationName(APP_ORG_NAME)
     qt_app.setOrganizationDomain(APP_ORG_DOMAIN)
+    icon_path = get_app_icon_path()
+    if icon_path is not None:
+        qt_app.setWindowIcon(QIcon(str(icon_path)))
     return qt_app
 
 
@@ -1921,7 +1934,8 @@ def run_application(
             existing_logger = logging.getLogger("desktop_buddy")
             if existing_logger.handlers:
                 existing_logger.exception("Startup failure in %s: %s", APP_NAME, type(exc).__name__)
-        print(f"Error: {APP_NAME} failed to start ({type(exc).__name__}: {exc})", file=sys.stderr)
+        if sys.stderr is not None:
+            print(f"Error: {APP_NAME} failed to start ({type(exc).__name__}: {exc})", file=sys.stderr)
         return 1
     finally:
         if instance_guard is not None and (context is None or context.single_instance_guard is not instance_guard):

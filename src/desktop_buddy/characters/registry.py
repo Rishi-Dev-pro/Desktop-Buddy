@@ -13,7 +13,7 @@ from desktop_buddy.characters.models import (
     CharacterValidationError,
 )
 from desktop_buddy.core.constants import DEFAULT_CHARACTER_ID
-from desktop_buddy.utils.paths import get_app_data_dir
+from desktop_buddy.utils.paths import get_app_data_dir, get_resource_path
 
 logger = logging.getLogger("desktop_buddy.characters.registry")
 
@@ -23,17 +23,10 @@ BUILTIN_ORDER: tuple[str, ...] = (DEFAULT_CHARACTER_ID, "byte", "bubbles", "boo"
 
 
 def get_characters_dir(characters_dir: Path | str | None = None) -> Path:
-    """Return the built-in characters asset directory."""
+    """Return the built-in characters asset directory across source and frozen runs."""
     if characters_dir is not None:
         return Path(characters_dir)
-
-    package_root = Path(__file__).resolve().parents[3]
-    repo_candidate = package_root / "assets" / "characters"
-    if repo_candidate.is_dir():
-        return repo_candidate
-
-    bundle_candidate = Path(__file__).resolve().parents[2] / "assets" / "characters"
-    return bundle_candidate
+    return get_resource_path("assets", "characters")
 
 
 def get_custom_characters_dir(

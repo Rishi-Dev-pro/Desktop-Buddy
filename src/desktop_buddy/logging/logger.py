@@ -96,7 +96,7 @@ def configure_logging(
     file_handler.setFormatter(formatter)
     app_logger.addHandler(file_handler)
 
-    if enable_console:
+    if enable_console and sys.stderr is not None:
         console_handler = logging.StreamHandler(sys.stderr)
         console_handler.setLevel(resolved_level)
         console_handler.setFormatter(formatter)
@@ -112,12 +112,14 @@ def log_startup(app_logger: logging.Logger | None = None) -> None:
     """Log non-sensitive application startup metadata."""
     target = app_logger or logging.getLogger(ROOT_LOGGER_NAME)
     info = get_platform_info()
+    runtime = "frozen" if info.get("frozen") else "source"
     target.info(
-        "Starting %s v%s (platform=%s, python=%s)",
+        "Starting %s v%s (platform=%s, python=%s, runtime=%s)",
         APP_NAME,
         APP_VERSION,
         info["current_platform"],
         info["python_version"],
+        runtime,
     )
 
 

@@ -1119,14 +1119,15 @@ class BuddySettingsWindow(QWidget):
 
         card, box = self._make_card(f"About {APP_NAME}", page)
         pinfo = get_platform_info()
+        runtime_label = "Packaged Windows Application" if pinfo.get("frozen") else "Python Source Runtime"
         self.about_summary_label = QLabel(
             f"{APP_NAME} v{APP_VERSION}\n"
+            f"Runtime: {runtime_label}\n"
             f"Settings Schema: v{SETTINGS_SCHEMA_VERSION}\n"
             f"Platform: {pinfo['system']} ({pinfo['current_platform']}), Python {pinfo['python_version']}\n"
             f"Local Data Directory: {self._context.app_data_dir}\n\n"
-            "Phase 09 brought unified preferences, schema migration, privacy controls, and rollback-safe backups.\n"
-            "Phase 10 integrates per-user Windows Startup (HKCU Run), System Tray lifecycle, single-instance protection, native tray alerts, and utility chimes.\n"
-            "Branded Windows installer and Start-Menu Toast AppUserModelID packaging belong to Phase 11.",
+            "Desktop Buddy is a standalone, privacy-first offline Windows companion.\n"
+            "Personal settings, tasks, chat history, custom packs, and backups live inside your local Windows user data directory cleanly outside the application folder.",
             card,
         )
         self.about_summary_label.setWordWrap(True)
