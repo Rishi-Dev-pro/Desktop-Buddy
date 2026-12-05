@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from datetime import datetime, time as dt_time
 
-from PySide6.QtCore import QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent, QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -745,6 +745,7 @@ class BuddyUtilityPanel(QWidget):
         self._quiet_hours_cb = QCheckBox("Quiet hours", prefs_card)
         self._timer_notif_cb = QCheckBox("Timer buddy bubbles", prefs_card)
         self._focus_notif_cb = QCheckBox("Focus buddy bubbles", prefs_card)
+        self._sound_cb = QCheckBox("Gentle completion chime", prefs_card)
 
         self._break_work_spin = QSpinBox(prefs_card)
         self._break_work_spin.setRange(5, 240)
@@ -784,6 +785,7 @@ class BuddyUtilityPanel(QWidget):
 
         pr_layout.addWidget(self._timer_notif_cb, 4, 0)
         pr_layout.addWidget(self._focus_notif_cb, 4, 1)
+        pr_layout.addWidget(self._sound_cb, 5, 0, 1, 2)
         layout.addWidget(prefs_card)
 
         self._breaks_error_label = QLabel("", page)
@@ -798,6 +800,7 @@ class BuddyUtilityPanel(QWidget):
             self._quiet_hours_cb,
             self._timer_notif_cb,
             self._focus_notif_cb,
+            self._sound_cb,
         ):
             cb.toggled.connect(self._emit_breaks_settings_patch)
         for sp in (self._break_work_spin, self._break_len_spin, self._break_snooze_spin):
@@ -918,6 +921,7 @@ class BuddyUtilityPanel(QWidget):
             self._quiet_end_edit.setText(settings.quiet_hours_end)
             self._timer_notif_cb.setChecked(settings.timer_notifications_enabled)
             self._focus_notif_cb.setChecked(settings.focus_notifications_enabled)
+            self._sound_cb.setChecked(settings.sound_enabled)
         finally:
             self._syncing_controls = False
 
@@ -1229,6 +1233,7 @@ class BuddyUtilityPanel(QWidget):
             "utility_quiet_hours_enabled": self._quiet_hours_cb.isChecked(),
             "utility_timer_notifications_enabled": self._timer_notif_cb.isChecked(),
             "utility_focus_notifications_enabled": self._focus_notif_cb.isChecked(),
+            "utility_sound_enabled": self._sound_cb.isChecked(),
         }
         if start_val is not None:
             patch["utility_quiet_hours_start"] = start_val

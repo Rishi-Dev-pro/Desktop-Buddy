@@ -501,24 +501,26 @@ class BuddySettingsWindow(QWidget):
         )
         win_box.addWidget(self.startup_greeting_cb)
 
-        self.start_with_windows_cb = QCheckBox("Start with Windows (save preference)", win_card)
-        self.start_with_windows_cb.setObjectName("settingsStartWithWindowsCb")
-        self.start_with_windows_cb.toggled.connect(
-            lambda v: self._emit_update({"start_with_windows": bool(v)})
+        self.close_to_tray_cb = QCheckBox("Minimize to System Tray when closing buddy", win_card)
+        self.close_to_tray_cb.setObjectName("settingsCloseToTrayCb")
+        self.close_to_tray_cb.toggled.connect(
+            lambda v: self._emit_update({"close_to_tray_on_close": bool(v)})
         )
+        win_box.addWidget(self.close_to_tray_cb)
+
+        self.start_with_windows_cb = QCheckBox("Start Desktop Buddy automatically at Windows sign-in", win_card)
+        self.start_with_windows_cb.setObjectName("settingsStartWithWindowsCb")
+        self.start_with_windows_cb.toggled.connect(self._on_start_with_windows_toggled)
         win_box.addWidget(self.start_with_windows_cb)
 
-        start_note = QLabel(
-            "Saves your startup preference now without modifying Windows Registry entries. "
-            "System Tray integration and OS startup registration arrive in Phase 10.",
-            win_card,
-        )
-        start_note.setObjectName("mutedHint")
-        start_note.setWordWrap(True)
-        win_box.addWidget(start_note)
+        self.startup_status_label = QLabel("", win_card)
+        self.startup_status_label.setObjectName("mutedHint")
+        self.startup_status_label.setWordWrap(True)
+        win_box.addWidget(self.startup_status_label)
 
         close_note = QLabel(
-            "Closing your buddy exits cleanly. Hiding pauses animations and background polling until restored.",
+            "When hidden to the System Tray, timers, alarms, and focus sessions stay active while idle animations pause. "
+            "Use 'Exit Desktop Buddy' in the tray menu (or close buddy with tray-minimize off) for a full shutdown.",
             win_card,
         )
         close_note.setObjectName("mutedHint")
@@ -912,13 +914,38 @@ class BuddySettingsWindow(QWidget):
         )
         t_box.addWidget(self.notif_focus_cb)
 
+        self.notif_windows_cb = QCheckBox(
+            "Show Windows System Tray notifications for completed timers, alarms, and focus breaks",
+            toggles_card,
+        )
+        self.notif_windows_cb.setObjectName("settingsNotifWindowsCb")
+        self.notif_windows_cb.toggled.connect(
+            lambda v: self._emit_update({"windows_notifications_enabled": bool(v)})
+        )
+        t_box.addWidget(self.notif_windows_cb)
+
+        self.notif_sound_cb = QCheckBox(
+            "Play gentle chime sound when timers or alarms finish",
+            toggles_card,
+        )
+        self.notif_sound_cb.setObjectName("settingsNotifSoundCb")
+        self.notif_sound_cb.toggled.connect(
+            lambda v: self._emit_update({"utility_sound_enabled": bool(v)})
+        )
+        t_box.addWidget(self.notif_sound_cb)
+
         t_note = QLabel(
-            "Timely timer and alarm countdowns always finish reliably in the Utility Panel even while Do Not Disturb mutes bubbles.",
+            "Desktop alerts and chimes automatically respect Do Not Disturb, Quiet Hours, and Busy Mode.",
             toggles_card,
         )
         t_note.setObjectName("mutedHint")
         t_note.setWordWrap(True)
         t_box.addWidget(t_note)
+
+        self.notif_capability_label = QLabel("", toggles_card)
+        self.notif_capability_label.setObjectName("mutedHint")
+        self.notif_capability_label.setWordWrap(True)
+        t_box.addWidget(self.notif_capability_label)
         layout.addWidget(toggles_card)
         layout.addStretch(1)
         return page
@@ -1097,8 +1124,9 @@ class BuddySettingsWindow(QWidget):
             f"Settings Schema: v{SETTINGS_SCHEMA_VERSION}\n"
             f"Platform: {pinfo['system']} ({pinfo['current_platform']}), Python {pinfo['python_version']}\n"
             f"Local Data Directory: {self._context.app_data_dir}\n\n"
-            "Phase 09 brings unified preferences, schema migration, privacy controls, local backups with rollback restore, and safe reset.\n"
-            "Windows Registry startup wiring and System Tray integration are intentionally deferred to Phase 10.",
+            "Phase 09 brought unified preferences, schema migration, privacy controls, and rollback-safe backups.\n"
+            "Phase 10 integrates per-user Windows Startup (HKCU Run), System Tray lifecycle, single-instance protection, native tray alerts, and utility chimes.\n"
+            "Branded Windows installer and Start-Menu Toast AppUserModelID packaging belong to Phase 11.",
             card,
         )
         self.about_summary_label.setWordWrap(True)
@@ -1145,6 +1173,7 @@ class BuddySettingsWindow(QWidget):
             self.appearance_char_label.setText(f"Companion: {disp} ({char_id})")
             self.always_on_top_cb.setChecked(bool(settings.get("always_on_top", True)))
             self.startup_greeting_cb.setChecked(bool(settings.get("startup_greeting_enabled", True)))
+            self.close_to_tray_cb.setChecked(bool(settings.get("close_to_tray_on_close", False)))
             self.start_with_windows_cb.setChecked(bool(settings.get("start_with_windows", False)))
 
             size_pct = round(float(settings.get("buddy_size_scale", 1.0) or 1.0) * 100)
@@ -1215,6 +1244,12 @@ class BuddySettingsWindow(QWidget):
             self.notif_breaks_cb.setChecked(bool(settings.get("break_reminder_enabled", True)))
             self.notif_timer_cb.setChecked(bool(settings.get("utility_timer_notifications_enabled", True)))
             self.notif_focus_cb.setChecked(bool(settings.get("utility_focus_notifications_enabled", True)))
+            self.notif_windows_cb.setChecked(bool(settings.get("windows_notifications_enabled", True)))
+            self.notif_sound_cb.setChecked(bool(settings.get("utility_sound_enabled", False)))
+
+            self._refresh_startup_status_ui()
+            if self._context.notification_manager is not None:
+                self.notif_capability_label.setText(self._context.notification_manager.capability_note())
 
             self.privacy_activity_cb.setChecked(act_on)
             self.privacy_proactive_cb.setChecked(proactive)
@@ -1248,6 +1283,28 @@ class BuddySettingsWindow(QWidget):
             return
         self._context.apply_settings_updates(updates, persist=True)
         self._set_status_message("Saved locally")
+
+    def _on_start_with_windows_toggled(self, checked: bool) -> None:
+        if self._syncing:
+            return
+        self._context.apply_settings_updates({"start_with_windows": bool(checked)}, persist=True)
+        res = self._context.last_startup_result
+        self._refresh_startup_status_ui(last_error=res.error_message if (res is not None and not res.success) else "")
+        if res is not None and not res.success and res.error_message:
+            self._set_status_message("Startup update failed", error=True)
+        else:
+            self._set_status_message("Saved locally")
+
+    def _refresh_startup_status_ui(self, *, last_error: str = "") -> None:
+        status = self._context.inspect_windows_startup_status()
+        if last_error:
+            self.startup_status_label.setText(f"Could not update Windows startup: {last_error}")
+            self.startup_status_label.setObjectName("errorLabel")
+        else:
+            self.startup_status_label.setText(status.summary_text())
+            self.startup_status_label.setObjectName("errorLabel" if status.has_mismatch or status.error_message else "mutedHint")
+        self.startup_status_label.style().unpolish(self.startup_status_label)
+        self.startup_status_label.style().polish(self.startup_status_label)
 
     def _on_open_library_clicked(self) -> None:
         self.open_library_requested.emit()
