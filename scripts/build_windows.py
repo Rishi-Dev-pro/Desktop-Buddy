@@ -36,15 +36,27 @@ FORBIDDEN_FRAGMENTS: tuple[str, ...] = (
 )
 
 
+ISCC_INSTALL_MAJOR_VERSIONS: tuple[str, ...] = ("6", "7")
+
+
 def find_standalone_iscc() -> Path | None:
-    """Locate standalone user/system Inno Setup 6 ISCC.exe if installed."""
+    """Locate standalone user/system Inno Setup ISCC.exe if installed.
+
+    Probes ``PATH`` first, then the standard machine-wide and per-user install
+    directories for Inno Setup 6 (existing behavior) and Inno Setup 7.
+    """
     on_path = shutil.which("iscc")
     if on_path:
         return Path(on_path)
+    install_roots = (
+        Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")),
+        Path(os.environ.get("ProgramFiles", r"C:\Program Files")),
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Programs",
+    )
     candidates = [
-        Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Inno Setup 6" / "ISCC.exe",
-        Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Inno Setup 6" / "ISCC.exe",
-        Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Inno Setup 6" / "ISCC.exe",
+        root / f"Inno Setup {major}" / "ISCC.exe"
+        for major in ISCC_INSTALL_MAJOR_VERSIONS
+        for root in install_roots
     ]
     for candidate in candidates:
         if str(candidate) and candidate.is_file():
@@ -213,8 +225,8 @@ def main(argv: list[str] | None = None) -> int:
         iscc = find_standalone_iscc()
         if iscc is None:
             print(
-                "[info] Standalone Inno Setup 6 (ISCC.exe) is not installed on this system.\n"
-                "       Install Inno Setup 6 (https://jrsoftware.org/isdl.php) and compile:\n"
+                "[info] Standalone Inno Setup (ISCC.exe) 6 or 7 is not installed on this system.\n"
+                "       Install Inno Setup 6 or 7 (https://jrsoftware.org/isdl.php) and compile:\n"
                 f'       "{ISS_PATH}"'
             )
             return 3
