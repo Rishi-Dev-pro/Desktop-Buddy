@@ -330,3 +330,141 @@ def test_settings_ui_backup_restore_and_safe_reset_with_custom_character(tmp_pat
         context.close_buddy()
         context.main_window.close()
         shutdown_logging()
+
+
+def test_privacy_copy_discloses_raw_input_and_disable_stops_detector(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """F-HIGH-01: Privacy text explains GetLastInputInfo + Raw Input accurately and disabling stops monitoring."""
+    import sys
+
+    _setup_onboarded_user(tmp_path)
+    context = initialize_application(
+        argv=["desktop-buddy"],
+        app_data_dir=tmp_path,
+        screens_provider=_primary_screens,
+        idle_seconds_provider=lambda: 0.2,
+    )
+    try:
+        context.show_buddy()
+        sw = context.settings_window
+        am = context.activity_monitor
+        assert sw is not None and am is not None
+
+        sw.select_tab("privacy")
+        labels_text = "\n".join(lbl.text() for lbl in sw.findChildren(__import__("PySide6.QtWidgets", fromlist=["QLabel"]).QLabel))
+        assert "GetLastInputInfo" in labels_text
+        assert "Raw Input" in labels_text
+        assert "GetLastInputInfo) only" not in labels_text
+        assert "NEVER captures key codes" in labels_text
+
+        remove_calls: list[int] = []
+        if sys.platform == "win32":
+            import ctypes
+
+            from desktop_buddy.activity import keyboard_input as ki
+
+            am._native_detector._native_active = True
+            monkeypatch.setattr(
+                ki._user32,
+                "RegisterRawInputDevices",
+                lambda dev_ptr, _count, _cb: remove_calls.append(
+                    int(ctypes.cast(dev_ptr, ctypes.POINTER(ki._RAWINPUTDEVICE)).contents.dwFlags)
+                )
+                or 1,
+            )
+
+        sw.privacy_activity_cb.setChecked(False)
+        QApplication.processEvents()
+        assert am.enabled is False
+        assert am.is_running is False
+        assert am._native_detector.is_listening is False
+        assert am.is_raw_input_active is False
+        if sys.platform == "win32":
+            assert ki._RIDEV_REMOVE in remove_calls
+    finally:
+        context.close_buddy()
+        context.main_window.close()
+        shutdown_logging()
+
+
+def test_clear_restore_and_reset_synchronize_chat_busy_unanswered_and_overview(tmp_path: Path) -> None:
+    """F-HIGH-03: Clearing history, restoring backup, and full reset sync chat UI, busy state, and overview."""
+    from datetime import datetime, timedelta, timezone
+
+    _setup_onboarded_user(tmp_path, buddy_display_name="Mochi")
+    context = initialize_application(
+        argv=["desktop-buddy"],
+        app_data_dir=tmp_path,
+        screens_provider=_primary_screens,
+    )
+    try:
+        context.show_buddy()
+        context.open_chat_window()
+        ic = context.interaction_controller
+        cw = context.chat_window
+        sw = context.settings_window
+        assert ic is not None and cw is not None and sw is not None
+
+        # Seed chat message + busy status, then take clean backup
+        ic.send_user_chat_message("Hello Mochi!")
+        QApplication.processEvents()
+        cw.load_history_records(ic.history_store.load())
+        assert cw.message_count >= 1
+        backup_zip = tmp_path / "sync_backup.zip"
+        context.create_backup(backup_zip)
+
+        # Mutate chat, activate Busy mode, and arm unanswered tracker
+        ic.send_user_chat_message("Extra post-backup message")
+        cw.load_history_records(ic.history_store.load())
+        post_backup_count = cw.message_count
+        status, _ = ic.activate_busy_mode(15)
+        context._on_busy_state_changed(status)
+        assert cw.busy_banner.isVisible() is True
+        assert "Quietly waiting" in context.buddy_window.toolTip()
+
+        # 1. Clear conversation history syncs chat UI, unanswered tracker, and settings overview
+        ic.context.unanswered_tracker._pending_invitation = True
+        context.clear_conversation_history()
+        assert cw.message_count == 0
+        assert ic.context.unanswered_tracker.has_pending_invitation is False
+        assert "0 item(s)" in sw.overview_label.text()
+
+        # 2. Restoring backup brings back archived history and clears post-backup Busy mode
+        context.restore_from_backup(backup_zip)
+        assert ic.context.is_busy_mode_active() is False
+        assert cw.busy_banner.isVisible() is False
+        assert "Quietly waiting" not in context.buddy_window.toolTip()
+        assert 0 < cw.message_count < post_backup_count
+        assert "Conversation History (App-managed): 0 item(s)" not in sw.overview_label.text()
+        assert "Conversation History (App-managed): None yet" not in sw.overview_label.text()
+
+        # 3. Full personal reset clears chat UI, busy state, unanswered tracker, and overview
+        status2, _ = ic.activate_busy_mode(30)
+        context._on_busy_state_changed(status2)
+        context.reset_all_personal_data()
+        assert cw.message_count == 0
+        assert ic.context.is_busy_mode_active() is False
+        assert cw.busy_banner.isVisible() is False
+        assert "Quietly waiting" not in context.buddy_window.toolTip()
+        assert "Conversation History (App-managed): None yet" in sw.overview_label.text()
+
+        # 4. Restoring a backup whose timed busy_until_utc already elapsed clears expired busy state cleanly
+        expired_dir = tmp_path / "expired_busy_src"
+        _setup_onboarded_user(
+            expired_dir,
+            busy_mode_active=True,
+            busy_until_utc=(datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat(),
+        )
+        expired_zip = tmp_path / "expired_busy.zip"
+        from desktop_buddy.config.backup import create_backup_archive
+
+        create_backup_archive(expired_zip, app_data_dir=expired_dir)
+        context.restore_from_backup(expired_zip)
+        assert ic.context.is_busy_mode_active() is False
+        assert SettingsManager(app_data_dir=tmp_path).load()["busy_mode_active"] is False
+    finally:
+        context.close_buddy()
+        context.main_window.close()
+        shutdown_logging()

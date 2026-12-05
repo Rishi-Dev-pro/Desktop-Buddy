@@ -719,7 +719,10 @@ class BuddySettingsWindow(QWidget):
         layout.setSpacing(10)
 
         act_card, act_box = self._make_card("Desktop Activity Synchronization", page)
-        self.activity_enabled_cb = QCheckBox("Enable desktop activity awareness (sleep and return wake)", act_card)
+        self.activity_enabled_cb = QCheckBox(
+            "Enable desktop activity awareness (sleep, wake, and typing cadence)",
+            act_card,
+        )
         self.activity_enabled_cb.setObjectName("settingsActivityEnabledCb")
         self.activity_enabled_cb.toggled.connect(self._on_activity_toggled)
         act_box.addWidget(self.activity_enabled_cb)
@@ -756,7 +759,7 @@ class BuddySettingsWindow(QWidget):
         act_box.addWidget(self.typing_reaction_cb)
 
         act_note = QLabel(
-            "Turning activity awareness off immediately stops the Windows idle-time timer.",
+            "Turning activity awareness off immediately stops both Windows idle-time polling and the keyboard-header Raw Input listener.",
             act_card,
         )
         act_note.setObjectName("mutedHint")
@@ -929,9 +932,9 @@ class BuddySettingsWindow(QWidget):
         # Privacy promises (strictly audited against actual implementation)
         promise_card, p_box = self._make_card("Your Privacy Promises", page)
         promises = QLabel(
-            "• Activity awareness reads Windows system idle time (GetLastInputInfo) only.\n"
-            "• Desktop Buddy NEVER captures keystrokes, typed characters, screenshots, clipboard data, browser history, mouse coordinates, or window titles.\n"
-            "• All settings, tasks, conversation memory, and custom buddies stay offline inside your Windows user folder with zero accounts or telemetry.",
+            "• Activity awareness reads Windows system idle duration (GetLastInputInfo) and keyboard-only Raw Input headers (RIM_TYPEKEYBOARD event timing) solely to detect typing bursts and breaks.\n"
+            "• Desktop Buddy NEVER captures key codes, scan codes, typed characters, screenshots, clipboard data, browser history, mouse coordinates, or window titles.\n"
+            "• Turning activity awareness off immediately stops both Windows idle polling and Raw Input keyboard monitoring; all data stays offline inside your Windows user folder.",
             promise_card,
         )
         promises.setWordWrap(True)
@@ -940,7 +943,10 @@ class BuddySettingsWindow(QWidget):
 
         # Privacy controls & Conversation History
         priv_card, pv_box = self._make_card("Privacy and History Controls", page)
-        self.privacy_activity_cb = QCheckBox("Enable desktop activity awareness (Win32 idle duration only)", priv_card)
+        self.privacy_activity_cb = QCheckBox(
+            "Enable desktop activity awareness (idle duration & keyboard-header timing)",
+            priv_card,
+        )
         self.privacy_activity_cb.setObjectName("privacyActivityCb")
         self.privacy_activity_cb.toggled.connect(self._on_activity_toggled)
         pv_box.addWidget(self.privacy_activity_cb)
@@ -1492,7 +1498,11 @@ class BuddySettingsWindow(QWidget):
             True,
         ):
             return
-        self._context.clear_conversation_history()
+        try:
+            self._context.clear_conversation_history()
+        except OSError as exc:
+            self._set_status_message(f"Error: {type(exc).__name__}", error=True)
+            return
         self.refresh_data_overview()
         self._set_status_message("History cleared")
 

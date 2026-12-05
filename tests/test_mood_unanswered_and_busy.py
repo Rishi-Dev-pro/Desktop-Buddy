@@ -18,6 +18,8 @@ from desktop_buddy.interaction import (
     InteractionCategory,
     InteractionContextManager,
     InteractionController,
+    InteractionEvent,
+    InteractionSource,
     MoodEngine,
     SUPPORTED_BUSY_DURATIONS_MINUTES,
     UnansweredTracker,
@@ -249,3 +251,108 @@ def test_busy_mode_durations_persistence_suppression_and_expiry_without_backlog(
         ctx2.close_buddy()
         ctx2.main_window.close()
         shutdown_logging()
+
+
+def test_lifecycle_timer_expires_busy_and_evaluates_mood_without_activity_or_proactive(
+    tmp_path: Path,
+) -> None:
+    """F-HIGH-02: Lifecycle ticks independently when Activity Awareness and proactive timers are off."""
+    from PySide6.QtTest import QTest
+
+    _ensure_qt_app()
+    wall = _FakeWallUtc()
+    clock = _FakeClock(start=100.0)
+    SettingsManager(app_data_dir=tmp_path).update(
+        {
+            "onboarding_completed": True,
+            "activity_awareness_enabled": False,
+            "proactive_interactions_enabled": False,
+            "interaction_preference": "quiet",
+        }
+    )
+    man = CharacterRegistry().load_manifest("cutie_gadhi")
+    assert man is not None
+    anim = AnimationController(man, asset_loader=CharacterAssetLoader())
+    anim.start()
+    ctx = InteractionContextManager(
+        user_name="Neha",
+        buddy_display_name="cutie gadhi",
+        monotonic_fn=clock,
+        wall_utc_fn=wall,
+    )
+    ctx.set_interaction_preferences(proactive_enabled=False)
+    ctrl = InteractionController(
+        anim,
+        personality_profile=load_personality_profile("cutie_gadhi"),
+        context_manager=ctx,
+        enable_proactive_timer=True,
+        enable_lifecycle_timer=True,
+        lifecycle_interval_ms=250,
+    )
+    busy_events: list[bool] = []
+    ctrl.busy_state_changed.connect(lambda st: busy_events.append(bool(st.active)))
+    ctrl.start()
+    try:
+        assert ctrl.proactive_timer_active is False
+        assert ctrl.lifecycle_timer_active is True
+
+        status, _ = ctrl.activate_busy_mode(5)
+        assert status.active is True
+
+        # Advance wall clock past 5-minute Busy window; QTimer lifecycle tick expires it automatically.
+        wall.advance(minutes=6)
+        QTest.qWait(350)
+        assert ctx.is_busy_mode_active() is False
+        assert False in busy_events
+
+        ctrl.pause()
+        assert ctrl.lifecycle_timer_active is False
+    finally:
+        ctrl.shutdown()
+        anim.shutdown()
+
+
+def test_disabling_proactive_interactions_clears_stale_unanswered_invitation() -> None:
+    """F-MED-12: Disabling proactive interactions cancels pending unanswered escalation."""
+    _ensure_qt_app()
+    clock = _FakeClock(start=200.0)
+    man = CharacterRegistry().load_manifest("default_buddy")
+    assert man is not None
+    anim = AnimationController(man, asset_loader=CharacterAssetLoader())
+    anim.start()
+    tracker = UnansweredTracker(response_window_seconds=20.0, monotonic_fn=clock)
+    ctx = InteractionContextManager(
+        user_name="Alex",
+        buddy_display_name="Mochi",
+        monotonic_fn=clock,
+        unanswered_tracker=tracker,
+    )
+    ctrl = InteractionController(
+        anim,
+        personality_profile=load_personality_profile("default_buddy"),
+        context_manager=ctx,
+        enable_proactive_timer=False,
+        enable_lifecycle_timer=False,
+    )
+    ctrl.start()
+    try:
+        r = ctrl.try_buddy_initiated_interaction()
+        assert r.accepted is True and r.show_bubble is True
+        assert tracker.has_pending_invitation is True
+
+        ctx.set_interaction_preferences(proactive_enabled=False)
+        assert tracker.has_pending_invitation is False
+        assert tracker.stage == 0
+
+        ctx.clear_active_bubble()
+        clock.advance(40.0)
+        ctrl.tick_lifecycle()
+        assert tracker.stage == 0
+        blocked = ctrl.handle_event(
+            InteractionEvent(category=InteractionCategory.UNANSWERED_PROMPT, source=InteractionSource.BUDDY, force=True)
+        )
+        assert blocked.accepted is False
+        assert blocked.rejection_reason == "proactive_disabled"
+    finally:
+        ctrl.shutdown()
+        anim.shutdown()

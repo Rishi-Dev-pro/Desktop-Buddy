@@ -199,6 +199,8 @@ class InteractionContextManager:
             self._buddy_display_name = buddy_display_name.strip() or DEFAULT_BUDDY_DISPLAY_NAME
         if interaction_preference is not None:
             self._preference = normalize_interaction_preference(interaction_preference)
+            if self._preference == "quiet":
+                self._unanswered_tracker.reset()
 
     def set_runtime_flags(
         self,
@@ -313,6 +315,8 @@ class InteractionContextManager:
         """Apply Phase 09 & 10 interaction, mood, typing, focus suppression, and history controls."""
         if proactive_enabled is not None:
             self._proactive_enabled = bool(proactive_enabled)
+            if not self._proactive_enabled:
+                self._unanswered_tracker.reset()
         if cooldown_scale is not None:
             self._cooldown_scale = max(0.5, min(2.0, float(cooldown_scale)))
         if startup_greeting_enabled is not None:
@@ -391,6 +395,7 @@ class InteractionContextManager:
         """Return True when companion must never guilt/escalate unanswered prompts."""
         return (
             not self._buddy_visible
+            or not self._proactive_enabled
             or self._onboarding_active
             or self._busy_manager.active
             or self._dnd_enabled
@@ -551,6 +556,8 @@ class InteractionContextManager:
             return True, "", effective_proactive_cooldown
 
         if category == InteractionCategory.UNANSWERED_PROMPT:
+            if not self._proactive_enabled or not policy.proactive_enabled:
+                return False, "proactive_disabled", 0.0
             if not self._unanswered_tracker.enabled:
                 return False, "unanswered_disabled", 0.0
             if self.is_protected_for_unanswered() and not event.force:

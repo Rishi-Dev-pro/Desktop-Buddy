@@ -580,6 +580,8 @@ class ApplicationContext:
         # General & window z-order / display name
         display_name = str(validated.get("character_display_name", DEFAULT_BUDDY_DISPLAY_NAME))
         self.buddy_window.set_display_name(display_name)
+        if self.interaction_controller is not None and self.interaction_controller.context.is_busy_mode_active():
+            self.buddy_window.setToolTip(f"{display_name} • Quietly waiting")
         reduced_fx = bool(validated.get("reduced_visual_effects", False))
         self.buddy_window.set_visual_effects_enabled(not reduced_fx)
         always_on_top = bool(validated.get("always_on_top", True))
@@ -671,6 +673,8 @@ class ApplicationContext:
             ConversationHistoryStore(app_data_dir=self.app_data_dir).clear()
         if self.chat_window is not None:
             self.chat_window.clear_bubbles_ui()
+        if self.settings_window is not None:
+            self.settings_window.refresh_data_overview()
         self.logger.info("Cleared local conversation history at user request.")
 
     def _on_chat_message_submitted(self, user_text: str) -> None:
@@ -755,6 +759,8 @@ class ApplicationContext:
         if self.task_manager is not None:
             self.task_manager.load()
             self.task_manager.tasks_changed.emit()
+        if self.settings_window is not None:
+            self.settings_window.refresh_data_overview()
         return res
 
     def remove_custom_characters_store(self) -> ResetResult:
@@ -765,6 +771,8 @@ class ApplicationContext:
         res = remove_all_custom_characters(self.app_data_dir)
         if self.character_library is not None:
             self.character_library.refresh_catalog()
+        if self.settings_window is not None:
+            self.settings_window.refresh_data_overview()
         return res
 
     def reset_settings(self, *, section_key: str | None = None) -> dict[str, Any]:
@@ -808,7 +816,65 @@ class ApplicationContext:
         if self.task_manager is not None:
             self.task_manager.load()
             self.task_manager.tasks_changed.emit()
-        return self.apply_settings_updates(reloaded, persist=False)
+
+        busy_active = False
+        if self.interaction_controller is not None:
+            ic = self.interaction_controller
+            ctx = ic.context
+            ic.cancel_character_transient_state()
+            ic._recent_user_messages.clear()
+            ctx.clear_recent_memory()
+            ctx.unanswered_tracker.reset()
+
+            busy_active, busy_expired = ctx.busy_manager.restore(
+                active=bool(reloaded.get("busy_mode_active", False)),
+                until_iso=reloaded.get("busy_until_utc"),
+            )
+            if busy_expired:
+                reloaded["busy_mode_active"] = False
+                reloaded["busy_until_utc"] = None
+                try:
+                    self.settings_manager.update(
+                        {"busy_mode_active": False, "busy_until_utc": None},
+                        validate=False,
+                    )
+                except OSError as exc:
+                    self.logger.warning("Failed to clear expired busy state (%s).", type(exc).__name__)
+
+            if busy_active:
+                snap = ctx.mood_engine.apply_busy_or_calm_state(reason="busy_mode")
+            else:
+                snap = ctx.mood_engine.set_character(ic.profile.character_id, ic.profile)
+            ic._emit_mood_if_changed(snap)
+
+        applied = self.apply_settings_updates(reloaded, persist=False)
+
+        display_name = str(applied.get("character_display_name", DEFAULT_BUDDY_DISPLAY_NAME))
+        self.buddy_window.setToolTip(f"{display_name} • Quietly waiting" if busy_active else display_name)
+
+        if self.chat_window is not None:
+            if self.interaction_controller is not None:
+                status = self.interaction_controller.context.busy_status()
+                self.chat_window.update_busy_status(status)
+                if not status.active:
+                    self.chat_window.busy_drawer.setVisible(False)
+            retention = int(applied.get("conversation_history_retention_days", 14))
+            history_store = (
+                self.interaction_controller.history_store
+                if (self.interaction_controller is not None and self.interaction_controller.history_store is not None)
+                else ConversationHistoryStore(app_data_dir=self.app_data_dir, retention_days=retention)
+            )
+            history_store.set_retention_days(retention)
+            if bool(applied.get("conversation_history_enabled", True)):
+                self.chat_window.load_history_records(history_store.load())
+            else:
+                self.chat_window.clear_bubbles_ui()
+
+        if self.interaction_controller is not None:
+            self.interaction_controller.history_updated.emit()
+        if self.settings_window is not None:
+            self.settings_window.refresh_data_overview()
+        return applied
 
     def _reposition_active_bubble(self) -> None:
         if self.speech_bubble is not None and self.speech_bubble.isVisible():

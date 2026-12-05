@@ -57,6 +57,8 @@ class InteractionController(QObject):
         selector: ResponseSelector | None = None,
         conversation_engine: OfflineConversationEngine | None = None,
         enable_proactive_timer: bool = True,
+        enable_lifecycle_timer: bool = True,
+        lifecycle_interval_ms: int = 10_000,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
@@ -77,6 +79,8 @@ class InteractionController(QObject):
         self._conversation_engine = conversation_engine or OfflineConversationEngine(selector=self._selector)
         self._recent_user_messages: deque[str] = deque(maxlen=6)
         self._enable_proactive_timer = bool(enable_proactive_timer)
+        self._enable_lifecycle_timer = bool(enable_lifecycle_timer)
+        self._lifecycle_interval_ms = max(250, int(lifecycle_interval_ms))
 
         self._active: bool = False
         self._expected_temporary_state: str | None = None
@@ -90,6 +94,11 @@ class InteractionController(QObject):
         self._proactive_timer = QTimer(self)
         self._proactive_timer.setSingleShot(True)
         self._proactive_timer.timeout.connect(self._on_proactive_timer)
+
+        self._lifecycle_timer = QTimer(self)
+        self._lifecycle_timer.setSingleShot(False)
+        self._lifecycle_timer.setInterval(self._lifecycle_interval_ms)
+        self._lifecycle_timer.timeout.connect(self.tick_lifecycle)
 
         self._welcome_timer = QTimer(self)
         self._welcome_timer.setSingleShot(True)
@@ -127,6 +136,11 @@ class InteractionController(QObject):
     def followup_timer_active(self) -> bool:
         """Return True while a temporary looping emotion return-to-idle timer is running."""
         return self._followup_timer.isActive()
+
+    @property
+    def lifecycle_timer_active(self) -> bool:
+        """Return True while the independent companion lifecycle timer is running."""
+        return self._lifecycle_timer.isActive()
 
     def conversation_choices(self) -> tuple[ConversationChoice, ...]:
         """Return compact conversation topic options defined by the active personality."""
@@ -181,16 +195,20 @@ class InteractionController(QObject):
             self.mood_changed.emit(snap)
 
     def start(self) -> None:
-        """Activate controlled buddy-initiated interaction scheduling when visible."""
+        """Activate controlled buddy-initiated interaction and lifecycle scheduling when visible."""
         self._active = True
         self._context.set_runtime_flags(buddy_visible=True, onboarding_active=False)
+        if self._enable_lifecycle_timer and not self._lifecycle_timer.isActive():
+            self._lifecycle_timer.start(self._lifecycle_interval_ms)
         if self._enable_proactive_timer and not self._proactive_timer.isActive():
             self._schedule_next_proactive_tick()
+        self.tick_lifecycle()
 
     def pause(self) -> None:
         """Pause timers safely while the buddy window is hidden or inactive."""
         self._active = False
         self._context.set_runtime_flags(buddy_visible=False)
+        self._lifecycle_timer.stop()
         self._proactive_timer.stop()
         self._followup_timer.stop()
         self._welcome_timer.stop()
@@ -200,6 +218,7 @@ class InteractionController(QObject):
     def shutdown(self) -> None:
         """Stop all internal timers cleanly during window close or app shutdown."""
         self._active = False
+        self._lifecycle_timer.stop()
         self._proactive_timer.stop()
         self._followup_timer.stop()
         self._welcome_timer.stop()
@@ -791,10 +810,12 @@ class InteractionController(QObject):
             self._schedule_next_proactive_tick()
 
     def clear_conversation_history(self) -> None:
-        """Clear local persisted conversation history and recent anti-repeat memory."""
+        """Clear local persisted conversation history, recent chat memory, and unanswered state."""
         if self._history is not None:
             self._history.clear()
+        self._recent_user_messages.clear()
         self._context.clear_recent_memory()
+        self._context.unanswered_tracker.reset()
         self.history_updated.emit()
 
     def refresh_proactive_schedule(self) -> None:
