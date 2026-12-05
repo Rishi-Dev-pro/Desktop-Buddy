@@ -11,6 +11,7 @@ from typing import Any
 from desktop_buddy.animation.animation_definition import AnimationDefinition
 from desktop_buddy.animation.animation_state import (
     MANDATORY_CHARACTER_STATES,
+    is_canonical_animation_state,
     normalize_animation_state,
 )
 from desktop_buddy.characters.models import CharacterManifest, CharacterValidationError
@@ -30,6 +31,21 @@ MAX_DEFAULT_SCALE: float = 3.0
 MAX_TEXT_LENGTH: int = 280
 MAX_TEMPLATE_LINES_PER_CAT: int = 12
 
+_CHAT_MOOD_CATEGORIES: frozenset[str] = frozenset(
+    f"chat_mood_{mood_name}"
+    for mood_name in (
+        "happy",
+        "excited",
+        "curious",
+        "calm",
+        "shy",
+        "sleepy",
+        "bored",
+        "sad",
+        "playful",
+        "frustrated",
+    )
+)
 _ALLOWED_PERSONALITY_CATEGORIES: frozenset[str] = frozenset(
     {
         "greeting",
@@ -44,6 +60,55 @@ _ALLOWED_PERSONALITY_CATEGORIES: frozenset[str] = frozenset(
         "negative_share",
         "buddy_initiated",
         "click",
+        "user_returned",
+        "utility_timer_start",
+        "utility_timer_done",
+        "utility_alarm_done",
+        "utility_focus_start",
+        "utility_focus_done",
+        "utility_break_start",
+        "utility_break_done",
+        "utility_break_reminder",
+        "utility_task_complete",
+        # Phase 10.0 Living Companion response categories
+        "proactive_curiosity",
+        "proactive_affection",
+        "proactive_play_invite",
+        "proactive_checkin",
+        "proactive_focus_cheer",
+        "proactive_sleep_reminder",
+        "proactive_quiet_company",
+        "proactive_followup",
+        "unanswered_1",
+        "unanswered_2",
+        "unanswered_3",
+        "reconnected",
+        "busy_confirmed",
+        "busy_ended",
+        "chat_sleepy",
+        "chat_thanks",
+        "chat_curious_reply",
+        "chat_mood_status",
+        *_CHAT_MOOD_CATEGORIES,
+    }
+)
+_ALLOWED_EMOTION_OVERRIDE_KEYS: frozenset[str] = frozenset(
+    {
+        "greeting",
+        "pet",
+        "hug",
+        "play",
+        "click",
+        "compliment",
+        "conversation_start",
+        "conversation_reply",
+        "positive_share",
+        "negative_share",
+        "encouragement",
+        "buddy_initiated",
+        "unanswered_prompt",
+        "busy_confirmed",
+        "activity_sleep",
         "user_returned",
         "utility_timer_start",
         "utility_timer_done",
@@ -254,14 +319,24 @@ def _parse_animation_entry(
     )
 
 
-def _parse_inline_personality(raw_personality: Any) -> dict[str, Any] | None:
+def _parse_inline_personality(
+    raw_personality: Any,
+    *,
+    defined_animations: set[str] | frozenset[str] | None = None,
+) -> dict[str, Any] | None:
     """Validate optional safe JSON personality data cleanly without code hooks."""
     if raw_personality is None:
         return None
     if not isinstance(raw_personality, Mapping):
         raise CharacterValidationError("Manifest field 'personality' must be a JSON object.")
 
-    allowed_keys = {"traits", "tone_summary", "proactive_frequency_multiplier", "responses"}
+    allowed_keys = {
+        "traits",
+        "tone_summary",
+        "proactive_frequency_multiplier",
+        "responses",
+        "emotion_overrides",
+    }
     unknown = set(raw_personality.keys()) - allowed_keys
     if unknown:
         raise CharacterValidationError(
@@ -316,6 +391,34 @@ def _parse_inline_personality(raw_personality: Any) -> dict[str, Any] | None:
                 lines.append(line.strip())
             parsed_resp[cat] = tuple(lines)
         cleaned["responses"] = parsed_resp
+
+    if "emotion_overrides" in raw_personality:
+        raw_overrides = raw_personality["emotion_overrides"]
+        if not isinstance(raw_overrides, Mapping) or len(raw_overrides) > 32:
+            raise CharacterValidationError(
+                "Personality 'emotion_overrides' must be a JSON object with at most 32 entries."
+            )
+        parsed_overrides: dict[str, str] = {}
+        for raw_cat, raw_state in raw_overrides.items():
+            if not isinstance(raw_cat, str) or not isinstance(raw_state, str):
+                raise CharacterValidationError(
+                    "Personality 'emotion_overrides' keys and animation states must be strings."
+                )
+            cat_key = raw_cat.strip().lower()
+            if cat_key not in _ALLOWED_EMOTION_OVERRIDE_KEYS:
+                raise CharacterValidationError(
+                    f"Unsupported emotion_overrides category '{raw_cat}'."
+                )
+            state_key = normalize_animation_state(raw_state)
+            if not state_key or (
+                not is_canonical_animation_state(state_key)
+                and (defined_animations is None or state_key not in defined_animations)
+            ):
+                raise CharacterValidationError(
+                    f"Unsupported emotion_overrides animation state '{raw_state}'."
+                )
+            parsed_overrides[cat_key] = state_key
+        cleaned["emotion_overrides"] = parsed_overrides
 
     return cleaned
 
@@ -454,7 +557,10 @@ def parse_character_manifest(
     personality_profile_id: str | None = None
     if payload.get("personality_profile") is not None:
         personality_profile_id = _require_non_empty_str(payload, "personality_profile", max_len=48)
-    inline_personality = _parse_inline_personality(payload.get("personality"))
+    inline_personality = _parse_inline_personality(
+        payload.get("personality"),
+        defined_animations=set(animations.keys()),
+    )
 
     return CharacterManifest(
         schema_version=schema_version,

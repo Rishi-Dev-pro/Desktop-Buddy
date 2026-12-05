@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from desktop_buddy.core.constants import DEFAULT_BUDDY_DISPLAY_NAME, DEFAULT_CHARACTER_ID
@@ -1212,6 +1213,13 @@ def load_personality_profile(
             if lines:
                 merged_responses[cat] = tuple(lines)
 
+    merged_emotion_overrides = dict(base.emotion_overrides)
+    inline_overrides = inline.get("emotion_overrides")
+    if isinstance(inline_overrides, Mapping):
+        for key, val in inline_overrides.items():
+            if isinstance(key, str) and isinstance(val, str) and key.strip() and val.strip():
+                merged_emotion_overrides[key.strip().lower()] = val.strip().lower()
+
     return PersonalityProfile(
         character_id=normalized,
         default_display_name=(display_name or manifest.display_name).strip() or base.default_display_name,
@@ -1219,7 +1227,7 @@ def load_personality_profile(
         tone_summary=str(inline.get("tone_summary") or base.tone_summary),
         responses_by_category=merged_responses,
         conversation_choices=base.conversation_choices,
-        emotion_overrides=dict(base.emotion_overrides),
+        emotion_overrides=merged_emotion_overrides,
         proactive_frequency_multiplier=float(
             inline.get("proactive_frequency_multiplier", base.proactive_frequency_multiplier)
         ),

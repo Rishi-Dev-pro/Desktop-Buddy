@@ -286,3 +286,125 @@ def test_import_rejects_disguised_exe_corrupt_images_missing_states_and_scripts(
 
     assert not (custom_dir / "star_cat").exists()
     assert not any(p.name.startswith(".import_stage_") for p in app_data.iterdir())
+
+
+@pytest.mark.parametrize(
+    ("bad_name", "expected_match"),
+    [
+        ("CON", "reserved Windows DOS device name"),
+        ("star_cat/CON.png", "reserved Windows DOS device name"),
+        ("star_cat/com1.png", "reserved Windows DOS device name"),
+        ("star_cat/LPT9.png", "reserved Windows DOS device name"),
+        ("star_cat/NUL/frame.png", "reserved Windows DOS device name"),
+        ("star_cat/assets/idle/frame.png.", "trailing space/dot"),
+        ("star_cat/assets/idle/frame.png ", "trailing space/dot"),
+        ("star_cat/assets ./frame.png", "trailing space/dot"),
+        ("star_cat/assets/bad<name>.png", "disallowed Windows filename"),
+    ],
+)
+def test_import_rejects_windows_reserved_device_names_trailing_dots_and_alias_collisions(
+    tmp_path: Path,
+    bad_name: str,
+    expected_match: str,
+) -> None:
+    """F-HIGH-05: ZIP validator rejects Windows reserved DOS device names, trailing dot/space, and alias collisions."""
+    app_data = tmp_path / "app_data"
+    custom_dir = app_data / "characters"
+    bad_zip = tmp_path / "win_bad.zip"
+    _build_valid_zip(bad_zip, extra_entries=[(bad_name, _png_bytes())])
+
+    with pytest.raises(CharacterImportError, match=expected_match):
+        import_character_zip(bad_zip, custom_dir=custom_dir)
+
+    # File vs directory collision: file "star_cat/assets" alongside "star_cat/assets/idle/frame_001.png"
+    dir_file_zip = tmp_path / "dir_file_conflict.zip"
+    _build_valid_zip(dir_file_zip, extra_entries=[("star_cat/assets", _png_bytes())])
+    with pytest.raises(CharacterImportError, match="file/directory path collision"):
+        import_character_zip(dir_file_zip, custom_dir=custom_dir)
+
+
+def test_custom_pack_supports_phase10_categories_emotion_overrides_and_safe_templates(
+    tmp_path: Path,
+) -> None:
+    """F-HIGH-06 & F-MED-03: Custom packs accept Phase 10.0 categories, apply emotion_overrides, and block format traversal."""
+    import random
+
+    from desktop_buddy.characters.manifest import (
+        _ALLOWED_EMOTION_OVERRIDE_KEYS,
+        _ALLOWED_PERSONALITY_CATEGORIES,
+    )
+    from desktop_buddy.interaction.events import InteractionCategory
+    from desktop_buddy.interaction.mood import CompanionMood
+    from desktop_buddy.personality.profiles import _PERSONALITY_REGISTRY, load_personality_profile
+    from desktop_buddy.personality.selector import ResponseSelector
+
+    # Verify manifest schema stays synchronized with all built-in profiles and InteractionCategory/Mood enums
+    for profile in _PERSONALITY_REGISTRY.values():
+        assert set(profile.responses_by_category.keys()) <= _ALLOWED_PERSONALITY_CATEGORIES
+    for mood in CompanionMood:
+        assert f"chat_mood_{mood.value}" in _ALLOWED_PERSONALITY_CATEGORIES
+    assert {c.value for c in InteractionCategory if c != InteractionCategory.DISMISS} <= _ALLOWED_EMOTION_OVERRIDE_KEYS
+
+    manifest = _valid_manifest_dict(character_id="living_custom", display_name="Living Custom")
+    manifest["personality"] = {
+        "traits": ["sweet", "bright"],
+        "tone_summary": "Living custom companion.",
+        "proactive_frequency_multiplier": 0.9,
+        "emotion_overrides": {
+            "hug": "excited",
+            "pet": "happy",
+        },
+        "responses": {
+            "greeting": ["Hi {user_or_friend}! From {buddy_name}."],
+            "proactive_curiosity": ["What are you making, {user_name}?"],
+            "proactive_affection": ["Sending yarn hugs!"],
+            "unanswered_1": ["Still around when you want to chat!"],
+            "reconnected": ["So glad you talked to me again, {user_or_friend}!"],
+            "busy_confirmed": ["Staying quiet until you're free!"],
+            "busy_ended": ["Welcome back from focus mode!"],
+            "chat_sleepy": ["Sleep well tonight, {user_or_friend}."],
+            "chat_thanks": ["Anytime, {user_or_friend}!"],
+            "chat_curious_reply": ["Ooh, tell me more!"],
+            "chat_mood_status": ["Feeling {mood} this {time_of_day}!"],
+            "chat_mood_happy": [
+                "{user_name.__class__.__init__} {buddy_name[0]} {unknown_token} {unclosed Hello {user_or_friend}!"
+            ],
+        },
+    }
+
+    custom_dir = tmp_path / "app_data" / "characters"
+    zip_path = tmp_path / "living_custom.zip"
+    _build_valid_zip(zip_path, prefix="living_custom/", manifest_override=manifest)
+
+    summary = import_character_zip(zip_path, custom_dir=custom_dir)
+    assert summary.character_id == "living_custom"
+
+    reg = CharacterRegistry(custom_dir=custom_dir)
+    loaded_manifest = reg.load_manifest("living_custom", allow_fallback_to_default=False)
+    assert loaded_manifest is not None
+    profile = load_personality_profile("living_custom", manifest=loaded_manifest)
+    assert profile.emotion_overrides["hug"] == "excited"
+    assert "proactive_curiosity" in profile.responses_by_category
+    assert "chat_mood_happy" in profile.responses_by_category
+
+    # ResponseSelector must NOT evaluate Python internals or crash on malformed braces
+    selector = ResponseSelector(rng=random.Random(7))
+    rendered = selector.select_response(
+        profile,
+        "chat_mood_happy",
+        user_name="Neha",
+        buddy_display_name="Living Custom",
+    )
+    assert "{user_name.__class__.__init__}" in rendered
+    assert "{buddy_name[0]}" in rendered
+    assert "{unknown_token}" in rendered
+    assert "<class 'str'>" not in rendered
+    assert "Neha!" in rendered
+
+    # Reject invalid emotion_overrides state or category
+    bad_override_manifest = _valid_manifest_dict(character_id="bad_override")
+    bad_override_manifest["personality"]["emotion_overrides"] = {"hug": "not_a_real_state"}
+    bad_override_zip = tmp_path / "bad_override.zip"
+    _build_valid_zip(bad_override_zip, manifest_override=bad_override_manifest)
+    with pytest.raises(CharacterImportError, match="emotion_overrides"):
+        import_character_zip(bad_override_zip, custom_dir=custom_dir)

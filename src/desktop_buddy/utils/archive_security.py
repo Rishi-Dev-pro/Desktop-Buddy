@@ -4,11 +4,23 @@ from __future__ import annotations
 
 import re
 import stat
+import unicodedata
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
 _WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:")
+_WINDOWS_RESERVED_DEVICE_NAMES: frozenset[str] = frozenset(
+    {
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    }
+)
+_WINDOWS_FORBIDDEN_PART_CHARS: frozenset[str] = frozenset('<>:"|?*')
 _STREAM_CHUNK_BYTES = 64 * 1024
 
 
@@ -62,6 +74,19 @@ def validate_archive_entry_name(
     for part in parts:
         if part in {"", ".", ".."}:
             raise error_cls(f"Archive contains unsafe relative or traversal path: '{raw_name}'.")
+        if part.endswith((" ", ".")) or not part.strip():
+            raise error_cls(
+                f"Archive contains unsafe Windows trailing space/dot filename: '{raw_name}'."
+            )
+        if any(ord(ch) < 32 or ch in _WINDOWS_FORBIDDEN_PART_CHARS for ch in part):
+            raise error_cls(
+                f"Archive contains disallowed Windows filename characters: '{raw_name}'."
+            )
+        base_stem = part.split(".", 1)[0].rstrip(" ").upper()
+        if base_stem in _WINDOWS_RESERVED_DEVICE_NAMES:
+            raise error_cls(
+                f"Archive contains reserved Windows DOS device name: '{raw_name}'."
+            )
     return tuple(parts)
 
 
@@ -122,7 +147,9 @@ def collect_validated_archive_entries(
     if len(infos) > max_files:
         raise error_cls(f"Archive contains too many entries ({len(infos)} > {max_files}).")
 
-    seen_lower: set[str] = set()
+    seen_entries: set[str] = set()
+    seen_dirs: set[str] = set()
+    seen_files: set[str] = set()
     total_declared = 0
     file_entries: list[tuple[zipfile.ZipInfo, tuple[str, ...]]] = []
 
@@ -137,10 +164,23 @@ def collect_validated_archive_entries(
         )
         if not parts:
             continue
-        lower_key = "/".join(parts).lower()
-        if lower_key in seen_lower:
+        canon_parts = [unicodedata.normalize("NFC", part).casefold() for part in parts]
+        lower_key = "/".join(canon_parts)
+        if lower_key in seen_entries:
             raise error_cls(f"Archive contains duplicate or case-colliding path: '{info.filename}'.")
-        seen_lower.add(lower_key)
+        ancestors = ["/".join(canon_parts[:idx]) for idx in range(1, len(canon_parts))]
+        if (
+            any(anc in seen_files for anc in ancestors)
+            or (is_dir and lower_key in seen_files)
+            or (not is_dir and lower_key in seen_dirs)
+        ):
+            raise error_cls(f"Archive contains file/directory path collision: '{info.filename}'.")
+        seen_entries.add(lower_key)
+        seen_dirs.update(ancestors)
+        if is_dir:
+            seen_dirs.add(lower_key)
+        else:
+            seen_files.add(lower_key)
 
         if not is_dir:
             total_declared += info.file_size

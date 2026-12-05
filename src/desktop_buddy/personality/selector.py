@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import random
-from collections.abc import Sequence
+import re
+from collections.abc import Mapping, Sequence
 
 from desktop_buddy.personality.models import PersonalityProfile
 
+_PLACEHOLDER_TOKEN_RE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
-class _SafeFormatDict(dict):
-    """Return literal placeholder name if an optional token is unexpectedly referenced."""
 
-    def __missing__(self, key: str) -> str:
-        return "{" + key + "}"
+def _render_safe_template(template: str, values: Mapping[str, str]) -> str:
+    """Substitute flat ``{identifier}`` placeholders without attribute/index traversal."""
+    return _PLACEHOLDER_TOKEN_RE.sub(
+        lambda match: values.get(match.group(1), match.group(0)),
+        template,
+    )
 
 
 class ResponseSelector:
@@ -36,15 +40,15 @@ class ResponseSelector:
         templates = profile.templates_for(category)
         clean_user = user_name.strip()
         clean_buddy = buddy_display_name.strip() or profile.default_display_name
-        context_map = _SafeFormatDict(
-            user_name=clean_user or "friend",
-            user_or_friend=clean_user or "friend",
-            buddy_name=clean_buddy,
-            mood=(mood or "calm").replace("_", " "),
-            time_of_day=(time_of_day or "day").replace("_", " "),
-        )
+        context_map: dict[str, str] = {
+            "user_name": clean_user or "friend",
+            "user_or_friend": clean_user or "friend",
+            "buddy_name": clean_buddy,
+            "mood": (mood or "calm").replace("_", " "),
+            "time_of_day": (time_of_day or "day").replace("_", " "),
+        }
 
-        rendered_candidates = [tpl.format_map(context_map) for tpl in templates]
+        rendered_candidates = [_render_safe_template(tpl, context_map) for tpl in templates]
         recent_set = set(recent_messages)
 
         fresh = [msg for msg in rendered_candidates if msg not in recent_set]
