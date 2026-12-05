@@ -172,6 +172,9 @@ def test_packaging_artifacts_icons_and_inno_setup_data_preservation_invariants()
     assert "PrivilegesRequired=lowest" in iss_text
     assert r"DefaultDirName={localappdata}\Programs\{#MyAppName}" in iss_text
     assert 'AppUserModelID: "{#MyAppUserModelID}"' in iss_text
+    # Optional startup registration is best-effort: a host denying HKCU Run writes must not abort install.
+    assert "noerror" in iss_text
+    assert "Windows permissions" in iss_text
     # Critical data safety rule: installer must never auto-delete %LOCALAPPDATA%\DesktopBuddy!
     assert "[UninstallDelete]" not in iss_text
 

@@ -58,7 +58,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "autostart"; Description: "Start {#MyAppName} automatically when I sign in to Windows"; GroupDescription: "Startup options:"; Flags: unchecked
+Name: "autostart"; Description: "Start {#MyAppName} automatically when I sign in (applied only if Windows permissions allow)"; GroupDescription: "Startup options (depends on Windows security policy):"; Flags: unchecked
 
 [Files]
 ; Bundle strictly the PyInstaller one-folder application payload.
@@ -73,7 +73,11 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; AppUserMo
 [Registry]
 ; Optional opt-in HKCU Run entry when user checks the startup task during install.
 ; Never writes HKLM; never removes unrelated registry entries.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#MyAppName}"; ValueData: """{app}\{#MyAppExeName}"" --autostart"; Tasks: autostart; Flags: uninsdeletevalue
+; The ``noerror`` flag keeps this optional entry non-fatal: endpoint AV / OS policy can deny
+; an unsigned setup.exe write to HKCU\...\Run, and that must not abort or roll back the
+; whole installation. The in-app Settings > startup toggle remains the fallback and reports
+; its own permission errors to the user.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#MyAppName}"; ValueData: """{app}\{#MyAppExeName}"" --autostart"; Tasks: autostart; Flags: uninsdeletevalue noerror
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent

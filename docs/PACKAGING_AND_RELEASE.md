@@ -10,6 +10,7 @@
   - Installs per-user (`PrivilegesRequired=lowest`, zero administrator elevation required) to `%LOCALAPPDATA%\Programs\Desktop Buddy\`.
   - Separates read-only application binaries completely from writable user data under `%LOCALAPPDATA%\DesktopBuddy\` (`settings.json`, `tasks.json`, `conversation_history.json`, custom characters, backups, `logs\`, and cached completion chime WAV).
   - Uninstalling removes installed binaries, shortcuts, and Desktop Buddy's own `HKCU\...\Run` entry (`Desktop Buddy` / `DesktopBuddy`), **preserving `%LOCALAPPDATA%\DesktopBuddy\` untouched**.
+  - The optional `Start Desktop Buddy automatically` task writes its `HKCU\...\Run` value with the `noerror` flag: some hosts (endpoint AV / OS policy) deny an unsigned `setup.exe` write to that key, and a denied write is skipped instead of aborting and rolling back the installation. The task label names that permission dependency, and the in-app Settings → startup toggle remains the fallback that reports its own permission errors.
 
 ---
 
