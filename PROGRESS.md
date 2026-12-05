@@ -154,15 +154,24 @@
   - Updated `emotion_overrides`, `_paint_fx_particles` (adding hug aura and pet blush accents), `_followup_timer` idle auto-clear, `_is_playing_typing_state` protection, `MoodEngine.set_character()` idle timestamp reset, and expanded Mochi/Byte/Bubbles/Boo response pools to >= 2 variants across every proactive/unanswered/busy/chat category.
 - [x] Added Phase 10.1 tests (`tests/test_keyboard_raw_input_and_cadence.py`, `tests/test_all_character_parity.py`, and updated `tests/test_living_interactions_and_typing.py`).
 
+### Phase 10 — Windows Integration
+- [x] **Per-User Windows Startup (`windows/startup.py`, `core/application.py`, `ui/settings_window.py`):**
+  - Implemented `WindowsStartupManager` with injectable `RegistryBackend` (`Win32HkcuRunBackend` using `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` with zero admin rights), preferring `pythonw.exe -m desktop_buddy --autostart` (or `<exe> --autostart` when frozen), ephemeral temp/pytest path refusal (`is_ephemeral_runtime_path`), legacy alias duplicate cleanup (`DesktopBuddy`, `com.desktopbuddy.desktop`), install-path mismatch verification & launch repair, and honest Settings error reporting without false success claims.
+- [x] **System Tray Lifecycle & Single-Instance Protection (`ui/tray_icon.py`, `windows/single_instance.py`, `ui/buddy_window.py`, `core/application.py`):**
+  - Implemented `BuddyTrayController` (`QSystemTrayIcon` + `Show Buddy`, `Hide Buddy`, `Open Utilities`, `Open Settings`, `Pause/Resume Companion Activity`, `Exit Desktop Buddy`, companion-rendered tray icon, availability fallback), optional close-to-tray (`close_to_tray_on_close`), hidden background continuity for `CountdownTimer`/`AlarmScheduler`/`FocusSessionManager`, and full shutdown via `ApplicationContext.exit_application()` cleaning tray, Raw Input, timers, `MainWindow`, and `SingleInstanceGuard` (`QLocalServer`/`QLocalSocket`).
+- [x] **Windows Tray Notifications & Non-Blocking Utility Chimes (`windows/notifications.py`, `ui/utility_panel.py`, `ui/settings_window.py`):**
+  - Implemented `DesktopNotificationManager` and `SoundEffectPlayer` (`build_soft_chime_wav()` + `winsound.PlaySound` via cached `SND_FILENAME | SND_ASYNC | SND_NODEFAULT`), delivering utility alerts even when hidden while honoring `windows_notifications_enabled`, `utility_sound_enabled`, DND, overnight Quiet Hours, Busy Mode, and duplicate suppression.
+- [x] Added Phase 10 tests (`tests/test_windows_integration.py`).
+
 ## Pending Tasks
 
-- [ ] Phase 10+: Windows OS startup integration (`start_with_windows` Registry wiring), System Tray integration, and PyInstaller/Inno Setup packaging (explicitly deferred beyond Phase 10.1).
+- [ ] Phase 11: Windows packaging, branded Start-Menu shortcut AppUserModelID Toast identity, PyInstaller bundle & Inno Setup installer (explicitly deferred beyond Phase 10).
 
 ## Automated Test Results
 
-- `python -m compileall -q src tests scripts`: **passed**.
-- `python -m pytest`: **159 passed** (Phases 01–09 + `cutie gadhi` + Phase 10.0 + Phase 10.1 Raw Input & 5-character parity) in Qt `offscreen` mode using isolated `tmp_path` directories.
-- `%LOCALAPPDATA%/DesktopBuddy` remained untouched during all automated tests.
+- `python -m compileall -q src tests`: **passed**.
+- `python -m pytest -q`: **184 passed** (Phases 01–09 + `cutie gadhi` + Phase 10.0 + Phase 10.1 + Phase 10 Windows Integration) in Qt `offscreen` mode using isolated `tmp_path` directories and mocked OS backends where applicable.
+- `%LOCALAPPDATA%/DesktopBuddy` and host HKCU Startup registry keys remained untouched during all automated tests.
 
 ## Live Windows Verification Results & Limitations
 
@@ -173,10 +182,11 @@
   - Phase 09 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `initialize_application` `427.42 ms`, `BuddySettingsWindow` open & sync `99.06 ms`, backup archive creation `40.86 ms`, verified restore with custom buddy & tasks `515.57 ms`, process working set `81.6 MB -> 98.46 MB` across all 7 tabs, live scaling (`1.25x`), speed (`1.30x`), opacity (`0.80`), DND instant bubble suppression, activity monitor toggle, backup rejection/restore, and full reset; standalone `python -m desktop_buddy.main` restarted into restored state and exited cleanly (`rc == 0`, empty stderr, zero leaked task titles in logs) on `WM_CLOSE`; screenshots of all 7 tabs, menu, and scaled buddy passed visual inspection.
   - Special character (`cutie gadhi`) live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `load_manifest("cutie_gadhi")` `86.77 ms`, decode all 12 animation clips (50 frames) `139.27 ms`, runtime `CharacterLibrary` switch `332.34 ms`; visual inspection confirmed clean light (`#FFFDF9`) and dark (`#1E1B2E`) edges, intact bead eyes/sparks/keyboard, unclipped 5-buddy Onboarding Screen 3 (`560x660`), Character Library card/preview (`"cutie gadhi"`), and speech bubble anchoring.
   - Phase 10.0 & Phase 10.1 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): production `initialize_application()` confirmed active Win32 Raw Input hook (`raw_input_active == True`, `nativeEventFilter` fast-path overhead `0.992 us`/msg, `startup_ms == 696.4 ms`, `idle_cpu_pct == 0.0%`, `sustained_typing_cpu_pct == 0.0%`, working set `130.93 MB -> 153.71 MB` across all 5 spritesheets + Chat UI); all 5 characters (`default_buddy`, `byte`, `bubbles`, `boo`, `cutie_gadhi`) rejected mouse clicks/motion and single keypresses (`0 ms` typing), activated cleanly in `170.2–173.7 ms` (`thinking`/`watching`/`thinking`/`listening`/`typing` + `typing_tap`), preserved active state across `450 ms` pause, stopped cleanly at `807.6–822.3 ms`, and rendered distinct `Hello`/`Pet`/`Play`/`Hug`/`Compliment` animations + Chat/Mood/Busy palettes (`parity_typing_all5.png`, `parity_interactions_all5.png`, `parity_chat_all5.png` verified via image inspection).
+  - Phase 10 live Windows Desktop QA (`windows` QPA outside pytest, isolated temp `app_data_dir`, restoring clean host HKCU state afterward): verified live `QSystemTrayIcon` host (`tray_available == True`, `supportsMessages == True`), real `HKCU\...\Run` enable/disable via Settings UI (`"...\pythonw.exe" -m desktop_buddy --autostart`), Win32 `RawInputKeyboardDetector` active (`raw_input_registered == True`, `hwnd = 264060`, `screen_dpr = 1.25`), tray hide keeping active timer running while pausing activity monitor, background timer completion delivering live tray notification and `winsound` asynchronous chime (`sound_played_count == 1`), second OS `python -m desktop_buddy` process exiting in `0.485 s` while restoring hidden buddy via `QLocalServer`, tray pause/resume companion toggle, and clean explicit `Exit Desktop Buddy` shutdown (`primary_exit_code == 0`, shutdown logged, clean HKCU).
 - **Remaining Limitations:**
-  - Single physical monitor (`\\.\DISPLAY1`) and non-interactive automation session (`GetForegroundWindow() == 0`), so real interactive cross-window physical typing in an unlocked foreground Windows app (such as Notepad/VS Code) alongside elevated UAC prompts should be spot-checked manually on an interactive desktop (note that standard non-elevated Windows apps deliver `WM_INPUT` via `RIDEV_INPUTSINK`, while UIPI blocks Raw Input from elevated administrator windows to non-elevated Desktop Buddy processes).
-  - OS native `QFileDialog` save/open picker dialogs, `QDesktopServices.openUrl` Windows Explorer shell invocation, and multi-monitor dragging across mixed DPI monitors were exercised via controlled callbacks/hooks and should be spot-checked manually on a live unlocked Windows desktop.
+  - Rich Windows Action Center Toast XML with custom Start-Menu shortcut & AppUserModelID remains Phase 11 packaging work; Phase 10 delivers native notifications cleanly via `QSystemTrayIcon.showMessage()` without admin privileges or MSIX/installer registration.
+  - Multi-monitor cross-DPI visual dragging across two physically connected monitors should be spot-checked manually on a dual-monitor workstation (automated multi-monitor geometry/DPI math verified via unit tests and live single `1.25x` HiDPI display).
 
 ## Next Phase
 
-**Phase 10 Windows Integration** (Not Started): System Tray / Windows OS Startup Integration / PyInstaller & Inno Setup Packaging (explicitly deferred).
+**Phase 11 Packaging & Distribution** (Not Started): PyInstaller bundle, Inno Setup installer, and Start-Menu shortcut AppUserModelID Toast registration.
