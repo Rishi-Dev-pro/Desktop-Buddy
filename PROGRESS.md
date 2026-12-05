@@ -163,14 +163,21 @@
   - Implemented `DesktopNotificationManager` and `SoundEffectPlayer` (`build_soft_chime_wav()` + `winsound.PlaySound` via cached `SND_FILENAME | SND_ASYNC | SND_NODEFAULT`), delivering utility alerts even when hidden while honoring `windows_notifications_enabled`, `utility_sound_enabled`, DND, overnight Quiet Hours, Busy Mode, and duplicate suppression.
 - [x] Added Phase 10 tests (`tests/test_windows_integration.py`).
 
-## Pending Tasks
+### Phase 11 — Standalone Windows Packaging & Installer Configuration
+- [x] **Frozen-Mode Resource, Icon, & Runtime Compatibility (`utils/paths.py`, `characters/registry.py`, `core/constants.py`, `logging/logger.py`, `windows/startup.py`, `core/application.py`, `ui/settings_window.py`):**
+  - Implemented `is_frozen()`, `get_bundle_root()`, `get_resource_path()`, `get_app_icon_path()`, updated `get_characters_dir()` for `sys._MEIPASS`, added `runtime=frozen`/`source` logging, guarded `sys.stderr is None` in windowed GUI builds, excluded `_MEI*` temp folders from startup registration, set `SetCurrentProcessExplicitAppUserModelID("com.desktopbuddy.desktop")` and app `windowIcon`, and surfaced packaged runtime state cleanly in About.
+- [x] **App Icon, PyInstaller Spec, Build Script, & Inno Setup Configuration (`assets/icons/`, `packaging/`, `scripts/`, `docs/PACKAGING_AND_RELEASE.md`):**
+  - Created `scripts/generate_app_icon.py` producing `assets/icons/desktop_buddy.{ico,png}`, checked-in `packaging/desktop_buddy.spec` (`onedir` & `onefile` modes with QtWebEngine/QML/test exclusions), `packaging/version_info.txt`, `scripts/build_windows.py` with distribution integrity checker, per-user non-destructive `packaging/desktop_buddy.iss` (with `PrivilegesRequired=lowest`, `AppUserModelID`, clean HKCU Run uninstall removal, zero `%LOCALAPPDATA%\DesktopBuddy` deletion), and `docs/PACKAGING_AND_RELEASE.md`.
+- [x] Added Phase 11 packaging & frozen-compatibility tests (`tests/test_packaging_and_frozen.py`).
 
-- [ ] Phase 11: Windows packaging, branded Start-Menu shortcut AppUserModelID Toast identity, PyInstaller bundle & Inno Setup installer (explicitly deferred beyond Phase 10).
+## Pending / External Environment Prerequisites
+
+- **Installer Compilation (`ISCC.exe`) & Clean-Machine Signed Release:** Standalone Inno Setup 6 (`ISCC.exe`) and Authenticode code-signing certificates are not installed on this development host; `packaging/desktop_buddy.iss` is ready for compilation with Inno Setup 6 and external clean-VM testing before public distribution.
 
 ## Automated Test Results
 
-- `python -m compileall -q src tests`: **passed**.
-- `python -m pytest -q`: **184 passed** (Phases 01–09 + `cutie gadhi` + Phase 10.0 + Phase 10.1 + Phase 10 Windows Integration) in Qt `offscreen` mode using isolated `tmp_path` directories and mocked OS backends where applicable.
+- `python -m compileall -q src tests scripts`: **passed**.
+- `python -m pytest -q`: **187 passed** (Phases 01–11 including `tests/test_packaging_and_frozen.py`) in Qt `offscreen` mode using isolated `tmp_path` directories and mocked OS backends where applicable.
 - `%LOCALAPPDATA%/DesktopBuddy` and host HKCU Startup registry keys remained untouched during all automated tests.
 
 ## Live Windows Verification Results & Limitations
@@ -183,10 +190,11 @@
   - Special character (`cutie gadhi`) live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): `load_manifest("cutie_gadhi")` `86.77 ms`, decode all 12 animation clips (50 frames) `139.27 ms`, runtime `CharacterLibrary` switch `332.34 ms`; visual inspection confirmed clean light (`#FFFDF9`) and dark (`#1E1B2E`) edges, intact bead eyes/sparks/keyboard, unclipped 5-buddy Onboarding Screen 3 (`560x660`), Character Library card/preview (`"cutie gadhi"`), and speech bubble anchoring.
   - Phase 10.0 & Phase 10.1 live QPA verification (`QT_QPA_PLATFORM=windows`, isolated temp `LOCALAPPDATA`): production `initialize_application()` confirmed active Win32 Raw Input hook (`raw_input_active == True`, `nativeEventFilter` fast-path overhead `0.992 us`/msg, `startup_ms == 696.4 ms`, `idle_cpu_pct == 0.0%`, `sustained_typing_cpu_pct == 0.0%`, working set `130.93 MB -> 153.71 MB` across all 5 spritesheets + Chat UI); all 5 characters (`default_buddy`, `byte`, `bubbles`, `boo`, `cutie_gadhi`) rejected mouse clicks/motion and single keypresses (`0 ms` typing), activated cleanly in `170.2–173.7 ms` (`thinking`/`watching`/`thinking`/`listening`/`typing` + `typing_tap`), preserved active state across `450 ms` pause, stopped cleanly at `807.6–822.3 ms`, and rendered distinct `Hello`/`Pet`/`Play`/`Hug`/`Compliment` animations + Chat/Mood/Busy palettes (`parity_typing_all5.png`, `parity_interactions_all5.png`, `parity_chat_all5.png` verified via image inspection).
   - Phase 10 live Windows Desktop QA (`windows` QPA outside pytest, isolated temp `app_data_dir`, restoring clean host HKCU state afterward): verified live `QSystemTrayIcon` host (`tray_available == True`, `supportsMessages == True`), real `HKCU\...\Run` enable/disable via Settings UI (`"...\pythonw.exe" -m desktop_buddy --autostart`), Win32 `RawInputKeyboardDetector` active (`raw_input_registered == True`, `hwnd = 264060`, `screen_dpr = 1.25`), tray hide keeping active timer running while pausing activity monitor, background timer completion delivering live tray notification and `winsound` asynchronous chime (`sound_played_count == 1`), second OS `python -m desktop_buddy` process exiting in `0.485 s` while restoring hidden buddy via `QLocalServer`, tray pause/resume companion toggle, and clean explicit `Exit Desktop Buddy` shutdown (`primary_exit_code == 0`, shutdown logged, clean HKCU).
+  - Phase 11 Standalone Frozen Verification (`onedir` `98.55 MiB` & `onefile` `41.34 MiB`, copied outside repo, sterile `PATH` without `.venv`/Python, `cwd=C:\Windows\System32`, isolated `LOCALAPPDATA`): verified cold onboarding + custom titlebar icon + zero install-dir writes (`install_dir_untouched_by_runtime == True`), pre-configured `cutie_gadhi` launch + visual rendering (`frozen_cutie_gadhi.png`) + speech bubble & menu, single-instance duplicate `.exe` wakeup (`0.578 s`, `rc == 0`), `--autostart --hidden` minimization + restore, simulated install/upgrade/uninstall preserving `tasks.json` and `conversation_history.json`, and `onefile` clean `%TEMP%\_MEI*` cleanup on exit (`onefile_exit_rc == 0`). Note: host security policy denied writing unsigned `.exe` paths into live `HKCU\...\Run` (`PermissionError: [WinError 5] Access is denied`), which `WindowsStartupManager` caught and reported cleanly without misreporting success; frozen `HKCU` Run registry behavior was additionally verified via unit-mocked `RegistryBackend`.
 - **Remaining Limitations:**
-  - Rich Windows Action Center Toast XML with custom Start-Menu shortcut & AppUserModelID remains Phase 11 packaging work; Phase 10 delivers native notifications cleanly via `QSystemTrayIcon.showMessage()` without admin privileges or MSIX/installer registration.
-  - Multi-monitor cross-DPI visual dragging across two physically connected monitors should be spot-checked manually on a dual-monitor workstation (automated multi-monitor geometry/DPI math verified via unit tests and live single `1.25x` HiDPI display).
+  - Standalone Inno Setup 6 (`ISCC.exe`) was not pre-installed on this host, so `DesktopBuddy-Setup-0.1.0-win64.exe` has not yet been compiled or tested on a separate clean Windows PC/VM without Python installed.
+  - Binaries are unsigned (`Get-AuthenticodeSignature` reports `NotSigned`), which can trigger SmartScreen or endpoint AV `HKCU\...\Run` restrictions until signed cleanly prior to public distribution.
 
-## Next Phase
+## Phase Status
 
-**Phase 11 Packaging & Distribution** (Not Started): PyInstaller bundle, Inno Setup installer, and Start-Menu shortcut AppUserModelID Toast registration.
+**Phase 11 Complete (Packaging & Installer Configuration Delivered; Stop Before Phase 12)** — Reproducible PyInstaller builds (`onedir` and `onefile`) tested independently; Inno Setup script and release checklist prepared.

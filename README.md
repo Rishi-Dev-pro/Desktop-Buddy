@@ -8,9 +8,9 @@ Desktop Buddy is designed to become an approachable, resource-conscious Windows 
 
 ## Current Development Status
 
-**Current Phase:** Phase 10 — Windows Integration (Completed)
+**Current Phase:** Phase 11 — Standalone Windows Packaging & Installer Config (Executable Built & Verified; Inno Setup Compiler Not Pre-Installed on Host)
 
-Desktop Buddy now includes Phases 01–09, special **cutie gadhi** integration, Phase 10.0 Living Companion, Phase 10.1 parity/sync, and **Phase 10 Windows Integration**: configuration/logging foundation, frameless always-on-top `BuddyWindow` with multi-monitor positioning and subtle visual particles, lazy 12-state character animation engine with non-talking typing fallbacks, dynamic 6-screen onboarding, contextual interaction menu + non-activating `SpeechBubble`, dedicated two-way offline `BuddyChatWindow` with **I'm busy** protection, 10-mood companion lifecycle (`MoodEngine`) and gentle 3-stage unanswered progression, privacy-preserving Win32 `GetLastInputInfo` away-idle awareness + header-only Raw Input (`RID_HEADER`) real-time typing cadence synchronization, lightweight companion utilities (`Timer` & `Alarm`, `Focus`, `Tasks`, `Breaks & DND`), 5 full-parity built-in companions (**Mochi**, **Byte**, **Bubbles**, **Boo**, **cutie gadhi**) + `.zip` custom importer, a unified 7-section **Settings, Privacy Control Center & Local Backup/Restore** console (`SETTINGS_SCHEMA_VERSION = 2`), **per-user Windows HKCU Run startup registration (`Start with Windows`), native System Tray integration (`Show`/`Hide`/`Open Utilities`/`Open Settings`/`Pause Activity`/`Exit`), `QLocalServer` single-instance protection, Windows tray alerts, and non-blocking utility completion chimes**. PyInstaller and Inno Setup packaging/installers remain deferred to Phase 11.
+Desktop Buddy now includes Phases 01–10 and **Phase 11 Windows Packaging**: configuration/logging foundation, frameless always-on-top `BuddyWindow`, lazy 12-state character animation engine, 6-screen onboarding, contextual interaction menu + `SpeechBubble`, two-way offline `BuddyChatWindow` with **I'm busy**, 10-mood lifecycle, header-only Raw Input typing sync, companion utilities (`Timer` & `Alarm`, `Focus`, `Tasks`, `Breaks & DND`), 5 full-parity built-in companions (**Mochi**, **Byte**, **Bubbles**, **Boo**, **cutie gadhi**) + `.zip` custom importer, 7-section **Settings, Privacy & Local Backup/Restore** (`SETTINGS_SCHEMA_VERSION = 2`), per-user Windows HKCU Run startup, System Tray lifecycle, `QLocalServer` single-instance guard, tray notifications & non-blocking chimes, **multi-resolution Windows app icon (`assets/icons/desktop_buddy.ico`), frozen `sys._MEIPASS` resource resolution, reproducible PyInstaller `.spec` (`onedir` & `onefile`), per-user Inno Setup 6 `.iss` installer script, and release guide (`docs/PACKAGING_AND_RELEASE.md`)**.
 
 ## Technology Stack
 
@@ -20,7 +20,7 @@ Desktop Buddy now includes Phases 01–09, special **cutie gadhi** integration, 
 - **Logging:** Python standard library `logging` with `RotatingFileHandler`
 - **Database Readiness:** Python 3.12 built-in `sqlite3` (no schema or database features added in Phase 01)
 - **Testing:** `pytest` (`>=8.0,<10.0`)
-- **Distribution Target:** Windows (planned future packaging via PyInstaller and Inno Setup)
+- **Packaging:** PyInstaller (`>=6.0,<7.0`, `packaging/desktop_buddy.spec` + `scripts/build_windows.py`) & Inno Setup 6 (`packaging/desktop_buddy.iss`; see `docs/PACKAGING_AND_RELEASE.md`)
 
 ## Development Setup
 
