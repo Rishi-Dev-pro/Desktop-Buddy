@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import logging
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -77,6 +78,7 @@ from desktop_buddy.ui.main_window import MainWindow
 from desktop_buddy.ui.positioning import ScreenBounds, serialize_position
 from desktop_buddy.ui.settings_window import BuddySettingsWindow
 from desktop_buddy.ui.speech_bubble import SpeechBubble
+from desktop_buddy.ui.tray_icon import BuddyTrayController
 from desktop_buddy.ui.utility_panel import BuddyUtilityPanel
 from desktop_buddy.utilities import (
     AlarmScheduler,
@@ -89,6 +91,27 @@ from desktop_buddy.utilities import (
 )
 from desktop_buddy.utilities.break_reminder import is_in_quiet_hours
 from desktop_buddy.utils.paths import get_app_data_dir
+from desktop_buddy.windows import (
+    DesktopNotificationManager,
+    NotificationPayload,
+    SingleInstanceGuard,
+    SoundEffectPlayer,
+    StartupOperationResult,
+    StartupStatus,
+    WindowsStartupManager,
+)
+
+
+def _parse_cli_args(argv: Sequence[str] | None) -> argparse.Namespace:
+    """Parse safe Desktop Buddy CLI flags without interfering with Qt arguments."""
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--app-data-dir", dest="app_data_dir", default=None)
+    parser.add_argument("--autostart", action="store_true", default=False)
+    parser.add_argument("--hidden", action="store_true", default=False)
+    effective_argv = sys.argv if argv is None else argv
+    raw_args = list(effective_argv[1:]) if len(effective_argv) > 1 else []
+    parsed, _unknown = parser.parse_known_args(raw_args)
+    return parsed
 
 
 @dataclass
@@ -120,6 +143,15 @@ class ApplicationContext:
     character_library: BuddyCharacterLibrary | None = None
     settings_window: Any = None
     chat_window: BuddyChatWindow | None = None
+    startup_manager: WindowsStartupManager | None = None
+    tray_controller: BuddyTrayController | None = None
+    notification_manager: DesktopNotificationManager | None = None
+    single_instance_guard: SingleInstanceGuard | None = None
+    companion_paused: bool = False
+    last_startup_result: StartupOperationResult | None = None
+    _tray_managed: bool = False
+    _shutting_down: bool = False
+    _tray_close_tip_shown: bool = False
 
     def needs_onboarding(self) -> bool:
         """Return True when first-time onboarding has not yet been completed."""
@@ -179,6 +211,9 @@ class ApplicationContext:
                 interaction_preference=str(updated_settings.get("interaction_preference", "balanced")),
             )
         self.set_animation_state(AnimationState.IDLE, force=True)
+        if bool(updated_settings.get("start_with_windows", False)):
+            self._sync_windows_startup(True, explicit_change=True)
+        self._start_tray_if_configured()
         self.show_buddy()
         if self.settings_window is not None:
             self.settings_window.sync_from_settings(self.settings)
@@ -195,6 +230,82 @@ class ApplicationContext:
         self.logger.info(
             "Onboarding closed before completion; onboarding_completed remains False."
         )
+
+    def _start_tray_if_configured(self) -> bool:
+        """Start tray controller cleanly when host supports QSystemTrayIcon."""
+        self._tray_managed = True
+        if self.tray_controller is None:
+            return False
+        active = self.tray_controller.start()
+        if active:
+            self.qt_app.setQuitOnLastWindowClosed(False)
+            self._sync_tray_visuals()
+        self._refresh_close_to_tray_policy()
+        return active
+
+    def _refresh_close_to_tray_policy(self) -> None:
+        allow_hide = bool(self.settings.get("close_to_tray_on_close", False)) and bool(
+            self.tray_controller is not None and self.tray_controller.is_active
+        )
+        self.buddy_window.set_close_to_tray(allow_hide)
+
+    def _sync_tray_visuals(self) -> None:
+        if self.tray_controller is None:
+            return
+        busy_active = bool(
+            self.interaction_controller is not None
+            and self.interaction_controller.context.is_busy_mode_active()
+        )
+        self.tray_controller.update_state(
+            buddy_visible=self.buddy_window.isVisible(),
+            activity_paused=self.companion_paused,
+            busy_active=busy_active,
+            display_name=self.buddy_window.buddy_display_name,
+            avatar_pixmap=self.animation_controller.current_pixmap(),
+        )
+
+    def inspect_windows_startup_status(self) -> StartupStatus:
+        """Return truthful current-user HKCU Run startup registration status."""
+        pref = bool(self.settings.get("start_with_windows", False))
+        if self.startup_manager is None:
+            return StartupStatus(
+                supported=False,
+                available=False,
+                enabled=False,
+                preference_enabled=pref,
+                value_name=APP_NAME,
+                configured_command=None,
+                expected_command=None,
+                path_matches=False,
+                duplicate_entries=(),
+            )
+        return self.startup_manager.inspect_status(preference_enabled=pref)
+
+    def _sync_windows_startup(self, desired: bool, *, explicit_change: bool = False) -> StartupOperationResult | None:
+        """Apply Windows startup change cleanly and keep stored state honest if OS write fails."""
+        if self.startup_manager is None:
+            return None
+        status = self.startup_manager.inspect_status(preference_enabled=desired)
+        if not status.supported:
+            if explicit_change:
+                self.last_startup_result = StartupOperationResult(
+                    success=True,
+                    enabled=False,
+                    status=status,
+                )
+            return self.last_startup_result
+
+        result = self.startup_manager.apply_enabled(desired)
+        self.last_startup_result = result
+        if not result.success:
+            actual_enabled = bool(result.enabled)
+            self.settings["start_with_windows"] = actual_enabled
+            try:
+                self.settings_manager.update({"start_with_windows": actual_enabled}, validate=False)
+            except OSError:
+                pass
+            self.logger.warning("Windows startup sync did not succeed: %s", result.error_message)
+        return result
 
     def open_interaction_menu(self) -> None:
         """Open or toggle the compact companion interaction menu near BuddyWindow."""
@@ -349,6 +460,7 @@ class ApplicationContext:
 
         self.settings["character_id"] = new_manifest.character_id
         self.settings["character_display_name"] = resolved_name
+        self._sync_tray_visuals()
         if self.settings_window is not None:
             self.settings_window.sync_from_settings(self.settings)
         if persist:
@@ -368,6 +480,68 @@ class ApplicationContext:
         )
         return True
 
+    def _build_utility_notification(
+        self,
+        category: str | InteractionCategory,
+        topic_tag: str = "",
+    ) -> NotificationPayload | None:
+        cat_str = str(category)
+        name = self.buddy_window.buddy_display_name
+        cleaned_tag = topic_tag.strip()
+        if cat_str == InteractionCategory.UTILITY_TIMER_DONE:
+            title = f"{name} • Timer finished"
+            msg = f"'{cleaned_tag}' is complete." if cleaned_tag else "Your countdown timer is complete."
+            return NotificationPayload(
+                event_key="utility_timer_done",
+                title=title,
+                message=msg,
+                tab_target="timer",
+                priority="utility",
+            )
+        if cat_str == InteractionCategory.UTILITY_ALARM_DONE:
+            title = f"{name} • Alarm"
+            msg = f"Alarm ringing: {cleaned_tag}" if cleaned_tag else "Your scheduled companion alarm is ringing."
+            return NotificationPayload(
+                event_key="utility_alarm_done",
+                title=title,
+                message=msg,
+                tab_target="timer",
+                priority="utility",
+            )
+        if cat_str == InteractionCategory.UTILITY_FOCUS_DONE:
+            return NotificationPayload(
+                event_key="utility_focus_done",
+                title=f"{name} • Focus complete",
+                message="Focus block finished. Great effort!",
+                tab_target="focus",
+                priority="utility",
+            )
+        if cat_str == InteractionCategory.UTILITY_BREAK_START:
+            return NotificationPayload(
+                event_key="utility_break_start",
+                title=f"{name} • Break time",
+                message="Your focus break has started.",
+                tab_target="focus",
+                priority="utility",
+            )
+        if cat_str == InteractionCategory.UTILITY_BREAK_DONE:
+            return NotificationPayload(
+                event_key="utility_break_done",
+                title=f"{name} • Break finished",
+                message="Break timer finished whenever you are ready to continue.",
+                tab_target="focus",
+                priority="utility",
+            )
+        if cat_str == InteractionCategory.UTILITY_BREAK_REMINDER:
+            return NotificationPayload(
+                event_key="utility_break_reminder",
+                title=f"{name} • Gentle break check",
+                message="Consider resting your eyes and stretching for a moment.",
+                tab_target="breaks",
+                priority="break",
+            )
+        return None
+
     def trigger_utility_reaction(
         self,
         category: str | InteractionCategory,
@@ -376,7 +550,11 @@ class ApplicationContext:
         topic_tag: str = "",
         force: bool = True,
     ) -> InteractionReaction | None:
-        """Route utility lifecycle feedback safely through InteractionController."""
+        """Route utility feedback to both Windows desktop alerts (even when hidden) and InteractionController."""
+        payload = self._build_utility_notification(category, topic_tag=topic_tag)
+        if payload is not None and self.notification_manager is not None:
+            self.notification_manager.notify(payload)
+
         if self.interaction_controller is None or not self.buddy_window.isVisible():
             return None
         return self.interaction_controller.handle_event(
@@ -444,6 +622,18 @@ class ApplicationContext:
             self.break_reminder.apply_settings(parsed)
         if self.utility_panel is not None:
             self.utility_panel.sync_settings(parsed)
+        if self.notification_manager is not None:
+            busy_active = bool(
+                self.interaction_controller is not None
+                and self.interaction_controller.context.is_busy_mode_active()
+            )
+            self.notification_manager.update_policy(
+                utility_settings=parsed,
+                windows_notifications_enabled=bool(
+                    self.settings.get("windows_notifications_enabled", True)
+                ),
+                busy_mode_active=busy_active,
+            )
 
     def trigger_user_interaction(
         self,
@@ -554,8 +744,10 @@ class ApplicationContext:
         if self.activity_monitor is not None:
             self.activity_monitor.set_poll_interval_ms(parsed.poll_interval_ms)
             self.activity_monitor.set_enabled(parsed.enabled)
-            if parsed.enabled and self.buddy_window.isVisible():
+            if parsed.enabled and self.buddy_window.isVisible() and not self.companion_paused:
                 self.activity_monitor.start()
+            elif not parsed.enabled or self.companion_paused:
+                self.activity_monitor.stop()
 
     def apply_settings_updates(
         self,
@@ -661,9 +853,16 @@ class ApplicationContext:
         self.utility_settings = util_parsed
         self._apply_utility_runtime(util_parsed)
 
+        if "start_with_windows" in updates:
+            self._sync_windows_startup(bool(validated["start_with_windows"]), explicit_change=True)
+            validated["start_with_windows"] = bool(self.settings.get("start_with_windows", False))
+
+        self._refresh_close_to_tray_policy()
+        self._sync_tray_visuals()
+
         if self.settings_window is not None:
-            self.settings_window.sync_from_settings(validated)
-        return validated
+            self.settings_window.sync_from_settings(self.settings)
+        return dict(self.settings)
 
     def clear_conversation_history(self) -> None:
         """Clear persisted local conversation history cleanly."""
@@ -704,10 +903,13 @@ class ApplicationContext:
 
     def _on_busy_state_changed(self, status: Any) -> None:
         self._persist_busy_status(status)
+        if self.notification_manager is not None:
+            self.notification_manager.set_busy_mode(bool(status.active))
         if self.chat_window is not None:
             self.chat_window.update_busy_status(status)
         name = self.buddy_window.buddy_display_name
         self.buddy_window.setToolTip(f"{name} • Quietly waiting" if status.active else name)
+        self._sync_tray_visuals()
 
     def _persist_busy_status(self, status: Any) -> None:
         self.settings["busy_mode_active"] = bool(status.active)
@@ -974,20 +1176,24 @@ class ApplicationContext:
         """Show or restore the floating buddy window without stealing focus."""
         self.animation_controller.resume()
         self.buddy_window.show_buddy()
-        if self.interaction_controller is not None:
-            self.interaction_controller.start()
-        if self.activity_monitor is not None:
-            self.activity_monitor.start()
-        if self.break_reminder is not None:
-            self.break_reminder.start()
+        if not self.companion_paused:
+            if self.interaction_controller is not None:
+                self.interaction_controller.start()
+            if self.activity_monitor is not None:
+                self.activity_monitor.start()
+            if self.break_reminder is not None:
+                self.break_reminder.start()
         if persist:
             self.persist_setting("buddy_visible", True)
         else:
             self.settings["buddy_visible"] = True
+        self._sync_tray_visuals()
         self.logger.info("Buddy window shown.")
 
     def hide_buddy(self, *, persist: bool = True) -> None:
-        """Hide the floating buddy window and pause animation timers to save resources."""
+        """Hide the floating buddy window while keeping utility timers and alarms alive."""
+        if self.tray_controller is not None and self.tray_controller.is_active:
+            self.qt_app.setQuitOnLastWindowClosed(False)
         if self.activity_monitor is not None:
             self.activity_monitor.stop()
         if self.activity_state_manager is not None:
@@ -1012,7 +1218,8 @@ class ApplicationContext:
             self.persist_setting("buddy_visible", False)
         else:
             self.settings["buddy_visible"] = False
-        self.logger.info("Buddy window hidden.")
+        self._sync_tray_visuals()
+        self.logger.info("Buddy window hidden (utility timers and alarms remain active).")
 
     def toggle_buddy_visibility(self) -> bool:
         """Toggle buddy visibility and return the resulting visible state."""
@@ -1021,6 +1228,106 @@ class ApplicationContext:
             return False
         self.show_buddy()
         return True
+
+    def pause_companion_activity(self) -> None:
+        """Pause companion activity monitoring & ambient chatter without stopping utilities."""
+        if self.companion_paused:
+            return
+        self.companion_paused = True
+        if self.activity_monitor is not None:
+            self.activity_monitor.stop()
+        if self.activity_state_manager is not None:
+            self.activity_state_manager.shutdown()
+        if self.break_reminder is not None:
+            self.break_reminder.stop()
+        if self.speech_bubble is not None and self.speech_bubble.isVisible():
+            self.speech_bubble.hide_bubble(animated=False)
+        if self.interaction_controller is not None:
+            self.interaction_controller.pause()
+        self._sync_tray_visuals()
+        self.logger.info("Companion activity paused via tray/controls.")
+
+    def resume_companion_activity(self) -> None:
+        """Resume companion activity monitoring & ambient interactions."""
+        if not self.companion_paused:
+            return
+        self.companion_paused = False
+        if self.buddy_window.isVisible():
+            if self.interaction_controller is not None:
+                self.interaction_controller.start()
+            if self.activity_monitor is not None and bool(self.settings.get("activity_awareness_enabled", True)):
+                self.activity_monitor.set_enabled(True)
+                self.activity_monitor.start()
+            if self.break_reminder is not None:
+                self.break_reminder.start()
+        self._sync_tray_visuals()
+        self.logger.info("Companion activity resumed.")
+
+    def toggle_companion_paused(self) -> bool:
+        """Toggle companion runtime activity pause state and return resulting paused flag."""
+        if self.companion_paused:
+            self.resume_companion_activity()
+        else:
+            self.pause_companion_activity()
+        return self.companion_paused
+
+    def activate_from_tray(self) -> None:
+        """Restore/raise the active companion (or onboarding) cleanly without duplication."""
+        if self.onboarding_window is not None and self.onboarding_window.isVisible():
+            self.onboarding_window.showNormal()
+            self.onboarding_window.raise_()
+            self.onboarding_window.activateWindow()
+            return
+        self.buddy_window.ensure_within_screens()
+        self.show_buddy()
+        self.buddy_window.raise_()
+
+    def activate_and_open_utilities(self, tab_key: str = "timer") -> None:
+        """Restore buddy if needed and open the Utility Panel on ``tab_key``."""
+        self.activate_from_tray()
+        self.open_utility_panel(tab_key=tab_key)
+
+    def on_tray_notification_clicked(self) -> None:
+        """Bring buddy back and show the relevant utility tab when clicking a tray toast."""
+        target = self.notification_manager.last_tab_target if self.notification_manager is not None else "timer"
+        self.activate_and_open_utilities(tab_key=target)
+
+    def _on_buddy_close_to_tray_requested(self) -> None:
+        """Hide buddy cleanly to tray when close-to-tray is configured."""
+        self.hide_buddy()
+        if (
+            self.tray_controller is not None
+            and self.tray_controller.is_active
+            and not self._tray_close_tip_shown
+        ):
+            self._tray_close_tip_shown = True
+            name = self.buddy_window.buddy_display_name
+            self.tray_controller.show_notification(
+                f"{APP_NAME} ({name})",
+                f"{name} is waiting in your System Tray. Timers and alarms keep running.",
+            )
+
+    def _on_buddy_window_closed(self) -> None:
+        """Finalize position and cleanup when BuddyWindow closes directly."""
+        if self._shutting_down:
+            return
+        self._shutting_down = True
+        try:
+            self.persist_buddy_position()
+            self._cleanup_interaction_ui()
+            if self.tray_controller is not None:
+                self.tray_controller.cleanup()
+            if self.notification_manager is not None:
+                self.notification_manager.sound_player.stop()
+            if self.single_instance_guard is not None:
+                self.single_instance_guard.stop()
+            if self.main_window is not None:
+                self.main_window.close()
+            if self._tray_managed:
+                self.qt_app.setQuitOnLastWindowClosed(True)
+                self.qt_app.quit()
+        finally:
+            self._shutting_down = False
 
     def set_always_on_top(self, enabled: bool) -> None:
         """Update always-on-top window flag and persist preference."""
@@ -1056,15 +1363,36 @@ class ApplicationContext:
         """Return animation states supported by the loaded character."""
         return self.animation_controller.available_states
 
+    def exit_application(self) -> None:
+        """Perform a complete, clean Desktop Buddy shutdown across tray, timers, and windows."""
+        if self._shutting_down:
+            return
+        self._shutting_down = True
+        try:
+            self.persist_buddy_position()
+            was_hidden = not self.buddy_window.isVisible()
+            self._cleanup_interaction_ui()
+            self.animation_controller.shutdown()
+            if self.tray_controller is not None:
+                self.tray_controller.cleanup()
+            if self.notification_manager is not None:
+                self.notification_manager.sound_player.stop()
+            if self.single_instance_guard is not None:
+                self.single_instance_guard.stop()
+            if self.onboarding_window is not None and self.onboarding_window.isVisible():
+                self.onboarding_window.close()
+            if self.main_window is not None:
+                self.main_window.close()
+            self.qt_app.setQuitOnLastWindowClosed(True)
+            self.buddy_window.force_close()
+            if was_hidden or self._tray_managed:
+                self.qt_app.quit()
+        finally:
+            self._shutting_down = False
+
     def close_buddy(self) -> None:
-        """Persist position, shut down animations, and close the floating buddy gracefully."""
-        self.persist_buddy_position()
-        was_hidden = not self.buddy_window.isVisible()
-        self._cleanup_interaction_ui()
-        self.animation_controller.shutdown()
-        self.buddy_window.close()
-        if was_hidden:
-            self.qt_app.quit()
+        """Persist position, shut down timers/tray/windows, and close gracefully."""
+        self.exit_application()
 
 
 def _get_or_create_qt_application(argv: Sequence[str] | None = None) -> QApplication:
@@ -1099,9 +1427,14 @@ def initialize_application(
     characters_dir: Path | str | None = None,
     character_id: str | None = None,
     idle_seconds_provider: Callable[[], float | None] | None = None,
+    startup_manager: WindowsStartupManager | None = None,
+    system_tray_available_fn: Callable[[], bool] | None = None,
+    sound_player: SoundEffectPlayer | None = None,
 ) -> ApplicationContext:
     """Initialize configuration, logging, Qt application, character engine, and windows."""
-    resolved_data_dir = get_app_data_dir(app_data_dir)
+    cli_args = _parse_cli_args(argv)
+    effective_data_dir = app_data_dir if app_data_dir is not None else cli_args.app_data_dir
+    resolved_data_dir = get_app_data_dir(effective_data_dir)
     settings_manager = SettingsManager(app_data_dir=resolved_data_dir)
 
     # Configure logging before reading settings so malformed-config warnings are captured.
@@ -1333,6 +1666,34 @@ def initialize_application(
         screens_provider=screens_provider,
     )
 
+    startup_mgr = startup_manager or WindowsStartupManager(
+        app_data_dir=resolved_data_dir,
+        app_logger=app_logger,
+    )
+    tray_controller = BuddyTrayController(
+        buddy_display_name=profile.character_display_name,
+        system_tray_available_fn=system_tray_available_fn,
+        app_logger=app_logger,
+    )
+    tray_controller.update_state(
+        buddy_visible=False,
+        activity_paused=False,
+        busy_active=busy_active,
+        display_name=profile.character_display_name,
+        avatar_pixmap=animation_controller.current_pixmap(),
+    )
+    notification_manager = DesktopNotificationManager(
+        tray_provider=lambda: tray_controller,
+        sound_player=sound_player
+        or SoundEffectPlayer(cache_dir=resolved_data_dir / "cache", app_logger=app_logger),
+        app_logger=app_logger,
+    )
+    notification_manager.update_policy(
+        utility_settings=utility_settings,
+        windows_notifications_enabled=bool(settings.get("windows_notifications_enabled", True)),
+        busy_mode_active=busy_active,
+    )
+
     context = ApplicationContext(
         qt_app=qt_app,
         settings_manager=settings_manager,
@@ -1357,6 +1718,12 @@ def initialize_application(
         character_registry=character_registry,
         character_library=character_library,
         chat_window=chat_window,
+        startup_manager=startup_mgr,
+        tray_controller=tray_controller,
+        notification_manager=notification_manager,
+    )
+    context.last_startup_result = startup_mgr.synchronize_on_launch(
+        bool(settings.get("start_with_windows", False))
     )
 
     settings_window = BuddySettingsWindow(context)
@@ -1368,8 +1735,16 @@ def initialize_application(
     buddy_window.clicked.connect(lambda _pt: context.open_interaction_menu())
     buddy_window.drag_state_changed.connect(context._on_drag_state_changed)
     buddy_window.moved.connect(lambda _x, _y: context._reposition_active_popups())
-    buddy_window.closed.connect(context._cleanup_interaction_ui)
-    buddy_window.closed.connect(lambda: context.persist_buddy_position())
+    buddy_window.close_to_tray_requested.connect(context._on_buddy_close_to_tray_requested)
+    buddy_window.closed.connect(context._on_buddy_window_closed)
+
+    tray_controller.show_requested.connect(context.activate_from_tray)
+    tray_controller.hide_requested.connect(context.hide_buddy)
+    tray_controller.utilities_requested.connect(lambda: context.activate_and_open_utilities("timer"))
+    tray_controller.settings_requested.connect(lambda: context.open_settings_dialog("general"))
+    tray_controller.toggle_activity_paused_requested.connect(context.toggle_companion_paused)
+    tray_controller.exit_requested.connect(context.exit_application)
+    tray_controller.message_clicked.connect(context.on_tray_notification_clicked)
 
     interaction_menu.interaction_requested.connect(context.trigger_user_interaction)
     interaction_menu.utility_requested.connect(context.open_utility_panel)
@@ -1417,13 +1792,17 @@ def initialize_application(
 
     utility_timer.state_changed.connect(context._on_utility_timer_state_changed)
     utility_timer.completed.connect(
-        lambda _label: context.trigger_utility_reaction(
-            InteractionCategory.UTILITY_TIMER_DONE, force=True
+        lambda label: context.trigger_utility_reaction(
+            InteractionCategory.UTILITY_TIMER_DONE,
+            topic_tag=label,
+            force=True,
         )
     )
     alarm_scheduler.alarm_triggered.connect(
-        lambda _entry: context.trigger_utility_reaction(
-            InteractionCategory.UTILITY_ALARM_DONE, force=True
+        lambda entry: context.trigger_utility_reaction(
+            InteractionCategory.UTILITY_ALARM_DONE,
+            topic_tag=getattr(entry, "label", ""),
+            force=True,
         )
     )
     focus_manager.focus_started.connect(
@@ -1481,25 +1860,44 @@ def run_application(
     screens_provider: Callable[[], Sequence[ScreenBounds]] | None = None,
     characters_dir: Path | str | None = None,
     character_id: str | None = None,
+    single_instance: bool = True,
+    system_tray_available_fn: Callable[[], bool] | None = None,
 ) -> int:
-    """Initialize Desktop Buddy, show the floating buddy, and start the Qt loop."""
+    """Initialize Desktop Buddy, enforce single-instance, attach System Tray, and start Qt loop."""
+    cli_args = _parse_cli_args(argv)
+    effective_data_dir = app_data_dir if app_data_dir is not None else cli_args.app_data_dir
+    resolved_data_dir = get_app_data_dir(effective_data_dir)
+
     context: ApplicationContext | None = None
+    instance_guard: SingleInstanceGuard | None = None
     exit_code = 1
 
     try:
+        _get_or_create_qt_application(argv)
+        if single_instance:
+            instance_guard = SingleInstanceGuard(resolved_data_dir)
+            if not instance_guard.acquire():
+                return 0
+
         context = initialize_application(
             argv=argv,
-            app_data_dir=app_data_dir,
+            app_data_dir=resolved_data_dir,
             enable_console_logging=enable_console_logging,
             screens_provider=screens_provider,
             characters_dir=characters_dir,
             character_id=character_id,
+            system_tray_available_fn=system_tray_available_fn,
         )
-        if context.settings.get("buddy_visible") is False:
+        if instance_guard is not None:
+            context.single_instance_guard = instance_guard
+            instance_guard.activation_requested.connect(lambda _cmd: context.activate_from_tray())
+
+        if not cli_args.hidden and context.settings.get("buddy_visible") is False:
             context.logger.info(
                 "Buddy visibility was false in saved settings; showing buddy window on startup."
             )
             context.persist_setting("buddy_visible", True)
+
         if context.needs_onboarding():
             onboarding_window = context.create_onboarding_window()
             context.logger.info("First-launch onboarding started.")
@@ -1507,8 +1905,13 @@ def run_application(
             onboarding_window.raise_()
             onboarding_window.activateWindow()
         else:
-            context.show_buddy()
-            context.trigger_startup_greeting()
+            tray_active = context._start_tray_if_configured()
+            if cli_args.hidden and tray_active:
+                context.hide_buddy(persist=False)
+                context.logger.info("Started Desktop Buddy minimized to System Tray.")
+            else:
+                context.show_buddy()
+                context.trigger_startup_greeting()
         exit_code = int(context.qt_app.exec())
         return exit_code
     except Exception as exc:
@@ -1521,13 +1924,23 @@ def run_application(
         print(f"Error: {APP_NAME} failed to start ({type(exc).__name__}: {exc})", file=sys.stderr)
         return 1
     finally:
+        if instance_guard is not None and (context is None or context.single_instance_guard is not instance_guard):
+            instance_guard.stop()
         if context is not None:
+            context._shutting_down = True
             context._cleanup_interaction_ui()
             context.animation_controller.shutdown()
+            if context.tray_controller is not None:
+                context.tray_controller.cleanup()
+            if context.single_instance_guard is not None:
+                context.single_instance_guard.stop()
             if context.onboarding_window is not None and context.onboarding_window.isVisible():
                 context.onboarding_window.close()
+            if context.main_window is not None:
+                context.main_window.close()
+            context.qt_app.setQuitOnLastWindowClosed(True)
             if context.buddy_window.isVisible():
-                context.buddy_window.close()
+                context.buddy_window.force_close()
             else:
                 context.persist_buddy_position()
             log_shutdown(exit_code=exit_code, app_logger=context.logger)

@@ -49,6 +49,7 @@ class BuddyWindow(QWidget):
     clicked = Signal(object)
     drag_state_changed = Signal(bool)
     moved = Signal(int, int)
+    close_to_tray_requested = Signal()
     closed = Signal()
 
     def __init__(
@@ -61,6 +62,8 @@ class BuddyWindow(QWidget):
     ) -> None:
         super().__init__(parent)
         self._always_on_top = bool(always_on_top)
+        self._close_to_tray = False
+        self._force_closing = False
         self._screens_provider = screens_provider or get_qt_screen_bounds
         self._animation_controller: AnimationController | None = None
 
@@ -285,9 +288,25 @@ class BuddyWindow(QWidget):
         super().hideEvent(event)
         self.visibility_changed.emit(False)
 
+    def set_close_to_tray(self, enabled: bool) -> None:
+        """Configure whether window-close events minimize to tray instead of exiting."""
+        self._close_to_tray = bool(enabled)
+
+    def force_close(self) -> bool:
+        """Bypass close-to-tray behavior during explicit full application shutdown."""
+        self._force_closing = True
+        try:
+            return self.close()
+        finally:
+            self._force_closing = False
+
     def closeEvent(self, event: QCloseEvent) -> None:
-        """Clean up drag state and notify listeners when closing gracefully."""
+        """Hide to tray when configured, or clean up drag/animation state on real close."""
         self._reset_drag_state()
+        if self._close_to_tray and not self._force_closing:
+            event.ignore()
+            self.close_to_tray_requested.emit()
+            return
         self.surface.clear_feedback()
         if self._animation_controller is not None:
             self._animation_controller.shutdown()

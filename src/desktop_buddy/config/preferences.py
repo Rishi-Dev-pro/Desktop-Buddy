@@ -52,6 +52,7 @@ SECTION_DEFAULT_KEYS: dict[str, tuple[str, ...]] = {
         "character_display_name",
         "start_with_windows",
         "always_on_top",
+        "close_to_tray_on_close",
         "startup_greeting_enabled",
     ),
     "appearance": (
@@ -102,6 +103,7 @@ SECTION_DEFAULT_KEYS: dict[str, tuple[str, ...]] = {
         "break_reminder_enabled",
         "utility_timer_notifications_enabled",
         "utility_focus_notifications_enabled",
+        "windows_notifications_enabled",
     ),
     "privacy": (
         "activity_awareness_enabled",
@@ -122,6 +124,7 @@ class GeneralPreferences:
     start_with_windows: bool
     always_on_top: bool
     startup_greeting_enabled: bool
+    close_to_tray_on_close: bool = False
 
 
 @dataclass(frozen=True)
@@ -307,9 +310,11 @@ def validate_settings_dict(
 
     bool_keys = (
         "always_on_top",
+        "close_to_tray_on_close",
         "buddy_visible",
         "onboarding_completed",
         "start_with_windows",
+        "windows_notifications_enabled",
         "reduced_visual_effects",
         "speech_bubbles_enabled",
         "proactive_interactions_enabled",
@@ -472,6 +477,7 @@ def parse_general_preferences(settings: Mapping[str, Any]) -> GeneralPreferences
         start_with_windows=data["start_with_windows"],
         always_on_top=data["always_on_top"],
         startup_greeting_enabled=data["startup_greeting_enabled"],
+        close_to_tray_on_close=data["close_to_tray_on_close"],
     )
 
 
