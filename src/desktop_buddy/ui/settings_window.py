@@ -65,6 +65,20 @@ SETTINGS_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("about", "About", "Version info, runtime details, and phase notes."),
 )
 
+DEVELOPER_NAME = "Rishi Kumar Shaw"
+DEVELOPER_ROLE = "Creator & Developer of Desktop Buddy"
+DEVELOPER_EMAIL = "rishishaw23022006@gmail.com"
+DEVELOPER_LINKEDIN_URL = "https://www.linkedin.com/in/rishi-shaw-389800389/"
+DEVELOPER_INSTAGRAM_URL = "https://www.instagram.com/stf.rishi_/"
+
+# (row label, link text, target URL). Email is displayed verbatim so the
+# address can be read or copied without opening a mail client.
+DEVELOPER_CONTACTS: tuple[tuple[str, str, str], ...] = (
+    ("Email", DEVELOPER_EMAIL, f"mailto:{DEVELOPER_EMAIL}"),
+    ("LinkedIn", "in/rishi-shaw-389800389", DEVELOPER_LINKEDIN_URL),
+    ("Instagram", "@stf.rishi_", DEVELOPER_INSTAGRAM_URL),
+)
+
 _SETTINGS_QSS = """
 QWidget#settingsWindowRoot {
     background-color: #FFF9F2;
@@ -116,6 +130,11 @@ QLabel#sectionHeading {
     font-size: 12px;
     font-weight: 700;
     color: #3D2B1F;
+}
+QLabel#developerName {
+    font-size: 15px;
+    font-weight: 700;
+    color: #2D2118;
 }
 QLabel#statusSavedPill {
     background-color: #ECFDF5;
@@ -1133,8 +1152,56 @@ class BuddySettingsWindow(QWidget):
         self.about_summary_label.setWordWrap(True)
         box.addWidget(self.about_summary_label)
         layout.addWidget(card)
+
+        dev_card, dev_box = self._make_card("Developer", page)
+        self.developer_name_label = QLabel(DEVELOPER_NAME, dev_card)
+        self.developer_name_label.setObjectName("developerName")
+        dev_box.addWidget(self.developer_name_label)
+
+        self.developer_role_label = QLabel(DEVELOPER_ROLE, dev_card)
+        self.developer_role_label.setObjectName("mutedHint")
+        self.developer_role_label.setWordWrap(True)
+        dev_box.addWidget(self.developer_role_label)
+
+        self.developer_links: dict[str, str] = {}
+        self.developer_link_buttons: dict[str, QPushButton] = {}
+        dev_form = QFormLayout()
+        dev_form.setSpacing(6)
+        for label, text, url in DEVELOPER_CONTACTS:
+            link_btn = QPushButton(text, dev_card)
+            link_btn.setObjectName(f"developerLink{label}")
+            link_btn.setProperty("role", "secondaryBtn")
+            link_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            link_btn.setToolTip(url)
+            link_btn.setAccessibleName(f"{label}: {text}")
+            link_btn.clicked.connect(
+                lambda _checked=False, target=url: self.open_external_link(target)
+            )
+            dev_form.addRow(f"{label}:", link_btn)
+            self.developer_links[label] = url
+            self.developer_link_buttons[label] = link_btn
+        dev_box.addLayout(dev_form)
+
+        dev_note = QLabel(
+            "Questions, ideas, or a bug to report? Use any link above — it opens in your own mail client or browser.",
+            dev_card,
+        )
+        dev_note.setObjectName("mutedHint")
+        dev_note.setWordWrap(True)
+        dev_box.addWidget(dev_note)
+        layout.addWidget(dev_card)
         layout.addStretch(1)
         return page
+
+    def open_external_link(self, url: str) -> bool:
+        """Open a developer contact link with the operating system's handler."""
+        try:
+            opened = bool(QDesktopServices.openUrl(QUrl(url)))
+        except Exception:  # pragma: no cover - defensive around shell hand-off
+            opened = False
+        if not opened:
+            self._set_status_message("Could not open link", error=True)
+        return opened
 
     # ------------------------------------------------------------------ Navigation & Sync
     def open_tab(self, tab_key: str = "general") -> None:
