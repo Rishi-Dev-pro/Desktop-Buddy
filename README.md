@@ -136,3 +136,19 @@ Click your buddy and select **Settings...** to open the 7-section settings windo
 - **Distinct Reactions & Effects:** Selecting **Hello**, **Pet**, **Play**, **Hug**, or **Quick topics...** triggers character-tailored animation states and lightweight floating particles (`warm_wave`, `blush_pet`, `playful_hop`, `warm_hug`) while keeping core animations responsive.
 - **Privacy-Safe Typing Mirror:** Windows Raw Input header-only inspection (`RID_HEADER`, `dwType == RIM_TYPEKEYBOARD`, zero key codes/characters/mouse triggers) paired with real-time cadence filtering transitions all 5 buddies synchronously during sustained typing (`cutie gadhi -> typing` native; `Mochi -> thinking`; `Byte -> watching`; `Bubbles -> thinking`; `Boo -> listening` + keystroke sparkle pulse) without reacting to mouse clicks or single taps, and stops within ~0.8 s when typing ends (Chat input uses Qt `textEdited`).
 - **Mood Lifecycle & Two-Way Chat:** Companions express 10 dynamic moods (`happy`, `excited`, `curious`, `calm`, `shy`, `sleepy`, `bored`, `sad`, `playful`, `frustrated`). Click **Chat with `<name>`** for an offline two-way conversation window with mood badge, starter chips, gentle 3-stage unanswered progression (quietly suppressed during Sleep/Focus/DND/Quiet hours), and an **"I'm busy right now"** drawer (`5`, `10`, `15`, `30`, `60` min, or `Until I turn it off`) that pauses interruptions and clears smoothly without message backlogs.
+
+## Releasing a Windows Build
+
+Packaging is scripted end to end. With `.venv` active and Inno Setup 6 or 7 installed:
+
+```powershell
+python scripts\publish_release.py --site ..\Desktop-Buddy-Website
+```
+
+That builds `dist\onedir\Desktop Buddy\`, compiles
+`dist\installer\DesktopBuddy-Setup-<version>-win64.exe`, writes its SHA-256 and a
+`release.manifest.json`, and copies the installer plus manifest into the website
+repository, where the deploy serves them. See
+[docs/RELEASING.md](docs/RELEASING.md) for the full workflow (version bump, tag
+releases) and [docs/PACKAGING_AND_RELEASE.md](docs/PACKAGING_AND_RELEASE.md) for
+packaging internals.

@@ -63,3 +63,22 @@ From an activated `.venv` with `[build]` installed (`python -m pip install -e ".
 - [ ] Smoke-test the built `Desktop Buddy.exe` from an external folder with stripped `PATH` (`VIRTUAL_ENV`/`.venv` absent) and isolated `LOCALAPPDATA`.
 - [x] Compile `packaging/desktop_buddy.iss` via Inno Setup 6/7 (`ISCC.exe`) and verify install, upgrade, Start Menu shortcut (`com.desktopbuddy.desktop`), `--autostart`, and non-destructive uninstall on this host (a clean Windows VM check is still recommended before public release).
 - [ ] Sign executables & installer externally using CI/organization key vault before public release.
+
+---
+
+## 6. Release Publication
+
+`scripts/publish_release.py` wraps the steps above into one audited command: it
+re-checks version consistency, builds the one-folder bundle and installer,
+computes the SHA-256, writes `dist\release\` (installer + `SHA256SUMS.txt` +
+`release.manifest.json`), and with `--site` copies the installer and manifest
+into the website repository that serves the download.
+
+```powershell
+python scripts\publish_release.py --site ..\Desktop-Buddy-Website
+python scripts\publish_release.py --check          # metadata only, no rebuild
+python scripts\publish_release.py --print-gh-command --repository owner/name
+```
+
+See [RELEASING.md](RELEASING.md) for flags, the version bump checklist and the
+tag-driven GitHub Actions workflow (`.github/workflows/release.yml`).
