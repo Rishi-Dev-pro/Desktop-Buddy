@@ -38,7 +38,7 @@ def test_application_metadata_constants() -> None:
     """Centralized application metadata constants should be consistent."""
     assert APP_NAME == "Desktop Buddy"
     assert PACKAGE_APP_NAME == APP_NAME
-    assert APP_VERSION == "0.1.2"
+    assert APP_VERSION == "0.1.3"
     assert __version__ == APP_VERSION
     assert APP_IDENTIFIER == "com.desktopbuddy.desktop"
     assert PRIMARY_PLATFORM == "Windows"

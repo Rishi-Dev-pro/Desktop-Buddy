@@ -301,14 +301,14 @@ class DesktopNotificationManager(QObject):
             return (False, False, "desktop_alerts_disabled")
         return (False, False, "tray_unavailable" if allow_desktop_banner else "sound_disabled")
 
-    @staticmethod
-    def capability_note() -> str:
+    def capability_note(self) -> str:
         """Describe honest OS notification mechanism and Phase 11 Toast identity boundary."""
         if sys.platform != "win32":
             return "Desktop notifications follow Qt System Tray behavior on supported desktops."
         # Qt's tray-availability statics can abort the interpreter when no real
         # desktop session / notification area exists (notably headless CI using
-        # the offscreen platform), so never call them in that environment.
+        # the offscreen platform), so never call them unless a tray host has
+        # actually been activated for this application instance.
         app = QApplication.instance()
         platform_name = ""
         if app is not None:
@@ -316,15 +316,24 @@ class DesktopNotificationManager(QObject):
                 platform_name = str(app.platformName())
             except RuntimeError:
                 platform_name = ""
-        if app is None or platform_name == "offscreen":
+        if app is None or platform_name in {"offscreen", "minimal", "minimalegl"}:
             return "Windows System Tray notifications are currently unavailable in this session."
-        try:
-            if not QSystemTrayIcon.isSystemTrayAvailable():
+        tray = None
+        tray_provider = getattr(self, "_tray_provider", None)
+        if callable(tray_provider):
+            try:
+                tray = tray_provider()
+            except (OSError, RuntimeError, AttributeError):
+                tray = None
+        if tray is None or not getattr(tray, "is_active", False):
+            return "Windows System Tray notifications are currently unavailable in this session."
+        supports_messages = getattr(tray, "supportsMessages", None)
+        if callable(supports_messages):
+            try:
+                if not bool(supports_messages()):
+                    return "System Tray icon is active, but OS balloon/toast messages are unavailable here."
+            except (OSError, RuntimeError, AttributeError):
                 return "Windows System Tray notifications are currently unavailable in this session."
-            if not QSystemTrayIcon.supportsMessages():
-                return "System Tray icon is active, but OS balloon/toast messages are unavailable here."
-        except (OSError, RuntimeError):
-            return "Windows System Tray notifications are currently unavailable in this session."
         return (
             "Uses native Windows System Tray notifications (compatible without admin rights). "
             "Branded Start-Menu AppUserModelID Toast templates will finish in Phase 11 installer packaging."

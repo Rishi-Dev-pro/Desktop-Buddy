@@ -65,7 +65,7 @@ def _default_tray_host_available() -> bool:
         platform_name = str(app.platformName())
     except RuntimeError:
         return False
-    if platform_name == "offscreen":
+    if platform_name in {"offscreen", "minimal", "minimalegl"}:
         return False
     try:
         return bool(QSystemTrayIcon.isSystemTrayAvailable())
@@ -123,6 +123,18 @@ class BuddyTrayController(QObject):
     @property
     def is_active(self) -> bool:
         return self._started and self._available and self._tray is not None
+
+    def supportsMessages(self) -> bool:
+        """Return whether the active tray host supports balloon/toast messages."""
+        if not self.is_active or self._tray is None:
+            return False
+        supports_msgs = getattr(self._tray, "supportsMessages", None)
+        if callable(supports_msgs):
+            try:
+                return bool(supports_msgs())
+            except (OSError, RuntimeError, AttributeError):
+                return False
+        return True
 
     @property
     def menu(self) -> QMenu | None:

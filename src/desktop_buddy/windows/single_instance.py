@@ -110,6 +110,10 @@ class SingleInstanceGuard(QObject):
         """Release local IPC server and drop client sockets cleanly on shutdown."""
         for client in list(self._clients):
             try:
+                client.disconnected.disconnect()
+            except (RuntimeError, TypeError):
+                pass
+            try:
                 client.close()
                 client.deleteLater()
             except RuntimeError:

@@ -1400,10 +1400,10 @@ class BuddySettingsWindow(QWidget):
 
     def _on_open_library_clicked(self) -> None:
         self.open_library_requested.emit()
+        self._context.open_character_library()
 
     def _quit_application(self) -> None:
         self._context.exit_application()
-        self._context.open_character_library()
 
     def _apply_general_names(self) -> None:
         if self._syncing:

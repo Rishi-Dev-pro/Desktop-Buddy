@@ -826,3 +826,39 @@ def test_tray_start_retries_until_host_becomes_available(tmp_path: Path) -> None
     finally:
         context.exit_application()
         shutdown_logging()
+
+
+def test_notification_capability_note_avoids_qt_statics_and_reflects_tray_state(monkeypatch) -> None:
+    """capability_note inspects active tray provider safely across desktop and offscreen platforms."""
+    app = QApplication.instance() or QApplication(["desktop-buddy"])
+    tray_state = {"is_active": False, "supports": True}
+
+    class StubTray:
+        @property
+        def is_active(self) -> bool:
+            return tray_state["is_active"]
+
+        def supportsMessages(self) -> bool:
+            return tray_state["supports"]
+
+    mgr = DesktopNotificationManager(
+        tray_provider=lambda: StubTray(),
+        sound_player=SoundEffectPlayer(backend=FakeSoundBackend()),
+    )
+
+    monkeypatch.setattr("desktop_buddy.windows.notifications.sys.platform", "linux")
+    assert "qt system tray" in mgr.capability_note().lower()
+
+    monkeypatch.setattr("desktop_buddy.windows.notifications.sys.platform", "win32")
+    monkeypatch.setattr(app, "platformName", lambda: "offscreen")
+    assert "unavailable" in mgr.capability_note().lower()
+
+    monkeypatch.setattr(app, "platformName", lambda: "windows")
+    assert "unavailable" in mgr.capability_note().lower()
+
+    tray_state["is_active"] = True
+    tray_state["supports"] = False
+    assert "balloon/toast messages are unavailable" in mgr.capability_note().lower()
+
+    tray_state["supports"] = True
+    assert "native windows system tray notifications" in mgr.capability_note().lower()

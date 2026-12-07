@@ -4,7 +4,7 @@
 ;   ISCC.exe /DSourceDir="..\dist\onedir\Desktop Buddy" /DOutputDir="..\dist\installer" packaging\desktop_buddy.iss
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.2"
+  #define MyAppVersion "0.1.3"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\dist\onedir\Desktop Buddy"
