@@ -1,0 +1,89 @@
+name: Windows CI
+
+# Non-publishing regression suite run on master pushes, pull requests, and manual
+# dispatch. Never builds installers, creates tags, or publishes GitHub Releases.
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  QT_QPA_PLATFORM: offscreen
+  PYTHONFAULTHANDLER: "1"
+
+jobs:
+  regression-suite:
+    name: Windows regression suite
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install project and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,build]"
+
+      - name: Record Windows CI Qt and audio diagnostics
+        shell: pwsh
+        run: |
+          python -c @'
+          import os, platform, sys, PySide6
+          from PySide6.QtCore import QLibraryInfo, qVersion
+          from PySide6.QtWidgets import QApplication
+          app = QApplication(['desktop-buddy'])
+          lines = [
+              '### Windows CI Environment',
+              f'- Python: `{sys.version.split()[0]}`',
+              f'- OS: `{platform.platform()}`',
+              f'- PySide6 / Qt: `{PySide6.__version__}` / `{qVersion()}`',
+              f'- `QT_QPA_PLATFORM`: `{os.environ.get("QT_QPA_PLATFORM")}` -> `platformName={app.platformName()}`',
+              f'- Screens: `{[(s.name(), s.geometry().getRect()) for s in app.screens()]}`',
+              f'- Plugins path: `{QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath)}`',
+          ]
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as f:
+                  f.write('\n'.join(lines) + '\n\n')
+          print('\n'.join(lines))
+          '@
+
+      - name: Run full pytest suite with faulthandler
+        shell: pwsh
+        run: |
+          python -X faulthandler -m pytest -v --tb=short 2>&1 | Tee-Object -FilePath pytest-ci.log
+          $rc = $LASTEXITCODE
+          $summary = $env:GITHUB_STEP_SUMMARY
+          if ($summary -and (Test-Path pytest-ci.log)) {
+            $tail = Get-Content pytest-ci.log -Tail 80
+            Add-Content -Path $summary -Value "### Pytest tail (exit=$rc)"
+            Add-Content -Path $summary -Value '```text'
+            Add-Content -Path $summary -Value ($tail -join "`n")
+            Add-Content -Path $summary -Value '```'
+          }
+          exit $rc
+
+      - name: Upload pytest diagnostic log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-ci-pytest-log
+          path: pytest-ci.log
+          if-no-files-found: ignore
+          retention-days: 14

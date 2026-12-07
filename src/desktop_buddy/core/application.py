@@ -261,7 +261,7 @@ class ApplicationContext:
 
     def _schedule_tray_retry(self) -> None:
         """Retry tray creation so a momentarily unavailable tray host cannot hide Exit forever."""
-        if self._exit_completed or self._tray_retry_timer is not None:
+        if self._exit_completed or self._shutting_down or self._tray_retry_timer is not None:
             return
         if self._tray_retry_attempts >= _TRAY_RETRY_LIMIT:
             self.logger.warning(
@@ -277,8 +277,12 @@ class ApplicationContext:
 
     def _retry_tray_start(self) -> None:
         """Attempt tray creation again once the Windows notification area exists."""
+        timer = self._tray_retry_timer
         self._tray_retry_timer = None
-        if self._exit_completed or self.tray_controller is None:
+        if timer is not None:
+            timer.setParent(None)
+            timer.deleteLater()
+        if self._exit_completed or self._shutting_down or self.tray_controller is None:
             return
         self._tray_retry_attempts += 1
         if self.tray_controller.start():
@@ -291,10 +295,12 @@ class ApplicationContext:
 
     def _stop_tray_retry(self) -> None:
         """Cancel any pending tray retry timer during shutdown or successful startup."""
-        if self._tray_retry_timer is not None:
-            self._tray_retry_timer.stop()
-            self._tray_retry_timer.deleteLater()
+        timer = self._tray_retry_timer
+        if timer is not None:
             self._tray_retry_timer = None
+            timer.stop()
+            timer.setParent(None)
+            timer.deleteLater()
 
     def _refresh_close_to_tray_policy(self) -> None:
         allow_hide = bool(self.settings.get("close_to_tray_on_close", False)) and bool(
@@ -1995,10 +2001,14 @@ def run_application(
             instance_guard.stop()
         if context is not None:
             context._shutting_down = True
+            context._exit_completed = True
+            context._stop_tray_retry()
             context._cleanup_interaction_ui()
             context.animation_controller.shutdown()
             if context.tray_controller is not None:
                 context.tray_controller.cleanup()
+            if context.notification_manager is not None:
+                context.notification_manager.sound_player.stop()
             if context.single_instance_guard is not None:
                 context.single_instance_guard.stop()
             if context.onboarding_window is not None and context.onboarding_window.isVisible():
@@ -2010,5 +2020,6 @@ def run_application(
                 context.buddy_window.force_close()
             else:
                 context.persist_buddy_position()
+            context._shutting_down = False
             log_shutdown(exit_code=exit_code, app_logger=context.logger)
         shutdown_logging()

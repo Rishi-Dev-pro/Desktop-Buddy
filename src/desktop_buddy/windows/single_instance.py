@@ -6,7 +6,7 @@ import hashlib
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QCoreApplication, QObject, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 logger = logging.getLogger("desktop_buddy.windows.single_instance")
@@ -22,6 +22,28 @@ def build_instance_server_name(app_data_dir: Path | str) -> str:
         resolved = str(app_data_dir).replace("/", "\\").lower()
     digest = hashlib.sha256(resolved.encode("utf-8")).hexdigest()[:12]
     return f"DesktopBuddy_{digest}"
+
+
+def _retire_socket(sock: QLocalSocket) -> None:
+    """Block further signal emissions, close pipe cleanly, and hand DeferredDelete to app."""
+    try:
+        sock.blockSignals(True)
+    except RuntimeError:
+        pass
+    try:
+        sock.close()
+    except RuntimeError:
+        pass
+    app = QCoreApplication.instance()
+    if app is not None:
+        try:
+            sock.setParent(app)
+        except RuntimeError:
+            pass
+    try:
+        sock.deleteLater()
+    except RuntimeError:
+        pass
 
 
 class SingleInstanceGuard(QObject):
@@ -74,8 +96,7 @@ class SingleInstanceGuard(QObject):
             self._logger.debug("Single-instance probe failed (%s).", type(exc).__name__)
             return False
         finally:
-            probe.close()
-            probe.deleteLater()
+            _retire_socket(probe)
 
     def acquire(self, *, command_on_existing: str = ACTIVATION_SHOW_COMMAND) -> bool:
         """Acquire primary instance lock, or signal running instance and return False."""
@@ -108,24 +129,26 @@ class SingleInstanceGuard(QObject):
 
     def stop(self) -> None:
         """Release local IPC server and drop client sockets cleanly on shutdown."""
+        app = QCoreApplication.instance()
         for client in list(self._clients):
-            try:
-                client.disconnected.disconnect()
-            except (RuntimeError, TypeError):
-                pass
-            try:
-                client.close()
-                client.deleteLater()
-            except RuntimeError:
-                pass
+            _retire_socket(client)
         self._clients.clear()
 
         if self._server is not None:
             try:
+                self._server.blockSignals(True)
+            except RuntimeError:
+                pass
+            try:
                 self._server.close()
             except RuntimeError:
                 pass
-            self._server.deleteLater()
+            try:
+                if app is not None:
+                    self._server.setParent(app)
+                self._server.deleteLater()
+            except RuntimeError:
+                pass
             self._server = None
             QLocalServer.removeServer(self._server_name)
             self._logger.info("Released single-instance IPC server (%s).", self._server_name)
@@ -158,7 +181,4 @@ class SingleInstanceGuard(QObject):
 
     def _cleanup_client(self, client: QLocalSocket) -> None:
         self._clients.discard(client)
-        try:
-            client.deleteLater()
-        except RuntimeError:
-            pass
+        _retire_socket(client)

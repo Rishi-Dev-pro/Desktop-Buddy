@@ -862,3 +862,59 @@ def test_notification_capability_note_avoids_qt_statics_and_reflects_tray_state(
 
     tray_state["supports"] = True
     assert "native windows system tray notifications" in mgr.capability_note().lower()
+
+
+def test_run_application_stops_tray_retry_timer_on_exit_without_leaking(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """run_application cleans up _tray_retry_timer so no background retry timer outlives exit."""
+    from PySide6.QtCore import QTimer
+
+    _setup_user(tmp_path)
+    app = QApplication.instance() or QApplication(["desktop-buddy"])
+    before_timers = {id(t) for t in app.findChildren(QTimer) if t.isActive()}
+
+    monkeypatch.setattr(QApplication, "exec", lambda _self: 0)
+    exit_code = run_application(
+        argv=["desktop-buddy"],
+        app_data_dir=tmp_path,
+        screens_provider=_screens,
+        single_instance=False,
+        system_tray_available_fn=lambda: False,
+    )
+    QApplication.processEvents()
+    after_timers = [t for t in app.findChildren(QTimer) if t.isActive() and id(t) not in before_timers]
+    assert exit_code == 0
+    assert after_timers == []
+
+
+def test_single_instance_guard_destruction_before_process_events_is_safe(tmp_path: Path) -> None:
+    """Collecting stopped SingleInstanceGuard wrappers before event draining never triggers UAF."""
+    import gc
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    _ = QApplication.instance() or QApplication(["desktop-buddy"])
+
+    def _run_exchange() -> list[str]:
+        primary = SingleInstanceGuard(tmp_path / "ipc")
+        secondary = SingleInstanceGuard(tmp_path / "ipc")
+        activations: list[str] = []
+        primary.activation_requested.connect(activations.append)
+        try:
+            assert primary.acquire() is True
+            assert secondary.acquire() is False
+            for _ in range(20):
+                QApplication.processEvents()
+                if activations:
+                    break
+            return activations
+        finally:
+            secondary.stop()
+            primary.stop()
+
+    assert _run_exchange() == ["SHOW"]
+    gc.collect()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    QApplication.processEvents()
