@@ -59,12 +59,12 @@ builds the installer, uploads the artefacts and attaches them to a GitHub
 Release:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
 The workflow refuses to build unless the pushed tag is exactly
-`v<APP_VERSION>`; a tag such as `v0.2.0` on a `0.1.0` tree fails the job before
+`v<APP_VERSION>`; a tag such as `v0.2.0` on a `0.1.1` tree fails the job before
 anything is built or published. Locally, `--check-tag v<version>` performs the
 same check and `--print-gh-command` writes out the equivalent `gh` invocation so
 the same release can be published by hand.

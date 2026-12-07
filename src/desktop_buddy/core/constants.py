@@ -7,7 +7,7 @@ import sys
 from typing import Any
 
 APP_NAME: str = "Desktop Buddy"
-APP_VERSION: str = "0.1.0"
+APP_VERSION: str = "0.1.1"
 APP_IDENTIFIER: str = "com.desktopbuddy.desktop"
 APP_ORG_NAME: str = "DesktopBuddy"
 APP_ORG_DOMAIN: str = "desktopbuddy.local"

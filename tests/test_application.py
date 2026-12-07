@@ -8,7 +8,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QRect, QTimer, Qt
+from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtWidgets import QApplication
 
 from desktop_buddy import APP_NAME as PACKAGE_APP_NAME
@@ -38,7 +38,7 @@ def test_application_metadata_constants() -> None:
     """Centralized application metadata constants should be consistent."""
     assert APP_NAME == "Desktop Buddy"
     assert PACKAGE_APP_NAME == APP_NAME
-    assert APP_VERSION == "0.1.0"
+    assert APP_VERSION == "0.1.1"
     assert __version__ == APP_VERSION
     assert APP_IDENTIFIER == "com.desktopbuddy.desktop"
     assert PRIMARY_PLATFORM == "Windows"
@@ -530,7 +530,7 @@ def test_closing_onboarding_in_run_application_exits_cleanly_without_completing(
         "        if isinstance(w, OnboardingWindow) and w.isVisible():\n"
         "            w.close()\n"
         "QTimer.singleShot(30, close_active)\n"
-        f"raise SystemExit(run_application(argv=['desktop-buddy'], app_data_dir=Path({repr(str(tmp_path))})))"
+        f"raise SystemExit(run_application(argv=['desktop-buddy'], app_data_dir=Path({str(tmp_path)!r})))"
     )
     completed = subprocess.run(
         [sys.executable, "-c", script],

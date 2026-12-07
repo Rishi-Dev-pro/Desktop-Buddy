@@ -32,7 +32,7 @@ def _load_release_module():
 
 release_mod = _load_release_module()
 
-DEFAULT_NAME = "DesktopBuddy-Setup-0.1.0-win64.exe"
+DEFAULT_NAME = "DesktopBuddy-Setup-0.1.1-win64.exe"
 
 
 def _fake_installer(
@@ -58,7 +58,7 @@ def _make_site(tmp_path: Path, *, exe: bytes | None = b"MZ") -> Path:
 
 
 def test_read_source_version_is_exact_semver() -> None:
-    assert release_mod.read_source_version() == "0.1.0"
+    assert release_mod.read_source_version() == "0.1.1"
 
 
 @pytest.mark.parametrize(
@@ -80,7 +80,7 @@ def test_validate_version_rejects_non_exact_versions(bad: str) -> None:
 
 
 def test_check_version_consistency_passes_for_the_real_tree() -> None:
-    assert release_mod.check_version_consistency("0.1.0") == []
+    assert release_mod.check_version_consistency("0.1.1") == []
 
 
 def test_check_version_consistency_reports_a_mismatch() -> None:
@@ -91,9 +91,9 @@ def test_check_version_consistency_reports_a_mismatch() -> None:
 @pytest.mark.parametrize(
     ("tag", "expected"),
     [
-        ("v0.1.0", True),
-        ("v0.1.1", False),
-        ("0.1.0", False),
+        ("v0.1.1", True),
+        ("v0.1.0", False),
+        ("0.1.1", False),
         ("v0.1", False),
         ("v0.1.0-rc1", False),
         ("v0.1.0; touch /tmp/pwned", False),
@@ -102,20 +102,20 @@ def test_check_version_consistency_reports_a_mismatch() -> None:
     ],
 )
 def test_tag_matches_version_exactly(tag: str, expected: bool) -> None:
-    assert release_mod.tag_matches_version(tag, "0.1.0") is expected
+    assert release_mod.tag_matches_version(tag, "0.1.1") is expected
 
 
 def test_build_manifest_uses_the_source_version_for_the_tag(tmp_path: Path) -> None:
     installer = _fake_installer(tmp_path)
     manifest = release_mod.build_manifest(
-        version="0.1.0",
+        version="0.1.1",
         installer=installer,
         release_date="2026-12-07",
         host="static",
         repository=None,
     )
-    assert manifest["version"] == "0.1.0"
-    assert manifest["releaseTag"] == "v0.1.0"
+    assert manifest["version"] == "0.1.1"
+    assert manifest["releaseTag"] == "v0.1.1"
     assert manifest["downloadUrl"] == f"/downloads/{DEFAULT_NAME}"
     assert len(manifest["installerSha256"]) == 64
 
@@ -128,16 +128,16 @@ def test_build_manifest_uses_the_source_version_for_the_tag(tmp_path: Path) -> N
 def test_build_manifest_github_urls_are_allow_listed(tmp_path: Path) -> None:
     installer = _fake_installer(tmp_path)
     manifest = release_mod.build_manifest(
-        version="0.1.0",
+        version="0.1.1",
         installer=installer,
         release_date="2026-12-07",
         host="github",
         repository="owner/name",
     )
     assert manifest["downloadUrl"] == (
-        f"https://github.com/owner/name/releases/download/v0.1.0/{DEFAULT_NAME}"
+        f"https://github.com/owner/name/releases/download/v0.1.1/{DEFAULT_NAME}"
     )
-    assert manifest["releaseUrl"] == "https://github.com/owner/name/releases/tag/v0.1.0"
+    assert manifest["releaseUrl"] == "https://github.com/owner/name/releases/tag/v0.1.1"
 
 
 @pytest.mark.parametrize(
@@ -159,7 +159,7 @@ def test_build_manifest_rejects_invalid_repositories(
     installer = _fake_installer(tmp_path)
     with pytest.raises(release_mod.ReleaseError):
         release_mod.build_manifest(
-            version="0.1.0",
+            version="0.1.1",
             installer=installer,
             release_date="2026-12-07",
             host="github",
@@ -171,9 +171,9 @@ def test_build_manifest_rejects_invalid_repositories(
     ("url", "expected"),
     [
         (f"/downloads/{DEFAULT_NAME}", True),
-        ("https://github.com/owner/name/releases/tag/v0.1.0", True),
-        ("http://github.com/owner/name/releases/tag/v0.1.0", False),
-        ("https://evil.example/DesktopBuddy-Setup-0.1.0-win64.exe", False),
+        ("https://github.com/owner/name/releases/tag/v0.1.1", True),
+        ("http://github.com/owner/name/releases/tag/v0.1.1", False),
+        ("https://evil.example/DesktopBuddy-Setup-0.1.1-win64.exe", False),
         ("https://github.com.evil.example/owner/name", False),
         ("javascript:alert(1)", False),
         ("data:text/html,evil", False),
@@ -229,7 +229,7 @@ def test_publish_to_site_removes_stale_installers_and_rehashes(tmp_path: Path) -
 
     installer = _fake_installer(tmp_path)
     manifest = release_mod.build_manifest(
-        version="0.1.0",
+        version="0.1.1",
         installer=installer,
         release_date="2026-12-07",
         host="static",
@@ -247,7 +247,7 @@ def test_withdraw_release_deletes_the_downloadable_installer(tmp_path: Path) -> 
     site = _make_site(tmp_path)
     installer = _fake_installer(tmp_path)
     manifest = release_mod.build_manifest(
-        version="0.1.0",
+        version="0.1.1",
         installer=installer,
         release_date="2026-12-07",
         host="static",

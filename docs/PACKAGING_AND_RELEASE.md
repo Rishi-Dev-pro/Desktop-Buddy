@@ -16,9 +16,9 @@
 
 ## 2. Artifact Naming Convention & Version Metadata
 
-- **Version Source:** [constants.py](../src/desktop_buddy/core/constants.py) (`APP_VERSION = "0.1.0"`), [pyproject.toml](../pyproject.toml), [version_info.txt](../packaging/version_info.txt), and [desktop_buddy.iss](../packaging/desktop_buddy.iss).
+- **Version Source:** [constants.py](../src/desktop_buddy/core/constants.py) (`APP_VERSION = "0.1.1"`), [pyproject.toml](../pyproject.toml), [version_info.txt](../packaging/version_info.txt), and [desktop_buddy.iss](../packaging/desktop_buddy.iss).
 - **Executable:** `dist\onedir\Desktop Buddy\Desktop Buddy.exe` (and standalone `dist\onefile\Desktop Buddy.exe`).
-- **Installer:** `dist\installer\DesktopBuddy-Setup-0.1.0-win64.exe` (compiled with Inno Setup 7.1.1 on this host).
+- **Installer:** `dist\installer\DesktopBuddy-Setup-0.1.1-win64.exe` (compiled with Inno Setup 7.1.1 on this host).
 
 ---
 
@@ -49,7 +49,7 @@ From an activated `.venv` with `[build]` installed (`python -m pip install -e ".
 
 ## 4. Code Signing & Windows SmartScreen Honesty Notice
 
-- No Authenticode code-signing certificate is configured in this repository; **both `Desktop Buddy.exe` and `DesktopBuddy-Setup-0.1.0-win64.exe` are unsigned**.
+- No Authenticode code-signing certificate is configured in this repository; **both `Desktop Buddy.exe` and `DesktopBuddy-Setup-0.1.1-win64.exe` are unsigned**.
 - Windows Defender SmartScreen ("Windows protected your PC") and third-party antivirus startup shields may prompt or restrict unsigned binaries modifying `HKCU\...\Run` until the distributor signs binaries with a trusted organization or EV code-signing certificate.
 - Never commit `.pfx`, `.p12`, `.snk`, private keys, or signing passwords into the repository.
 
@@ -77,7 +77,7 @@ into the website repository that serves the download.
 ```powershell
 python scripts\publish_release.py --site ..\Desktop-Buddy-Website
 python scripts\publish_release.py --check          # metadata only, no rebuild
-python scripts\publish_release.py --check --check-tag v0.1.0   # CI tag guard
+python scripts\publish_release.py --check --check-tag v0.1.1   # CI tag guard
 python scripts\publish_release.py --withdraw --site ..\Desktop-Buddy-Website
 python scripts\publish_release.py --print-gh-command --repository owner/name
 ```
