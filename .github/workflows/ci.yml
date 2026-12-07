@@ -38,7 +38,31 @@ jobs:
       - name: Install project and test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,build]"
+          python -m pip install -e ".[dev,build]" ruff
+
+      - name: Check Python bytecode compilation (compileall)
+        run: python -m compileall -q src tests scripts
+
+      - name: Run Ruff lint checks
+        run: |
+          python -m ruff check --select E4,E7,E9,F --ignore F401,F841 src tests scripts
+          python -m ruff check --select E4,E7,E9,F,I `
+            src/desktop_buddy/core/constants.py `
+            src/desktop_buddy/core/application.py `
+            src/desktop_buddy/windows `
+            src/desktop_buddy/ui/settings_window.py `
+            src/desktop_buddy/ui/tray_icon.py `
+            scripts/publish_release.py `
+            scripts/build_windows.py `
+            tests/test_application.py `
+            tests/test_packaging_and_frozen.py `
+            tests/test_quit_experience.py `
+            tests/test_release_tooling.py `
+            tests/test_windows_integration.py
+        shell: pwsh
+
+      - name: Validate release metadata consistency
+        run: python scripts/publish_release.py --check
 
       - name: Record Windows CI Qt and audio diagnostics
         shell: pwsh

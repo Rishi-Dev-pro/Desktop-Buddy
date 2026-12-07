@@ -165,7 +165,7 @@ def test_packaging_artifacts_icons_and_inno_setup_data_preservation_invariants()
     assert "PySide6.QtWebEngineCore" in spec_text  # heavy unused Qt module excluded cleanly
 
     ver_text = (REPO_ROOT / "packaging" / "version_info.txt").read_text(encoding="utf-8")
-    assert "0.1.3.0" in ver_text
+    assert "0.1.4.0" in ver_text
     assert "Desktop Buddy.exe" in ver_text
 
     iss_text = (REPO_ROOT / "packaging" / "desktop_buddy.iss").read_text(encoding="utf-8")
