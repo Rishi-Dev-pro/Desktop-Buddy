@@ -49,6 +49,30 @@ def build_tray_icon(avatar_pixmap: QPixmap | None = None, *, size: int = 64) -> 
     return QIcon(canvas)
 
 
+def _default_tray_host_available() -> bool:
+    """Safely probe QSystemTrayIcon availability without aborting in headless CI.
+
+    Qt's tray-availability statics can crash the interpreter when there is no real
+    desktop session (e.g. the offscreen platform used in CI), so treat those
+    environments as "no tray" without calling into Qt.
+    """
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance()
+    if app is None:
+        return False
+    try:
+        platform_name = str(app.platformName())
+    except RuntimeError:
+        return False
+    if platform_name == "offscreen":
+        return False
+    try:
+        return bool(QSystemTrayIcon.isSystemTrayAvailable())
+    except (OSError, RuntimeError):
+        return False
+
+
 class BuddyTrayController(QObject):
     """Manages Qt QSystemTrayIcon, companion menu actions, and click behavior safely."""
 
@@ -72,7 +96,7 @@ class BuddyTrayController(QObject):
         super().__init__(parent)
         self._logger = app_logger or logger
         self._display_name = str(buddy_display_name).strip() or DEFAULT_BUDDY_DISPLAY_NAME
-        self._tray_available_fn = system_tray_available_fn or QSystemTrayIcon.isSystemTrayAvailable
+        self._tray_available_fn = system_tray_available_fn or _default_tray_host_available
         self._tray_factory = tray_factory or (lambda p: QSystemTrayIcon(p))
 
         self._tray: Any = None

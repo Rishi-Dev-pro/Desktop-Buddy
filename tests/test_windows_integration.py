@@ -524,11 +524,16 @@ def test_settings_and_utility_panel_sync_sound_and_windows_notifications(tmp_pat
         argv=["desktop-buddy"],
         app_data_dir=tmp_path,
         screens_provider=_screens,
+        system_tray_available_fn=lambda: False,
     )
     try:
         sw = context.settings_window
         up = context.utility_panel
         assert sw is not None and up is not None
+
+        # Headless CI must never call Qt tray-availability statics (they abort).
+        assert context.notification_manager is not None
+        assert "unavailable" in context.notification_manager.capability_note().lower()
 
         sw.select_tab("notifications")
         sw.notif_sound_cb.setChecked(True)
