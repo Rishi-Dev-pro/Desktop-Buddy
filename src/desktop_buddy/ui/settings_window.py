@@ -33,12 +33,12 @@ from PySide6.QtWidgets import (
 from desktop_buddy.config.backup import AppDataOverview, BackupError, BackupPreview
 from desktop_buddy.config.data_reset import DataResetError
 from desktop_buddy.config.preferences import (
-    MIN_ANIMATION_SPEED,
-    MIN_BUDDY_OPACITY,
-    MIN_BUDDY_SIZE_SCALE,
     MAX_ANIMATION_SPEED,
     MAX_BUDDY_OPACITY,
     MAX_BUDDY_SIZE_SCALE,
+    MIN_ANIMATION_SPEED,
+    MIN_BUDDY_OPACITY,
+    MIN_BUDDY_SIZE_SCALE,
     USER_NAME_MAX_LENGTH,
     sanitize_single_line,
 )
@@ -546,6 +546,30 @@ class BuddySettingsWindow(QWidget):
         close_note.setWordWrap(True)
         win_box.addWidget(close_note)
         layout.addWidget(win_card)
+
+        app_card, app_box = self._make_card("Application", page)
+        quit_note = QLabel(
+            "Quit Desktop Buddy closes the companion and stops background services such as timers, alarms, "
+            "focus sessions, and the system tray icon. Your settings and data remain saved.",
+            app_card,
+        )
+        quit_note.setObjectName("mutedHint")
+        quit_note.setWordWrap(True)
+        app_box.addWidget(quit_note)
+
+        quit_row = QHBoxLayout()
+        quit_row.addStretch(1)
+        self.quit_desktop_buddy_btn = QPushButton("Quit Desktop Buddy", app_card)
+        self.quit_desktop_buddy_btn.setObjectName("settingsQuitDesktopBuddyBtn")
+        self.quit_desktop_buddy_btn.setProperty("role", "secondaryBtn")
+        self.quit_desktop_buddy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.quit_desktop_buddy_btn.clicked.connect(self._quit_application)
+        self.quit_app_btn = self.quit_desktop_buddy_btn
+        self.quit_btn = self.quit_desktop_buddy_btn
+        quit_row.addWidget(self.quit_desktop_buddy_btn)
+        app_box.addLayout(quit_row)
+        layout.addWidget(app_card)
+
         layout.addStretch(1)
         return page
 
@@ -1376,6 +1400,9 @@ class BuddySettingsWindow(QWidget):
 
     def _on_open_library_clicked(self) -> None:
         self.open_library_requested.emit()
+
+    def _quit_application(self) -> None:
+        self._context.exit_application()
         self._context.open_character_library()
 
     def _apply_general_names(self) -> None:

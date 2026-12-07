@@ -5,7 +5,17 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QCloseEvent, QColor, QHideEvent, QIcon, QKeyEvent, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import (
+    QCloseEvent,
+    QColor,
+    QHideEvent,
+    QIcon,
+    QKeyEvent,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -157,6 +167,11 @@ def _draw_menu_icon(kind: str) -> QIcon:
         p.drawEllipse(QPointF(8.0, 8.0), 4.6, 4.6)
         p.setBrush(QColor("#FFFDF9"))
         p.drawEllipse(QPointF(8.0, 8.0), 1.9, 1.9)
+    elif kind == "quit":
+        p.setPen(QPen(QColor("#B91C1C"), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawArc(QRectF(3.8, 3.8, 8.4, 8.4), 30 * 16, 300 * 16)
+        p.drawLine(QPointF(8.0, 2.0), QPointF(8.0, 6.2))
     else:  # hello / greeting
         p.setPen(QPen(QColor("#059669"), 1.4))
         p.setBrush(QColor("#A7F3D0"))
@@ -187,6 +202,7 @@ class BuddyInteractionMenu(QWidget):
     utility_requested = Signal(str)
     library_requested = Signal()
     settings_requested = Signal()
+    quit_requested = Signal()
     conversation_opened = Signal()
     chat_requested = Signal()
     menu_closed = Signal(bool)  # True if closed by action, False if dismissed/Esc
@@ -359,6 +375,24 @@ class BuddyInteractionMenu(QWidget):
 
         actions_layout.addWidget(utility_strip)
 
+        quit_divider = QWidget(actions_page)
+        quit_divider.setObjectName("quitDivider")
+        quit_divider.setFixedHeight(1)
+        quit_divider.setStyleSheet("background-color: #E5D6C3;")
+        actions_layout.addWidget(quit_divider)
+
+        quit_btn = QPushButton("Quit Desktop Buddy", actions_page)
+        quit_btn.setObjectName("menuQuitDesktopBuddy")
+        quit_btn.setProperty("role", "menuAction")
+        quit_btn.setIcon(_draw_menu_icon("quit"))
+        quit_btn.setIconSize(QSize(16, 16))
+        quit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        quit_btn.setAccessibleName("Quit Desktop Buddy")
+        quit_btn.clicked.connect(self._trigger_quit)
+        self._action_buttons["quit"] = quit_btn
+        self.quit_button = quit_btn
+        actions_layout.addWidget(quit_btn)
+
         # Page 1: Compact companion conversation strip
         talk_page = QWidget(self.stack)
         self._talk_layout = QVBoxLayout(talk_page)
@@ -487,6 +521,11 @@ class BuddyInteractionMenu(QWidget):
         self._action_taken = True
         self.hide()
         self.chat_requested.emit()
+
+    def _trigger_quit(self) -> None:
+        self._action_taken = True
+        self.hide()
+        self.quit_requested.emit()
 
     def _position_near_anchor(self) -> None:
         self.adjustSize()
