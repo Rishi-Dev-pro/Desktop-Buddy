@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -105,6 +106,11 @@ from desktop_buddy.windows import (
     WindowsStartupManager,
 )
 
+# Tray-host availability can lag behind process start at sign-in/autostart, so retry a
+# bounded number of times instead of permanently running without any tray Exit menu.
+_TRAY_RETRY_LIMIT = 10
+_TRAY_RETRY_INTERVAL_MS = 3000
+
 
 def _parse_cli_args(argv: Sequence[str] | None) -> argparse.Namespace:
     """Parse safe Desktop Buddy CLI flags without interfering with Qt arguments."""
@@ -156,6 +162,9 @@ class ApplicationContext:
     _tray_managed: bool = False
     _shutting_down: bool = False
     _tray_close_tip_shown: bool = False
+    _exit_completed: bool = False
+    _tray_retry_timer: QTimer | None = None
+    _tray_retry_attempts: int = 0
 
     def needs_onboarding(self) -> bool:
         """Return True when first-time onboarding has not yet been completed."""
@@ -236,16 +245,56 @@ class ApplicationContext:
         )
 
     def _start_tray_if_configured(self) -> bool:
-        """Start tray controller cleanly when host supports QSystemTrayIcon."""
+        """Start tray controller cleanly, retrying while Windows' tray host is not ready."""
         self._tray_managed = True
         if self.tray_controller is None:
             return False
         active = self.tray_controller.start()
         if active:
+            self._stop_tray_retry()
             self.qt_app.setQuitOnLastWindowClosed(False)
             self._sync_tray_visuals()
+        else:
+            self._schedule_tray_retry()
         self._refresh_close_to_tray_policy()
         return active
+
+    def _schedule_tray_retry(self) -> None:
+        """Retry tray creation so a momentarily unavailable tray host cannot hide Exit forever."""
+        if self._exit_completed or self._tray_retry_timer is not None:
+            return
+        if self._tray_retry_attempts >= _TRAY_RETRY_LIMIT:
+            self.logger.warning(
+                "System Tray host stayed unavailable after %d attempts; no tray menu will be shown.",
+                _TRAY_RETRY_LIMIT,
+            )
+            return
+        timer = QTimer(self.qt_app)
+        timer.setSingleShot(True)
+        timer.timeout.connect(self._retry_tray_start)
+        self._tray_retry_timer = timer
+        timer.start(_TRAY_RETRY_INTERVAL_MS)
+
+    def _retry_tray_start(self) -> None:
+        """Attempt tray creation again once the Windows notification area exists."""
+        self._tray_retry_timer = None
+        if self._exit_completed or self.tray_controller is None:
+            return
+        self._tray_retry_attempts += 1
+        if self.tray_controller.start():
+            self.qt_app.setQuitOnLastWindowClosed(False)
+            self._sync_tray_visuals()
+            self._refresh_close_to_tray_policy()
+            self.logger.info("System Tray became available; tray icon and Exit menu are active.")
+            return
+        self._schedule_tray_retry()
+
+    def _stop_tray_retry(self) -> None:
+        """Cancel any pending tray retry timer during shutdown or successful startup."""
+        if self._tray_retry_timer is not None:
+            self._tray_retry_timer.stop()
+            self._tray_retry_timer.deleteLater()
+            self._tray_retry_timer = None
 
     def _refresh_close_to_tray_policy(self) -> None:
         allow_hide = bool(self.settings.get("close_to_tray_on_close", False)) and bool(
@@ -1316,6 +1365,7 @@ class ApplicationContext:
         if self._shutting_down:
             return
         self._shutting_down = True
+        self._stop_tray_retry()
         try:
             self.persist_buddy_position()
             self._cleanup_interaction_ui()
@@ -1368,13 +1418,13 @@ class ApplicationContext:
         return self.animation_controller.available_states
 
     def exit_application(self) -> None:
-        """Perform a complete, clean Desktop Buddy shutdown across tray, timers, and windows."""
-        if self._shutting_down:
+        """Perform a complete, idempotent shutdown of tray, timers, services, IPC and windows."""
+        if self._shutting_down or self._exit_completed:
             return
         self._shutting_down = True
+        self._stop_tray_retry()
         try:
             self.persist_buddy_position()
-            was_hidden = not self.buddy_window.isVisible()
             self._cleanup_interaction_ui()
             self.animation_controller.shutdown()
             if self.tray_controller is not None:
@@ -1389,8 +1439,10 @@ class ApplicationContext:
                 self.main_window.close()
             self.qt_app.setQuitOnLastWindowClosed(True)
             self.buddy_window.force_close()
-            if was_hidden or self._tray_managed:
-                self.qt_app.quit()
+            # An explicit user exit must always terminate the process, even when no tray
+            # icon was ever created and the buddy window was visible.
+            self._exit_completed = True
+            self.qt_app.quit()
         finally:
             self._shutting_down = False
 

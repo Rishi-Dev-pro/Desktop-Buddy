@@ -636,3 +636,188 @@ def test_cli_arg_parsing_reads_sys_argv_when_none_and_sound_cache_writes_cleanly
     chime_file = backend._ensure_chime_file(wav)
     assert chime_file.is_file()
     assert chime_file.read_bytes() == wav
+
+
+def _tray_test_context(tmp_path: Path, trays: list[FakeTrayWidget], *, available=True):
+    """Initialize a context whose tray controller records fake tray widgets."""
+    _setup_user(tmp_path)
+    context = initialize_application(
+        argv=["desktop-buddy"],
+        app_data_dir=tmp_path,
+        screens_provider=_screens,
+        system_tray_available_fn=lambda: available,
+    )
+    assert context.tray_controller is not None
+
+    def make_tray(parent: QObject | None) -> FakeTrayWidget:
+        widget = FakeTrayWidget(parent, supports_messages=True)
+        trays.append(widget)
+        return widget
+
+    context.tray_controller._tray_factory = make_tray
+    return context
+
+
+def test_tray_menu_exposes_enabled_visible_exit_action(tmp_path: Path) -> None:
+    """The tray context menu always ends with an enabled, visible Exit Desktop Buddy action."""
+    trays: list[FakeTrayWidget] = []
+    context = _tray_test_context(tmp_path, trays)
+    try:
+        assert context._start_tray_if_configured() is True
+        menu = context.tray_controller.menu
+        assert menu is not None
+
+        labels = [action.text() for action in menu.actions() if not action.isSeparator()]
+        assert labels[-1] == "Exit Desktop Buddy"
+
+        exit_action = context.tray_controller.exit_action
+        assert exit_action is not None
+        assert exit_action.isEnabled() is True
+        assert exit_action.isVisible() is True
+        assert exit_action.objectName() == "trayExitAction"
+
+        # State refreshes (hide/pause, hidden buddy) must never drop or disable Exit.
+        context.tray_controller.update_state(buddy_visible=False, activity_paused=True)
+        QApplication.processEvents()
+        labels = [action.text() for action in menu.actions() if not action.isSeparator()]
+        assert labels.count("Exit Desktop Buddy") == 1
+        assert exit_action.isEnabled() is True
+        assert exit_action.isVisible() is True
+
+        tray = trays[0]
+        assert tray.context_menu is menu
+    finally:
+        context.exit_application()
+        shutdown_logging()
+
+
+def test_tray_exit_action_is_connected_and_emits_exit_request(tmp_path: Path) -> None:
+    """Selecting the tray Exit action emits the controller exit signal."""
+    trays: list[FakeTrayWidget] = []
+    context = _tray_test_context(tmp_path, trays)
+    try:
+        assert context._start_tray_if_configured() is True
+        exit_action = context.tray_controller.exit_action
+        assert exit_action is not None
+
+        emitted: list[bool] = []
+        context.tray_controller.exit_requested.connect(lambda: emitted.append(True))
+        exit_action.trigger()
+        QApplication.processEvents()
+        assert emitted == [True]
+    finally:
+        context.exit_application()
+        shutdown_logging()
+
+
+def test_tray_exit_action_performs_orderly_shutdown(tmp_path: Path) -> None:
+    """Exit stops timers, services, the tray icon and the single-instance IPC endpoint."""
+    trays: list[FakeTrayWidget] = []
+    guard = SingleInstanceGuard(tmp_path)
+    assert guard.acquire() is True
+    context = _tray_test_context(tmp_path, trays)
+    context.single_instance_guard = guard
+    try:
+        assert context._start_tray_if_configured() is True
+        context.show_buddy()
+        QApplication.processEvents()
+
+        tray = trays[0]
+        assert tray.visible is True
+        assert context.activity_monitor is not None and context.activity_monitor.is_running is True
+        assert context.utility_timer is not None
+        context.utility_timer.start(600, label="Focus block")
+
+        exit_action = context.tray_controller.exit_action
+        assert exit_action is not None
+        exit_action.trigger()
+        QApplication.processEvents()
+
+        # Tray icon and menu are removed, not just hidden.
+        assert tray.visible is False
+        assert tray.deleted is True
+        assert context.tray_controller.tray_icon is None
+        assert context.tray_controller.menu is None
+        assert context.buddy_window.isVisible() is False
+
+        # Background services and timers stop.
+        assert context.activity_monitor.is_running is False
+        assert context.utility_timer._ui_timer.isActive() is False
+        assert context.break_reminder is not None
+        assert context.focus_manager is not None and context.focus_manager.is_active is False
+
+        # Single-instance IPC server is released so a later launch can take over.
+        probe = SingleInstanceGuard(tmp_path)
+        try:
+            assert probe.notify_running_instance() is False
+        finally:
+            probe.stop()
+
+        assert context._exit_completed is True
+    finally:
+        context.exit_application()
+        guard.stop()
+        shutdown_logging()
+
+
+def test_repeated_exit_from_tray_is_safe(tmp_path: Path) -> None:
+    """Triggering tray Exit repeatedly is idempotent and never raises."""
+    trays: list[FakeTrayWidget] = []
+    context = _tray_test_context(tmp_path, trays)
+    try:
+        assert context._start_tray_if_configured() is True
+        exit_action = context.tray_controller.exit_action
+        assert exit_action is not None
+
+        exit_action.trigger()
+        QApplication.processEvents()
+        context.exit_application()
+        context.exit_application()
+        QApplication.processEvents()
+
+        assert trays[0].visible is False
+        assert context._exit_completed is True
+        assert context.tray_controller.tray_icon is None
+    finally:
+        context.exit_application()
+        shutdown_logging()
+
+
+def test_tray_start_retries_until_host_becomes_available(tmp_path: Path) -> None:
+    """A tray host that is not ready at launch is retried so the Exit menu still appears."""
+    trays: list[FakeTrayWidget] = []
+    availability = {"ready": False}
+    _setup_user(tmp_path)
+    context = initialize_application(
+        argv=["desktop-buddy"],
+        app_data_dir=tmp_path,
+        screens_provider=_screens,
+        system_tray_available_fn=lambda: availability["ready"],
+    )
+    assert context.tray_controller is not None
+
+    def make_tray(parent: QObject | None) -> FakeTrayWidget:
+        widget = FakeTrayWidget(parent, supports_messages=True)
+        trays.append(widget)
+        return widget
+
+    context.tray_controller._tray_factory = make_tray
+    try:
+        assert context._start_tray_if_configured() is False
+        assert context._tray_retry_timer is not None
+        assert context._tray_retry_timer.isActive() is True
+
+        availability["ready"] = True
+        context._tray_retry_timer.stop()
+        context._retry_tray_start()
+        QApplication.processEvents()
+
+        assert context.tray_controller.is_active is True
+        assert context._tray_retry_timer is None
+        menu = context.tray_controller.menu
+        assert menu is not None
+        labels = [action.text() for action in menu.actions() if not action.isSeparator()]
+        assert labels[-1] == "Exit Desktop Buddy"
+    finally:
+        context.exit_application()
+        shutdown_logging()

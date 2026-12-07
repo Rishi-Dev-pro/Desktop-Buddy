@@ -105,12 +105,17 @@ class BuddyTrayController(QObject):
         return self._menu
 
     @property
+    def exit_action(self) -> QAction | None:
+        """Return the tray Exit action so callers and tests can verify it is present."""
+        return self._exit_action
+
+    @property
     def tray_icon(self) -> Any:
         return self._tray
 
     def start(self) -> bool:
         """Create and show QSystemTrayIcon when supported by the OS tray host."""
-        if self._started:
+        if self._tray is not None:
             return self.is_active
 
         try:
@@ -119,8 +124,10 @@ class BuddyTrayController(QObject):
             self._available = False
 
         if not self._available:
-            self._logger.info("System Tray host is unavailable in this environment; running without tray icon.")
-            self._started = True
+            # Do not latch the controller into a permanently tray-less state: Windows may
+            # not have registered its notification area yet at sign-in/autostart, and a
+            # later retry must be able to create the icon and its menu.
+            self._logger.info("System Tray host is unavailable in this environment; deferring tray icon.")
             return False
 
         tray = self._tray_factory(self)
@@ -147,6 +154,7 @@ class BuddyTrayController(QObject):
         menu.addSeparator()
 
         exit_action = menu.addAction("Exit Desktop Buddy")
+        exit_action.setObjectName("trayExitAction")
         exit_action.triggered.connect(lambda: self.exit_requested.emit())
 
         self._menu = menu
@@ -268,7 +276,20 @@ class BuddyTrayController(QObject):
     def _format_tooltip(self) -> str:
         return f"{APP_NAME} — {self._format_status_line()}"
 
+    def _ensure_exit_action(self) -> None:
+        """Guarantee the tray menu always exposes an enabled, visible Exit action."""
+        if self._menu is None:
+            return
+        if self._exit_action is None or self._exit_action not in self._menu.actions():
+            action = self._menu.addAction("Exit Desktop Buddy")
+            action.setObjectName("trayExitAction")
+            action.triggered.connect(lambda: self.exit_requested.emit())
+            self._exit_action = action
+        self._exit_action.setEnabled(True)
+        self._exit_action.setVisible(True)
+
     def _refresh_menu_state(self) -> None:
+        self._ensure_exit_action()
         if self._status_action is not None:
             self._status_action.setText(self._format_status_line())
         if self._show_action is not None:
