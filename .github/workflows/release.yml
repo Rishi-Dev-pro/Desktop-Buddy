@@ -4,6 +4,13 @@ name: Windows release
 # Windows runner, proves the packaging invariants, and attaches the installer
 # plus its checksum file to a GitHub Release. Nothing is published on ordinary
 # branch pushes.
+#
+# Safety notes:
+# - Untrusted event values are passed through `env:` and read as shell
+#   variables. They are never spliced into `run:` scripts with `${{ }}`.
+# - The default token permission is read-only; only the publishing job asks
+#   for `contents: write`.
+# - The job refuses to run unless the git tag is exactly `v<APP_VERSION>`.
 
 on:
   push:
@@ -17,7 +24,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -31,6 +38,8 @@ jobs:
     name: Build and publish Windows installer
     runs-on: windows-latest
     timeout-minutes: 45
+    permissions:
+      contents: write
 
     steps:
       - name: Check out the repository
@@ -50,8 +59,20 @@ jobs:
       - name: Run the regression suite
         run: python -m pytest -q
 
-      - name: Verify version metadata is consistent
-        run: python scripts/publish_release.py --check
+      - name: Verify version metadata and release tag are consistent
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
+            TAG="v${INPUT_VERSION}"
+          else
+            TAG="${REF_NAME}"
+          fi
+          python scripts/publish_release.py --check --check-tag "$TAG"
 
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
@@ -60,7 +81,10 @@ jobs:
         run: python scripts/build_windows.py --mode onedir --build-installer
 
       - name: Write the release bundle and manifest
-        run: python scripts/publish_release.py --skip-build --host github --repository "${{ github.repository }}"
+        env:
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: python scripts/publish_release.py --skip-build --host github --repository "$REPOSITORY"
 
       - name: Upload build artefacts
         uses: actions/upload-artifact@v4
@@ -76,12 +100,16 @@ jobs:
       - name: Attach the artefacts to a GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            TAG="v${{ inputs.version }}"
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
+            TAG="v${INPUT_VERSION}"
+          else
+            TAG="${REF_NAME}"
           fi
           gh release view "$TAG" >/dev/null 2>&1 || \
             gh release create "$TAG" --title "Desktop Buddy ${TAG#v}" \

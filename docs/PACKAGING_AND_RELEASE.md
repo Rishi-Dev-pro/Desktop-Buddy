@@ -77,8 +77,16 @@ into the website repository that serves the download.
 ```powershell
 python scripts\publish_release.py --site ..\Desktop-Buddy-Website
 python scripts\publish_release.py --check          # metadata only, no rebuild
+python scripts\publish_release.py --check --check-tag v0.1.0   # CI tag guard
+python scripts\publish_release.py --withdraw --site ..\Desktop-Buddy-Website
 python scripts\publish_release.py --print-gh-command --repository owner/name
 ```
+
+The command refuses non-exact `MAJOR.MINOR.PATCH` versions, a git tag that is
+not `v<APP_VERSION>`, unsafe installer filenames, and any release URL outside
+the explicit HTTPS allow-list (`github.com` and site-relative `/downloads/`
+paths). `--withdraw` removes the downloadable installer as well as flipping the
+status.
 
 See [RELEASING.md](RELEASING.md) for flags, the version bump checklist and the
 tag-driven GitHub Actions workflow (`.github/workflows/release.yml`).

@@ -32,6 +32,7 @@ import subprocess
 import sys
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlparse
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONSTANTS_PATH = REPO_ROOT / "src" / "desktop_buddy" / "core" / "constants.py"
@@ -44,6 +45,16 @@ RELEASE_DIR = REPO_ROOT / "dist" / "release"
 
 MANIFEST_NAME = "release.manifest.json"
 CHECKSUMS_NAME = "SHA256SUMS.txt"
+
+# Explicit allow-list for remote release URLs. Anything else (http, another
+# host, javascript:, data:, credentials in the URL) is rejected.
+ALLOWED_RELEASE_HOSTS: frozenset[str] = frozenset({"github.com"})
+SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+TAG_RE = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+INSTALLER_NAME_RE = re.compile(
+    r"^DesktopBuddy-Setup-(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-win64\.exe$"
+)
+REPOSITORY_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$")
 
 
 class ReleaseError(RuntimeError):
@@ -60,7 +71,75 @@ def read_source_version() -> str:
     match = re.search(r'^APP_VERSION\s*:\s*str\s*=\s*"([^"]+)"', text, re.MULTILINE)
     if not match:
         raise ReleaseError(f"Could not find APP_VERSION in {CONSTANTS_PATH}")
-    return match.group(1)
+    return validate_version(match.group(1))
+
+
+def validate_version(version: str) -> str:
+    """Require an exact, unadorned MAJOR.MINOR.PATCH version."""
+    if not isinstance(version, str) or not SEMVER_RE.fullmatch(version):
+        raise ReleaseError(
+            f"APP_VERSION must be an exact MAJOR.MINOR.PATCH version, received {version!r}"
+        )
+    return version
+
+
+def tag_matches_version(tag: str, version: str) -> bool:
+    """True only when ``tag`` is exactly ``v<version>`` (no suffix or extra text)."""
+    if not isinstance(tag, str) or not TAG_RE.fullmatch(tag):
+        return False
+    if not isinstance(version, str) or not SEMVER_RE.fullmatch(version):
+        return False
+    return tag == f"v{version}"
+
+
+def validate_installer_filename(name: str) -> str:
+    """Reject separators, traversal and any name the pipeline did not generate."""
+    if not isinstance(name, str) or not INSTALLER_NAME_RE.fullmatch(name):
+        raise ReleaseError(
+            "Unsafe installer filename "
+            f"{name!r}: expected DesktopBuddy-Setup-<major>.<minor>.<patch>-win64.exe"
+        )
+    if "/" in name or "\\" in name or ".." in name:
+        raise ReleaseError(f"Unsafe installer filename (separators or traversal): {name!r}")
+    return name
+
+
+def validate_repository(repository: str) -> str:
+    """Accept only a plain GitHub ``owner/name`` slug."""
+    if not isinstance(repository, str) or not REPOSITORY_RE.fullmatch(repository):
+        raise ReleaseError(
+            f"Invalid GitHub repository {repository!r}: expected 'owner/name' "
+            "with no path separators"
+        )
+    return repository
+
+
+def is_allowed_release_url(url: str) -> bool:
+    """Allow site-relative download paths and HTTPS on the explicit host allow-list."""
+    if not isinstance(url, str) or not url:
+        return False
+    if any(character.isspace() for character in url) or "\\" in url:
+        return False
+    if url.startswith("/downloads/"):
+        remainder = url[len("/downloads/") :]
+        return bool(remainder) and "/" not in remainder and ".." not in remainder
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_RELEASE_HOSTS:
+        return False
+    if parsed.username or parsed.password:
+        return False
+    return True
+
+
+def validate_release_url(url: str | None, *, field: str) -> str | None:
+    if url is None:
+        return None
+    if not is_allowed_release_url(url):
+        raise ReleaseError(
+            f"{field} must be HTTPS on the allow-list {sorted(ALLOWED_RELEASE_HOSTS)} "
+            f"or a site-relative /downloads/ path, received {url!r}"
+        )
+    return url
 
 
 def check_version_consistency(version: str) -> list[str]:
@@ -107,7 +186,9 @@ def directory_size(path: Path) -> int:
 
 
 def find_installer(version: str) -> Path:
+    validate_version(version)
     expected = INSTALLER_DIR / f"DesktopBuddy-Setup-{version}-win64.exe"
+    validate_installer_filename(expected.name)
     if not expected.is_file():
         raise ReleaseError(
             f"Installer not found: {expected}\n"
@@ -129,6 +210,11 @@ def build_manifest(
     host: str,
     repository: str | None,
 ) -> dict:
+    version = validate_version(version)
+    installer_name = validate_installer_filename(installer.name)
+    if repository is not None:
+        validate_repository(repository)
+
     digest = sha256_file(installer)
     tag = f"v{version}"
     installed_bytes = directory_size(ONEDIR_DIR) if ONEDIR_DIR.is_dir() else None
@@ -138,11 +224,16 @@ def build_manifest(
             raise ReleaseError("--host github requires --repository owner/name")
         release_url: str | None = f"https://github.com/{repository}/releases/tag/{tag}"
         download_url: str = (
-            f"https://github.com/{repository}/releases/download/{tag}/{installer.name}"
+            f"https://github.com/{repository}/releases/download/{tag}/{installer_name}"
         )
     else:
         release_url = f"https://github.com/{repository}/releases/tag/{tag}" if repository else None
-        download_url = f"/downloads/{installer.name}"
+        download_url = f"/downloads/{installer_name}"
+
+    validate_release_url(download_url, field="downloadUrl")
+    validate_release_url(release_url, field="releaseUrl")
+    repository_url = f"https://github.com/{repository}" if repository else None
+    validate_release_url(repository_url, field="repositoryUrl")
 
     return {
         "schemaVersion": 1,
@@ -152,14 +243,14 @@ def build_manifest(
         "releaseDate": release_date,
         "platform": "windows-x64",
         "platformLabel": "Windows 10 & 11 · 64-bit",
-        "installerFilename": installer.name,
+        "installerFilename": installer_name,
         "installerBytes": installer.stat().st_size,
         "installerSha256": digest,
         "installedBytes": installed_bytes,
         "host": host,
         "downloadUrl": download_url,
         "releaseUrl": release_url,
-        "repositoryUrl": f"https://github.com/{repository}" if repository else None,
+        "repositoryUrl": repository_url,
         "codeSigned": False,
     }
 
@@ -178,30 +269,68 @@ def write_bundle(manifest: dict, installer: Path) -> Path:
 
 def publish_to_site(site_root: Path, manifest: dict, installer: Path) -> Path:
     """Copy the installer and manifest into the website repository."""
+    site_root = site_root.resolve()
     if not (site_root / "package.json").is_file():
         raise ReleaseError(f"{site_root} does not look like the website repository")
 
-    downloads = site_root / "public" / "downloads"
+    installer_name = validate_installer_filename(installer.name)
+    downloads = (site_root / "public" / "downloads").resolve()
     downloads.mkdir(parents=True, exist_ok=True)
 
     # Remove previous installers so the deployed site never serves a stale build.
     for stale in downloads.glob("*.exe"):
-        if stale.name != installer.name:
+        if stale.name != installer_name:
             stale.unlink()
 
-    target = downloads / installer.name
+    target = downloads / installer_name
+    if target.parent != downloads:
+        raise ReleaseError(f"Refusing to write outside {downloads}: {target}")
+
     shutil.copy2(installer, target)
 
     copied_digest = sha256_file(target)
     if copied_digest != manifest["installerSha256"]:
         raise ReleaseError(f"Copy corrupted: {target} hashes to {copied_digest}")
 
-    manifest["downloadUrl"] = f"/downloads/{installer.name}"
+    manifest["downloadUrl"] = validate_release_url(
+        f"/downloads/{installer_name}", field="downloadUrl"
+    )
 
     (site_root / MANIFEST_NAME).write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )
     return target
+
+
+def withdraw_site_release(site_root: Path) -> list[str]:
+    """Mark the website release withdrawn and delete every downloadable installer."""
+    site_root = site_root.resolve()
+    if not (site_root / "package.json").is_file():
+        raise ReleaseError(f"{site_root} does not look like the website repository")
+
+    manifest_path = site_root / MANIFEST_NAME
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ReleaseError(f"Cannot read {manifest_path}: {error}") from error
+
+    if not isinstance(manifest, dict):
+        raise ReleaseError(f"{manifest_path} must contain a JSON object")
+
+    manifest["status"] = "withdrawn"
+    manifest["downloadUrl"] = None
+
+    removed: list[str] = []
+    downloads = (site_root / "public" / "downloads").resolve()
+    if downloads.is_dir():
+        for exe in sorted(downloads.glob("*.exe")):
+            if exe.parent != downloads:
+                raise ReleaseError(f"Refusing to delete outside {downloads}: {exe}")
+            exe.unlink()
+            removed.append(exe.name)
+
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return removed
 
 
 # --------------------------------------------------------------------------- #
@@ -281,10 +410,28 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Print the exact gh command that would publish the release.",
     )
+    parser.add_argument(
+        "--check-tag",
+        default=None,
+        metavar="TAG",
+        help="Require a git tag of the form v<APP_VERSION> (used by CI).",
+    )
+    parser.add_argument(
+        "--withdraw",
+        action="store_true",
+        help="Mark the website release withdrawn and delete its downloadable installer.",
+    )
     args = parser.parse_args(argv)
 
     try:
         version = read_source_version()
+        if args.check_tag is not None and not tag_matches_version(args.check_tag, version):
+            print(
+                f"[error] Git tag {args.check_tag!r} does not match APP_VERSION "
+                f"{version!r} (expected 'v{version}').",
+                file=sys.stderr,
+            )
+            return 2
         problems = check_version_consistency(version)
         if problems:
             print("Version metadata is inconsistent:", file=sys.stderr)
@@ -295,6 +442,17 @@ def main(argv: list[str] | None = None) -> int:
             f"[ok] version {version} is consistent across constants, pyproject, "
             "version_info and the installer script"
         )
+
+        if args.withdraw:
+            if args.site is None:
+                print("[error] --withdraw requires --site PATH", file=sys.stderr)
+                return 2
+            removed = withdraw_site_release(args.site)
+            print(
+                f"[ok] release withdrawn: {args.site} now has status 'withdrawn' "
+                f"and {len(removed)} installer(s) removed."
+            )
+            return 0
 
         if args.check:
             try:

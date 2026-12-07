@@ -36,6 +36,8 @@ It performs, in order:
 | `--host static\|github` | Where the installer is served from. Default `static`. |
 | `--repository owner/name` | GitHub repository, for release links. |
 | `--date YYYY-MM-DD` | Override the release date (default: today). |
+| `--check-tag TAG` | Require `TAG` to equal `v<APP_VERSION>` exactly (used by CI). |
+| `--withdraw` | With `--site`, mark the release withdrawn and delete its installer. |
 | `--print-gh-command` | Print the exact `gh release create …` command. |
 
 ## Version bump checklist
@@ -61,8 +63,22 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-Locally, `--print-gh-command` writes out the equivalent `gh` invocation so the
-same release can be published by hand.
+The workflow refuses to build unless the pushed tag is exactly
+`v<APP_VERSION>`; a tag such as `v0.2.0` on a `0.1.0` tree fails the job before
+anything is built or published. Locally, `--check-tag v<version>` performs the
+same check and `--print-gh-command` writes out the equivalent `gh` invocation so
+the same release can be published by hand.
+
+## Withdrawing a release
+
+```powershell
+python scripts/publish_release.py --withdraw --site ..\Desktop-Buddy-Website
+```
+
+This sets `status` to `withdrawn`, clears `downloadUrl`, and deletes every
+`.exe` from the website's `public/downloads/` so a deep link cannot keep serving
+a withdrawn installer. The website build refuses to pass while a withdrawn
+manifest still ships an installer.
 
 ## What is never committed here
 
