@@ -70,6 +70,7 @@ def _extract_validated_entries(
     nested_manifests = [parts for _, parts in file_entries if len(parts) == 2 and parts[1].lower() in MANIFEST_FILENAMES]
 
     strip_prefix: str | None = None
+    manifest_rel: tuple[str, ...]
     if len(root_manifests) == 1 and not nested_manifests:
         manifest_rel = root_manifests[0]
     elif len(nested_manifests) == 1 and not root_manifests:
@@ -151,6 +152,19 @@ def _validate_staged_media_and_assets(
         ok, reason, _meta = inspect_media_file(resolved_prev)
         if not ok:
             raise CharacterImportError(f"Invalid preview image ({reason}).")
+
+    for label, extra_path in manifest.iter_extra_image_paths():
+        resolved_extra = extra_path.resolve()
+        referenced.add(resolved_extra)
+        if cancel_check and cancel_check():
+            raise CharacterImportCanceled("Character import was canceled.")
+        ok, reason, _meta = inspect_media_file(
+            resolved_extra,
+            min_dim=8,
+            max_dim=512,
+        )
+        if not ok:
+            raise CharacterImportError(f"Invalid {label} image '{resolved_extra.name}' ({reason}).")
 
     actual_files = {p.resolve() for p in pack_stage_dir.rglob("*") if p.is_file()}
     unexpected = actual_files - referenced

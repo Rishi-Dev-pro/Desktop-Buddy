@@ -11,7 +11,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
     QGridLayout,
-    QHBoxLayout,
     QLabel,
     QLineEdit,
     QPushButton,
@@ -142,7 +141,9 @@ class ChooseBuddyScreen(QWidget):
     def __init__(self, options: Sequence[CharacterOption], parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("chooseBuddyScreen")
-        self._selected_id: str = DEFAULT_CHARACTER_ID
+        self._selected_id: str = (
+            options[0].character_id if options else DEFAULT_CHARACTER_ID
+        )
         self._option_buttons: dict[str, QPushButton] = {}
         self._options_by_id: dict[str, CharacterOption] = {
             opt.character_id: opt for opt in options
@@ -181,8 +182,9 @@ class ChooseBuddyScreen(QWidget):
         cards_grid = QGridLayout(grid_container)
         cards_grid.setContentsMargins(0, 0, 4, 0)
         cards_grid.setSpacing(6)
-        cards_grid.setColumnStretch(0, 1)
-        cards_grid.setColumnStretch(1, 1)
+        cols = 3 if len(options) == 3 else 2
+        for col in range(cols):
+            cards_grid.setColumnStretch(col, 1)
 
         self._thumbnail_labels: dict[str, QLabel] = {}
         self._title_labels: dict[str, QLabel] = {}
@@ -194,7 +196,7 @@ class ChooseBuddyScreen(QWidget):
             is_sel = option.character_id == self._selected_id
             card.setChecked(is_sel)
             card.setAccessibleName(f"{option.display_name} — {option.tagline}")
-            card.setMinimumHeight(84)
+            card.setMinimumHeight(124)
 
             card_layout = QVBoxLayout(card)
             card_layout.setContentsMargins(8, 4, 8, 4)
@@ -202,7 +204,7 @@ class ChooseBuddyScreen(QWidget):
 
             thumb = QLabel(card)
             thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            thumb.setFixedHeight(32)
+            thumb.setFixedHeight(36)
             self._thumbnail_labels[option.character_id] = thumb
 
             title_suffix = " (Selected)" if is_sel else ""
@@ -224,7 +226,7 @@ class ChooseBuddyScreen(QWidget):
                 lambda _checked=False, cid=option.character_id: self._handle_card_clicked(cid)
             )
             self._option_buttons[option.character_id] = card
-            cards_grid.addWidget(card, idx // 2, idx % 2)
+            cards_grid.addWidget(card, idx // cols, idx % cols)
 
             if option.preview_path:
                 pm = QPixmap(option.preview_path)
@@ -403,12 +405,29 @@ class PreferencesScreen(QWidget):
             self.radio_buttons[key] = rb
             layout.addWidget(rb)
 
+        self.seasonal_appearance_cb = QCheckBox(
+            "Seasonal Appearance (Enable optional Christmas mode)",
+            self,
+        )
+        self.seasonal_appearance_cb.setObjectName("onboardingSeasonalCheckbox")
+        self.seasonal_appearance_cb.setChecked(False)
+        seasonal_hint = QLabel(
+            "OFF by default — you can toggle festive outfits anytime in Character Library or Settings.",
+            self,
+        )
+        seasonal_hint.setProperty("role", "mutedSmall")
+        seasonal_hint.setWordWrap(True)
+        seasonal_hint.setContentsMargins(24, 0, 0, 2)
+        layout.addWidget(self.seasonal_appearance_cb)
+        layout.addWidget(seasonal_hint)
+
     def load_from_profile(self, profile: OnboardingProfile) -> None:
         """Populate controls from draft profile."""
         self.start_with_windows_cb.setChecked(profile.start_with_windows)
         self.always_on_top_cb.setChecked(profile.always_on_top)
         target = self.radio_buttons.get(profile.interaction_preference, self.radio_buttons["balanced"])
         target.setChecked(True)
+        self.seasonal_appearance_cb.setChecked(bool(profile.seasonal_appearance_enabled))
 
     def selected_interaction_preference(self) -> str:
         """Return the currently selected interaction preference key."""
@@ -462,10 +481,11 @@ class MeetBuddyScreen(QWidget):
         }
         pref_text = pref_labels.get(profile.interaction_preference, "Balanced")
         aot_text = "Always on top" if profile.always_on_top else "Normal window layer"
+        seasonal_text = "Christmas mode ON" if profile.seasonal_appearance_enabled else "Classic appearance"
 
         self.heading_label.setText(f"Yay! It's official, {user_display}!")
         self.body_label.setText(
             f"I'm {buddy_display}, your new little desktop companion!\n"
             "Let's spend some time together!"
         )
-        self.summary_label.setText(f"{pref_text} mode  •  {aot_text}")
+        self.summary_label.setText(f"{pref_text} mode  •  {aot_text}  •  {seasonal_text}")

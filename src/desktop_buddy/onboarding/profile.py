@@ -33,6 +33,7 @@ class OnboardingProfile:
     start_with_windows: bool = False
     always_on_top: bool = True
     interaction_preference: str = DEFAULT_INTERACTION_PREFERENCE
+    seasonal_appearance_enabled: bool = False
 
 
 def _sanitize_single_line_text(raw_value: Any) -> str:
@@ -118,6 +119,9 @@ def load_onboarding_profile(settings: Mapping[str, Any]) -> OnboardingProfile:
     except OnboardingValidationError:
         interaction_preference = DEFAULT_INTERACTION_PREFERENCE
 
+    raw_seasonal = settings.get("seasonal_appearance_enabled")
+    seasonal_enabled = raw_seasonal if isinstance(raw_seasonal, bool) else False
+
     return OnboardingProfile(
         user_name=user_name,
         character_id=character_id,
@@ -125,6 +129,7 @@ def load_onboarding_profile(settings: Mapping[str, Any]) -> OnboardingProfile:
         start_with_windows=start_with_windows,
         always_on_top=always_on_top,
         interaction_preference=interaction_preference,
+        seasonal_appearance_enabled=seasonal_enabled,
     )
 
 
@@ -132,6 +137,7 @@ def profile_to_settings_updates(
     profile: OnboardingProfile,
     *,
     completed: bool,
+    include_seasonal: bool = False,
 ) -> dict[str, Any]:
     """Validate and serialize an OnboardingProfile into settings updates."""
     validated_user_name = validate_user_name(profile.user_name)
@@ -144,7 +150,7 @@ def profile_to_settings_updates(
         else DEFAULT_CHARACTER_ID
     )
 
-    return {
+    payload: dict[str, Any] = {
         "onboarding_completed": bool(completed),
         "user_name": validated_user_name,
         "character_id": char_id,
@@ -153,3 +159,8 @@ def profile_to_settings_updates(
         "always_on_top": bool(profile.always_on_top),
         "interaction_preference": validated_pref,
     }
+    if include_seasonal:
+        seasonal_on = bool(profile.seasonal_appearance_enabled)
+        payload["seasonal_appearance_enabled"] = seasonal_on
+        payload["active_seasonal_theme"] = "christmas" if seasonal_on else "none"
+    return payload

@@ -15,9 +15,15 @@ from desktop_buddy.core.constants import (
     BUDDY_NAME_MAX_LENGTH,
     DEFAULT_BUDDY_DISPLAY_NAME,
     DEFAULT_CHARACTER_ID,
+    DEFAULT_GROQ_MODEL,
     DEFAULT_INTERACTION_PREFERENCE,
+    DEFAULT_PERSONALITY_PROFILE,
+    DEFAULT_SEASONAL_THEME,
     DEFAULT_SETTINGS,
     INTERACTION_PREFERENCES,
+    ONLINE_INTELLIGENCE_ENABLED,
+    PERSONALITY_PROFILE_OPTIONS,
+    SEASONAL_THEME_OPTIONS,
     SETTINGS_SCHEMA_VERSION,
     USER_NAME_MAX_LENGTH,
 )
@@ -38,6 +44,7 @@ MAX_HISTORY_RETENTION_DAYS: int = 90
 
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
 _VALID_LOG_LEVELS = frozenset({"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG", "NOTSET"})
+_VALID_MODEL_ID_RE = re.compile(r"^[A-Za-z0-9_.:/-]{3,80}$")
 
 # Legacy key aliases from hypothetical pre-schema or manual configs.
 _LEGACY_KEY_ALIASES: dict[str, str] = {
@@ -50,6 +57,7 @@ _LEGACY_KEY_ALIASES: dict[str, str] = {
 SECTION_DEFAULT_KEYS: dict[str, tuple[str, ...]] = {
     "general": (
         "character_display_name",
+        "favourite_characters",
         "start_with_windows",
         "always_on_top",
         "close_to_tray_on_close",
@@ -61,8 +69,13 @@ SECTION_DEFAULT_KEYS: dict[str, tuple[str, ...]] = {
         "buddy_opacity",
         "reduced_visual_effects",
         "speech_bubbles_enabled",
+        "seasonal_appearance_enabled",
+        "active_seasonal_theme",
+        "seasonal_snowfall_enabled",
+        "reduced_seasonal_effects",
     ),
     "interaction": (
+        "personality_profile",
         "interaction_preference",
         "proactive_interactions_enabled",
         "interaction_cooldown_scale",
@@ -110,6 +123,12 @@ SECTION_DEFAULT_KEYS: dict[str, tuple[str, ...]] = {
         "proactive_interactions_enabled",
         "conversation_history_enabled",
         "conversation_history_retention_days",
+        "conversation_mode",
+        "online_consent_granted",
+        "groq_model",
+        "online_timeout_ms",
+        "online_send_history",
+        "online_max_requests_per_minute",
     ),
 }
 
@@ -148,6 +167,7 @@ class InteractionPreferences:
     affection_bubbles_enabled: bool
     suppress_proactive_during_focus: bool
     focus_auto_continue_cycles: bool
+    personality_profile: str = DEFAULT_PERSONALITY_PROFILE
 
 
 @dataclass(frozen=True)
@@ -328,6 +348,8 @@ def validate_settings_dict(
         "idle_sleep_enabled",
         "typing_reaction_enabled",
         "busy_mode_active",
+        "seasonal_snowfall_enabled",
+        "reduced_seasonal_effects",
     )
     for bkey in bool_keys:
         validated[bkey] = coerce_bool(
@@ -363,6 +385,21 @@ def validate_settings_dict(
         else DEFAULT_CHARACTER_ID
     )
 
+    from desktop_buddy.characters.catalog import normalize_character_id
+
+    raw_favs = base.get("favourite_characters", [])
+    clean_favs: list[str] = []
+    if isinstance(raw_favs, (list, tuple)):
+        seen_favs: set[str] = set()
+        for entry in raw_favs:
+            norm_fav = normalize_character_id(entry)
+            if norm_fav and norm_fav not in seen_favs:
+                seen_favs.add(norm_fav)
+                clean_favs.append(norm_fav)
+    else:
+        log.warning("Invalid favourite_characters (%r); resetting to empty list.", raw_favs)
+    validated["favourite_characters"] = clean_favs
+
     raw_pref = base.get("interaction_preference", DEFAULT_INTERACTION_PREFERENCE)
     norm_pref = (
         raw_pref.strip().lower().replace("-", "_").replace(" ", "_")
@@ -374,6 +411,18 @@ def validate_settings_dict(
     else:
         log.warning("Invalid interaction_preference (%r); using %s.", raw_pref, DEFAULT_INTERACTION_PREFERENCE)
         validated["interaction_preference"] = DEFAULT_INTERACTION_PREFERENCE
+
+    raw_pp = base.get("personality_profile", DEFAULT_PERSONALITY_PROFILE)
+    norm_pp = (
+        raw_pp.strip().lower().replace("-", "_").replace(" ", "_")
+        if isinstance(raw_pp, str)
+        else ""
+    )
+    if norm_pp in PERSONALITY_PROFILE_OPTIONS:
+        validated["personality_profile"] = norm_pp
+    else:
+        log.warning("Invalid personality_profile (%r); using %s.", raw_pp, DEFAULT_PERSONALITY_PROFILE)
+        validated["personality_profile"] = DEFAULT_PERSONALITY_PROFILE
 
     validated["buddy_size_scale"] = coerce_float(
         base.get("buddy_size_scale", 1.0),
@@ -431,6 +480,69 @@ def validate_settings_dict(
         sanitize_single_line(raw_busy_until)[:64] or None
         if isinstance(raw_busy_until, str) and raw_busy_until.strip()
         else None
+    )
+
+    raw_seasonal_theme = base.get("active_seasonal_theme", DEFAULT_SEASONAL_THEME)
+    norm_theme = (
+        raw_seasonal_theme.strip().lower().replace("-", "_").replace(" ", "_")
+        if isinstance(raw_seasonal_theme, str)
+        else DEFAULT_SEASONAL_THEME
+    )
+    validated["active_seasonal_theme"] = (
+        norm_theme if norm_theme in SEASONAL_THEME_OPTIONS else DEFAULT_SEASONAL_THEME
+    )
+    validated["seasonal_appearance_enabled"] = coerce_bool(
+        base.get("seasonal_appearance_enabled", False),
+        key="seasonal_appearance_enabled",
+        default=False,
+        app_logger=log,
+    )
+    if not validated["seasonal_appearance_enabled"] and validated["active_seasonal_theme"] != DEFAULT_SEASONAL_THEME:
+        validated["active_seasonal_theme"] = DEFAULT_SEASONAL_THEME
+    if (
+        validated["seasonal_appearance_enabled"]
+        and validated["active_seasonal_theme"] == DEFAULT_SEASONAL_THEME
+        and isinstance(raw_seasonal_theme, str)
+        and raw_seasonal_theme.strip().lower() in SEASONAL_THEME_OPTIONS
+    ):
+        validated["active_seasonal_theme"] = "christmas"
+
+    raw_mode = base.get("conversation_mode", "offline")
+    norm_mode = raw_mode.strip().lower() if isinstance(raw_mode, str) else "offline"
+    if ONLINE_INTELLIGENCE_ENABLED:
+        validated["conversation_mode"] = norm_mode if norm_mode in {"offline", "online"} else "offline"
+        validated["online_consent_granted"] = coerce_bool(
+            base.get("online_consent_granted", False),
+            key="online_consent_granted",
+            default=False,
+            app_logger=log,
+        )
+    else:
+        validated["conversation_mode"] = "offline"
+        validated["online_consent_granted"] = False
+    raw_model = sanitize_single_line(base.get("groq_model", DEFAULT_GROQ_MODEL))
+    validated["groq_model"] = raw_model if _VALID_MODEL_ID_RE.match(raw_model) else DEFAULT_GROQ_MODEL
+    validated["online_timeout_ms"] = coerce_int(
+        base.get("online_timeout_ms", 8000),
+        key="online_timeout_ms",
+        default=8000,
+        minimum=2000,
+        maximum=30000,
+        app_logger=log,
+    )
+    validated["online_send_history"] = coerce_bool(
+        base.get("online_send_history", True),
+        key="online_send_history",
+        default=True,
+        app_logger=log,
+    )
+    validated["online_max_requests_per_minute"] = coerce_int(
+        base.get("online_max_requests_per_minute", 15),
+        key="online_max_requests_per_minute",
+        default=15,
+        minimum=1,
+        maximum=60,
+        app_logger=log,
     )
 
     act = parse_activity_settings(base, app_logger=log)
@@ -503,6 +615,7 @@ def parse_interaction_preferences(settings: Mapping[str, Any]) -> InteractionPre
         affection_bubbles_enabled=data["affection_bubbles_enabled"],
         suppress_proactive_during_focus=data["suppress_proactive_during_focus"],
         focus_auto_continue_cycles=data["focus_auto_continue_cycles"],
+        personality_profile=data["personality_profile"],
     )
 
 

@@ -14,13 +14,17 @@ from desktop_buddy.animation.animation_state import (
     is_canonical_animation_state,
     normalize_animation_state,
 )
-from desktop_buddy.characters.models import CharacterManifest, CharacterValidationError
+from desktop_buddy.characters.catalog import is_valid_character_id
+from desktop_buddy.characters.models import (
+    CharacterIdentityMeta,
+    CharacterManifest,
+    CharacterValidationError,
+)
 
-_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
 _ALLOWED_IMAGE_SUFFIXES = frozenset({".png", ".gif"})
 _WINDOWS_DRIVE_PREFIX = re.compile(r"^[A-Za-z]:")
 
-MAX_SCHEMA_VERSION: int = 1
+MAX_SCHEMA_VERSION: int = 2
 MAX_CANVAS_SIZE: int = 512
 MIN_FRAME_DURATION_MS: int = 16
 MAX_FRAME_DURATION_MS: int = 60_000
@@ -30,6 +34,11 @@ MIN_DEFAULT_SCALE: float = 0.25
 MAX_DEFAULT_SCALE: float = 3.0
 MAX_TEXT_LENGTH: int = 280
 MAX_TEMPLATE_LINES_PER_CAT: int = 12
+_ALLOWED_CHARACTER_CATEGORIES = frozenset({"classic", "anime", "original", "christmas", "custom"})
+_MAX_RIG_PARTS: int = 24
+_MAX_VARIANTS_PER_PART: int = 16
+_MAX_SEASONAL_THEMES: int = 6
+_MAX_SEASONAL_ATTACHMENTS: int = 12
 
 _CHAT_MOOD_CATEGORIES: frozenset[str] = frozenset(
     f"chat_mood_{mood_name}"
@@ -336,6 +345,10 @@ def _parse_inline_personality(
         "proactive_frequency_multiplier",
         "responses",
         "emotion_overrides",
+        "base_profile_id",
+        "fallback_python_profile_id",
+        "trait_deltas",
+        "behaviour",
     }
     unknown = set(raw_personality.keys()) - allowed_keys
     if unknown:
@@ -344,6 +357,29 @@ def _parse_inline_personality(
         )
 
     cleaned: dict[str, Any] = {}
+    for pid_key in ("base_profile_id", "fallback_python_profile_id"):
+        if pid_key in raw_personality and raw_personality[pid_key] is not None:
+            cleaned[pid_key] = _require_non_empty_str(raw_personality, pid_key, max_len=48)
+
+    if "trait_deltas" in raw_personality and raw_personality["trait_deltas"] is not None:
+        raw_deltas = raw_personality["trait_deltas"]
+        if not isinstance(raw_deltas, Mapping) or len(raw_deltas) > 12:
+            raise CharacterValidationError("Personality 'trait_deltas' must be a compact JSON object.")
+        parsed_deltas: dict[str, float] = {}
+        for k, v in raw_deltas.items():
+            if not isinstance(k, str) or not k.strip() or len(k.strip()) > 32:
+                raise CharacterValidationError("Personality 'trait_deltas' key must be a short string.")
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or float(v) < -0.5 or float(v) > 0.5:
+                raise CharacterValidationError(f"Personality trait_deltas['{k}'] must be within [-0.5, 0.5].")
+            parsed_deltas[k.strip()] = float(v)
+        cleaned["trait_deltas"] = parsed_deltas
+
+    if "behaviour" in raw_personality and raw_personality["behaviour"] is not None:
+        raw_beh = raw_personality["behaviour"]
+        if not isinstance(raw_beh, Mapping):
+            raise CharacterValidationError("Personality 'behaviour' metadata must be a JSON object.")
+        cleaned["behaviour"] = _validate_behaviour_meta(raw_beh)
+
     if "traits" in raw_personality:
         raw_traits = raw_personality["traits"]
         if not isinstance(raw_traits, list) or not raw_traits or len(raw_traits) > 8:
@@ -423,6 +459,299 @@ def _parse_inline_personality(
     return cleaned
 
 
+def _validate_behaviour_meta(raw_beh: Mapping[str, Any]) -> dict[str, Any]:
+    allowed_beh = {
+        "speech_quirks",
+        "catchphrases",
+        "mannerisms",
+        "avoid_phrases",
+        "topic_preferences",
+        "seasonal_tags",
+        "reaction_biases",
+    }
+    unknown = set(raw_beh.keys()) - allowed_beh
+    if unknown:
+        raise CharacterValidationError(
+            f"Unsupported keys in personality behaviour metadata: {', '.join(sorted(unknown))}."
+        )
+    out: dict[str, Any] = {}
+    for list_key in ("speech_quirks", "catchphrases", "mannerisms", "avoid_phrases", "topic_preferences", "seasonal_tags"):
+        if list_key in raw_beh and raw_beh[list_key] is not None:
+            raw_list = raw_beh[list_key]
+            if not isinstance(raw_list, list) or len(raw_list) > 16:
+                raise CharacterValidationError(f"Behaviour field '{list_key}' must be a list of at most 16 strings.")
+            vals: list[str] = []
+            for entry in raw_list:
+                if not isinstance(entry, str) or not entry.strip() or len(entry.strip()) > 140:
+                    raise CharacterValidationError(f"Invalid string item in behaviour '{list_key}'.")
+                vals.append(entry.strip())
+            out[list_key] = tuple(vals)
+    if "reaction_biases" in raw_beh and raw_beh["reaction_biases"] is not None:
+        rb = raw_beh["reaction_biases"]
+        if not isinstance(rb, Mapping) or len(rb) > 16:
+            raise CharacterValidationError("Behaviour 'reaction_biases' must be a compact JSON object.")
+        out["reaction_biases"] = {str(k).strip(): str(v).strip()[:64] for k, v in rb.items() if isinstance(k, str) and isinstance(v, str)}
+    return out
+
+
+def _parse_identity_meta(raw_identity: Any) -> CharacterIdentityMeta | None:
+    if raw_identity is None:
+        return None
+    if not isinstance(raw_identity, Mapping):
+        raise CharacterValidationError("Manifest field 'identity' must be a JSON object.")
+    universe = _optional_str(raw_identity, "universe", default="desktop_buddy", max_len=48) or "desktop_buddy"
+    species = _optional_str(raw_identity, "species_or_form", default="", max_len=64)
+    traits_raw = raw_identity.get("visual_traits")
+    traits_out: list[str] = []
+    if traits_raw is not None:
+        if not isinstance(traits_raw, list) or len(traits_raw) > 12:
+            raise CharacterValidationError("Manifest identity 'visual_traits' must be a list of at most 12 strings.")
+        for t in traits_raw:
+            if not isinstance(t, str) or not t.strip() or len(t.strip()) > 48:
+                raise CharacterValidationError("Each visual_traits entry must be a short non-empty string.")
+            traits_out.append(t.strip())
+    return CharacterIdentityMeta(universe=universe, species_or_form=species, visual_traits=tuple(traits_out))
+
+
+def _optional_vec2(
+    mapping: Mapping[str, Any],
+    key: str,
+    *,
+    minimum: float = -512.0,
+    maximum: float = 1024.0,
+) -> list[float] | None:
+    if key not in mapping or mapping[key] is None:
+        return None
+    val = mapping[key]
+    if not isinstance(val, (list, tuple)) or len(val) != 2:
+        raise CharacterValidationError(f"Manifest field '{key}' must be a 2-element [x, y] list.")
+    out: list[float] = []
+    for item in val:
+        if isinstance(item, bool) or not isinstance(item, (int, float)):
+            raise CharacterValidationError(f"Manifest field '{key}' must contain finite numbers.")
+        num = float(item)
+        if num < minimum or num > maximum:
+            raise CharacterValidationError(f"Manifest field '{key}' value {num} out of bounds.")
+        out.append(num)
+    return out
+
+
+def _optional_finite_number(
+    mapping: Mapping[str, Any],
+    key: str,
+    *,
+    minimum: float,
+    maximum: float,
+) -> float | None:
+    if key not in mapping or mapping[key] is None:
+        return None
+    val = mapping[key]
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        raise CharacterValidationError(f"Manifest field '{key}' must be a finite number.")
+    num = float(val)
+    if num < minimum or num > maximum:
+        raise CharacterValidationError(f"Manifest field '{key}' out of bounds [{minimum}, {maximum}].")
+    return num
+
+
+def _optional_scale_field(mapping: Mapping[str, Any], key: str = "scale") -> float | list[float] | None:
+    if key not in mapping or mapping[key] is None:
+        return None
+    val = mapping[key]
+    if not isinstance(val, bool) and isinstance(val, (int, float)):
+        num = float(val)
+        if num < 0.05 or num > 4.0:
+            raise CharacterValidationError(f"Manifest field '{key}' out of bounds [0.05, 4.0].")
+        return num
+    return _optional_vec2(mapping, key, minimum=0.05, maximum=4.0)
+
+
+def _validate_rig_meta(
+    raw_rig: Any,
+    *,
+    character_root: Path,
+    verify_files_exist: bool,
+) -> dict[str, Any] | None:
+    if raw_rig is None:
+        return None
+    if not isinstance(raw_rig, Mapping):
+        raise CharacterValidationError("Manifest field 'rig' must be a JSON object.")
+    render_mode = _optional_str(raw_rig, "render_mode", default="layered_2_5d", max_len=32)
+    if render_mode not in {"layered_2_5d", "flat"}:
+        raise CharacterValidationError(f"Unsupported rig render_mode '{render_mode}'.")
+    raw_parts = raw_rig.get("parts")
+    if not isinstance(raw_parts, Mapping) or not raw_parts or len(raw_parts) > _MAX_RIG_PARTS:
+        raise CharacterValidationError(f"Rig 'parts' must define 1..{_MAX_RIG_PARTS} layer parts.")
+    validated_parts: dict[str, dict[str, Any]] = {}
+    for raw_pid, raw_part in raw_parts.items():
+        if not isinstance(raw_pid, str) or not raw_pid.strip() or len(raw_pid.strip()) > 48:
+            raise CharacterValidationError("Rig part ID must be a valid short string.")
+        if not isinstance(raw_part, Mapping):
+            raise CharacterValidationError(f"Rig part '{raw_pid}' must be a JSON object.")
+        part_entry: dict[str, Any] = {}
+        if "image" in raw_part and raw_part["image"] is not None:
+            resolved_img = _resolve_safe_frame_path(
+                raw_part["image"],
+                character_root=character_root,
+                animation_name=f"rig:{raw_pid}",
+                verify_files_exist=verify_files_exist,
+            )
+            part_entry["image"] = str(resolved_img)
+        if "variants" in raw_part and raw_part["variants"] is not None:
+            raw_vars = raw_part["variants"]
+            if not isinstance(raw_vars, Mapping) or not raw_vars or len(raw_vars) > _MAX_VARIANTS_PER_PART:
+                raise CharacterValidationError(f"Rig part '{raw_pid}' variants must have 1..{_MAX_VARIANTS_PER_PART} entries.")
+            part_entry["variants"] = {
+                str(vk).strip(): str(
+                    _resolve_safe_frame_path(
+                        vv,
+                        character_root=character_root,
+                        animation_name=f"rig:{raw_pid}:{vk}",
+                        verify_files_exist=verify_files_exist,
+                    )
+                )
+                for vk, vv in raw_vars.items()
+            }
+        if "image" not in part_entry and "variants" not in part_entry:
+            raise CharacterValidationError(f"Rig part '{raw_pid}' must declare 'image' or 'variants'.")
+        if "z" in raw_part:
+            z_val = raw_part["z"]
+            if isinstance(z_val, bool) or not isinstance(z_val, int) or z_val < 0 or z_val > 1000:
+                raise CharacterValidationError(f"Rig part '{raw_pid}' z-index must be 0..1000.")
+            part_entry["z"] = z_val
+        if "parent" in raw_part and raw_part["parent"] is not None:
+            part_entry["parent"] = _require_non_empty_str(raw_part, "parent", max_len=48)
+        slot_val = _optional_str(raw_part, "slot", default="", max_len=48)
+        if slot_val:
+            part_entry["slot"] = slot_val
+        for vec_key, min_v, max_v in (
+            ("pivot", -512.0, 1024.0),
+            ("offset", -512.0, 512.0),
+            ("position", -512.0, 512.0),
+            ("sprite_pivot", -512.0, 512.0),
+        ):
+            vec = _optional_vec2(raw_part, vec_key, minimum=min_v, maximum=max_v)
+            if vec is not None:
+                mapped_key = "offset" if vec_key == "position" else vec_key
+                part_entry[mapped_key] = vec
+        rot_val = _optional_finite_number(raw_part, "rotation", minimum=-360.0, maximum=360.0)
+        if rot_val is not None:
+            part_entry["rotation"] = rot_val
+        scale_val = _optional_scale_field(raw_part, "scale")
+        if scale_val is not None:
+            part_entry["scale"] = scale_val
+        opacity_val = _optional_finite_number(raw_part, "opacity", minimum=0.0, maximum=1.0)
+        if opacity_val is not None:
+            part_entry["opacity"] = opacity_val
+        if "visible" in raw_part:
+            if not isinstance(raw_part["visible"], bool):
+                raise CharacterValidationError(f"Rig part '{raw_pid}' visible must be a boolean.")
+            part_entry["visible"] = raw_part["visible"]
+        default_var = _optional_str(raw_part, "default_variant", default="", max_len=32)
+        if default_var:
+            part_entry["default_variant"] = default_var
+        sprite_origin = _optional_str(raw_part, "sprite_origin", default="", max_len=24)
+        if sprite_origin:
+            part_entry["sprite_origin"] = sprite_origin
+        swing_val = _optional_finite_number(raw_part, "swing_lag", minimum=0.0, maximum=1.0)
+        if swing_val is not None:
+            part_entry["swing_lag"] = swing_val
+        validated_parts[raw_pid.strip()] = part_entry
+
+    rig_out: dict[str, Any] = {"render_mode": render_mode, "parts": validated_parts}
+    for dim_key in ("logical_width", "logical_height"):
+        if dim_key in raw_rig and raw_rig[dim_key] is not None:
+            rig_out[dim_key] = _require_positive_int(raw_rig, dim_key, maximum=MAX_CANVAS_SIZE)
+    anchor_ground = _optional_vec2(raw_rig, "anchor_ground", minimum=0.0, maximum=float(MAX_CANVAS_SIZE))
+    if anchor_ground is not None:
+        rig_out["anchor_ground"] = anchor_ground
+    return rig_out
+
+
+def _validate_seasonal_appearance(
+    raw_seasonal: Any,
+    *,
+    character_root: Path,
+    verify_files_exist: bool,
+) -> dict[str, Any] | None:
+    if raw_seasonal is None:
+        return None
+    if not isinstance(raw_seasonal, Mapping) or len(raw_seasonal) > _MAX_SEASONAL_THEMES:
+        raise CharacterValidationError("Manifest 'seasonal_appearance' must be a compact JSON object.")
+    validated_themes: dict[str, Any] = {}
+    for theme_key, theme_val in raw_seasonal.items():
+        if not isinstance(theme_key, str) or not theme_key.strip():
+            raise CharacterValidationError("Seasonal theme key must be a non-empty string.")
+        norm_theme = theme_key.strip().lower()
+        if not is_valid_character_id(norm_theme):
+            raise CharacterValidationError(f"Invalid seasonal theme key '{theme_key}'.")
+        if not isinstance(theme_val, Mapping):
+            raise CharacterValidationError(f"Seasonal theme '{norm_theme}' must be a JSON object.")
+        attachments_raw = theme_val.get("attachments", {})
+        if not isinstance(attachments_raw, Mapping) or len(attachments_raw) > _MAX_SEASONAL_ATTACHMENTS:
+            raise CharacterValidationError(f"Seasonal theme '{norm_theme}' attachments must be a compact object.")
+        validated_atts: dict[str, Any] = {}
+        for att_key, att_obj in attachments_raw.items():
+            if not isinstance(att_key, str) or not att_key.strip() or not isinstance(att_obj, Mapping):
+                raise CharacterValidationError(f"Invalid seasonal attachment inside '{norm_theme}'.")
+            resolved_att = _resolve_safe_frame_path(
+                att_obj.get("image"),
+                character_root=character_root,
+                animation_name=f"seasonal:{norm_theme}:{att_key}",
+                verify_files_exist=verify_files_exist,
+            )
+            att_entry: dict[str, Any] = {
+                "image": str(resolved_att),
+                "parent": _optional_str(att_obj, "parent", default="head", max_len=48) or "head",
+            }
+            if "z" in att_obj:
+                z_val = att_obj["z"]
+                if isinstance(z_val, bool) or not isinstance(z_val, int) or z_val < 0 or z_val > 1000:
+                    raise CharacterValidationError(f"Seasonal attachment '{att_key}' z-index must be 0..1000.")
+                att_entry["z"] = z_val
+            for vec_key, min_v, max_v in (
+                ("pivot", -512.0, 1024.0),
+                ("offset", -512.0, 512.0),
+                ("sprite_pivot", -512.0, 512.0),
+            ):
+                vec = _optional_vec2(att_obj, vec_key, minimum=min_v, maximum=max_v)
+                if vec is not None:
+                    att_entry[vec_key] = vec
+            rot_val = _optional_finite_number(att_obj, "rotation", minimum=-360.0, maximum=360.0)
+            if rot_val is not None:
+                att_entry["rotation"] = rot_val
+            scale_val = _optional_scale_field(att_obj, "scale")
+            if scale_val is not None:
+                att_entry["scale"] = scale_val
+            opacity_val = _optional_finite_number(att_obj, "opacity", minimum=0.0, maximum=1.0)
+            if opacity_val is not None:
+                att_entry["opacity"] = opacity_val
+            swing_val = _optional_finite_number(att_obj, "swing_lag", minimum=0.0, maximum=1.0)
+            if swing_val is not None:
+                att_entry["swing_lag"] = swing_val
+            if "visible" in att_obj:
+                if not isinstance(att_obj["visible"], bool):
+                    raise CharacterValidationError(f"Seasonal attachment '{att_key}' visible must be a boolean.")
+                att_entry["visible"] = att_obj["visible"]
+            if "replaces_slots" in att_obj and att_obj["replaces_slots"] is not None:
+                raw_rep = att_obj["replaces_slots"]
+                if not isinstance(raw_rep, list) or len(raw_rep) > 8:
+                    raise CharacterValidationError(f"Seasonal attachment '{att_key}' replaces_slots must be a short list.")
+                att_entry["replaces_slots"] = [
+                    str(s).strip().lower() for s in raw_rep if isinstance(s, str) and s.strip()
+                ]
+            sprite_origin = _optional_str(att_obj, "sprite_origin", default="", max_len=24)
+            if sprite_origin:
+                att_entry["sprite_origin"] = sprite_origin
+            validated_atts[att_key.strip()] = att_entry
+        validated_themes[norm_theme] = {
+            "display_label": _optional_str(theme_val, "display_label", default=norm_theme.title(), max_len=48),
+            "particle_preset": _optional_str(theme_val, "particle_preset", default="", max_len=48),
+            "attachments": validated_atts,
+        }
+    return validated_themes
+
+
 def parse_character_manifest(
     payload: Mapping[str, Any],
     *,
@@ -431,12 +760,12 @@ def parse_character_manifest(
     require_mandatory_states: bool = False,
     is_builtin: bool = True,
 ) -> CharacterManifest:
-    """Validate an already-parsed JSON manifest mapping and return ``CharacterManifest``."""
+    """Validate an already-parsed JSON manifest mapping (Schema v1 or v2) and return ``CharacterManifest``."""
     schema_version = _require_positive_int(payload, "schema_version", maximum=MAX_SCHEMA_VERSION)
     character_id = _require_non_empty_str(payload, "character_id", max_len=48)
-    if not _ID_PATTERN.match(character_id):
+    if not is_valid_character_id(character_id):
         raise CharacterValidationError(
-            f"Invalid character_id '{character_id}'; expected lowercase alphanumeric/hyphen/underscore."
+            f"Invalid character_id '{character_id}'; expected safe lowercase alphanumeric/hyphen/underscore (non-reserved)."
         )
 
     display_name = _require_non_empty_str(payload, "display_name", max_len=40)
@@ -554,12 +883,53 @@ def parse_character_manifest(
             verify_files_exist=verify_files_exist,
         )
 
+    raw_cat = payload.get("character_category")
+    if raw_cat is not None:
+        if not isinstance(raw_cat, str) or raw_cat.strip().lower() not in _ALLOWED_CHARACTER_CATEGORIES:
+            raise CharacterValidationError(
+                f"Unsupported character_category '{raw_cat}'; expected one of {sorted(_ALLOWED_CHARACTER_CATEGORIES)}."
+            )
+        character_category = raw_cat.strip().lower()
+    else:
+        character_category = "classic" if is_builtin else "custom"
+
+    identity_meta = _parse_identity_meta(payload.get("identity"))
+    rig_meta = _validate_rig_meta(
+        payload.get("rig"),
+        character_root=character_root,
+        verify_files_exist=verify_files_exist,
+    )
+    anim_profile_meta: dict[str, Any] | None = None
+    if payload.get("animation_profile") is not None:
+        if not isinstance(payload["animation_profile"], Mapping):
+            raise CharacterValidationError("Manifest field 'animation_profile' must be a JSON object.")
+        anim_profile_meta = dict(payload["animation_profile"])
+    seasonal_meta = _validate_seasonal_appearance(
+        payload.get("seasonal_appearance"),
+        character_root=character_root,
+        verify_files_exist=verify_files_exist,
+    )
+
     personality_profile_id: str | None = None
-    if payload.get("personality_profile") is not None:
+    if payload.get("personality_profile_id") is not None:
+        personality_profile_id = _require_non_empty_str(payload, "personality_profile_id", max_len=48)
+    elif payload.get("personality_profile") is not None:
         personality_profile_id = _require_non_empty_str(payload, "personality_profile", max_len=48)
     inline_personality = _parse_inline_personality(
         payload.get("personality"),
         defined_animations=set(animations.keys()),
+    )
+    if personality_profile_id is None and inline_personality and inline_personality.get("base_profile_id"):
+        personality_profile_id = str(inline_personality["base_profile_id"])
+    fallback_py_id = (
+        str(inline_personality["fallback_python_profile_id"])
+        if inline_personality and inline_personality.get("fallback_python_profile_id")
+        else None
+    )
+    behaviour_meta = (
+        dict(inline_personality["behaviour"])
+        if inline_personality and isinstance(inline_personality.get("behaviour"), Mapping)
+        else None
     )
 
     return CharacterManifest(
@@ -580,10 +950,17 @@ def parse_character_manifest(
         author=author,
         art_style=art_style,
         personality_profile_id=personality_profile_id,
+        fallback_python_profile_id=fallback_py_id,
         inline_personality=inline_personality,
         state_fallbacks=state_fallbacks,
         preview_path=preview_path,
         is_builtin=is_builtin,
+        character_category=character_category,
+        identity_meta=identity_meta,
+        rig_meta=rig_meta,
+        animation_profile_meta=anim_profile_meta,
+        seasonal_appearance_meta=seasonal_meta,
+        behaviour_meta=behaviour_meta,
     )
 
 

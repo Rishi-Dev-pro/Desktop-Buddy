@@ -173,6 +173,16 @@ class OnboardingWindow(QWidget):
         self._enable_transitions = bool(enable_transitions)
         self._finished_cleanly = False
         self._preview_connected = False
+        self._initial_preview_character_id: str | None = (
+            animation_controller.manifest.character_id
+            if animation_controller is not None and animation_controller.manifest is not None
+            else None
+        )
+        self._initial_seasonal_enabled: bool = (
+            animation_controller.seasonal_state.enabled
+            if animation_controller is not None
+            else False
+        )
         self._fade_animation: QPropertyAnimation | None = None
 
         self.setObjectName("onboardingWindow")
@@ -256,19 +266,27 @@ class OnboardingWindow(QWidget):
         self.back_button.setProperty("role", "secondary")
         self.back_button.setAccessibleName("Back to previous onboarding step")
 
+        self.skip_button = QPushButton("Skip", self)
+        self.skip_button.setObjectName("skipButton")
+        self.skip_button.setProperty("role", "secondary")
+        self.skip_button.setAccessibleName("Skip onboarding and keep default companion")
+
         self.next_button = QPushButton("Continue", self)
         self.next_button.setObjectName("nextButton")
         self.next_button.setProperty("role", "primary")
         self.next_button.setDefault(True)
 
         footer_row.addWidget(self.back_button)
+        footer_row.addWidget(self.skip_button)
         footer_row.addStretch(1)
         footer_row.addWidget(self.next_button)
         root_layout.addLayout(footer_row)
 
         self.back_button.clicked.connect(self.handle_back)
+        self.skip_button.clicked.connect(self.handle_skip)
         self.next_button.clicked.connect(self.handle_next)
         self.choose_buddy_screen.selection_changed.connect(self._on_character_selection_changed)
+        self.preferences_screen.seasonal_appearance_cb.toggled.connect(self._on_seasonal_toggled)
         self.user_name_screen.submit_requested.connect(self.handle_next)
         self.name_buddy_screen.submit_requested.connect(self.handle_next)
 
@@ -298,13 +316,48 @@ class OnboardingWindow(QWidget):
             return
         if not self._preview_connected:
             self._animation_controller.frame_ready.connect(self.preview_surface.set_frame)
+            self._animation_controller.rig_bundle_changed.connect(self.preview_surface.set_rig_bundle)
+            self._animation_controller.pose_ready.connect(self.preview_surface.set_rig_pose)
+            self._animation_controller.seasonal_effect_changed.connect(
+                self.preview_surface.set_seasonal_effect_config
+            )
             self._preview_connected = True
+        active_cid = (
+            self._animation_controller.manifest.character_id
+            if self._animation_controller.manifest is not None
+            else None
+        )
+        if active_cid != self._controller.profile.character_id:
+            target_manifest = self._controller.character_registry.load_manifest(
+                self._controller.profile.character_id
+            )
+            if target_manifest is not None:
+                self._animation_controller.switch_character(target_manifest)
+                active_cid = target_manifest.character_id
+        self.preview_surface.set_rig_bundle(self._animation_controller.active_rig_bundle())
+        self.preview_surface.set_rig_pose(self._animation_controller.active_rig_pose())
         current_pm = self._animation_controller.current_pixmap()
         self.preview_surface.set_frame(current_pm)
-        if current_pm is not None:
-            self.choose_buddy_screen.set_character_thumbnail(
-                self._controller.profile.character_id,
-                current_pm,
+        if current_pm is not None and active_cid == self._controller.profile.character_id:
+            opt = next(
+                (
+                    item
+                    for item in self._controller.available_characters()
+                    if item.character_id == active_cid
+                ),
+                None,
+            )
+            if opt is not None and not opt.preview_path:
+                self.choose_buddy_screen.set_character_thumbnail(active_cid, current_pm)
+
+    def _on_seasonal_toggled(self, enabled: bool) -> None:
+        self._controller.profile.seasonal_appearance_enabled = bool(enabled)
+        if self._animation_controller is not None:
+            self._animation_controller.configure_seasonal(
+                enabled=bool(enabled),
+                theme_id="christmas" if enabled else "none",
+                snowfall_enabled=False,
+                smooth=True,
             )
 
     def _on_character_selection_changed(self, character_id: str) -> None:
@@ -325,10 +378,19 @@ class OnboardingWindow(QWidget):
         if not self._preview_connected or self._animation_controller is None:
             return
         self._preview_connected = False
-        try:
-            self._animation_controller.frame_ready.disconnect(self.preview_surface.set_frame)
-        except (RuntimeError, TypeError):
-            pass
+        for sig, slot in (
+            (self._animation_controller.frame_ready, self.preview_surface.set_frame),
+            (self._animation_controller.rig_bundle_changed, self.preview_surface.set_rig_bundle),
+            (self._animation_controller.pose_ready, self.preview_surface.set_rig_pose),
+            (
+                self._animation_controller.seasonal_effect_changed,
+                self.preview_surface.set_seasonal_effect_config,
+            ),
+        ):
+            try:
+                sig.disconnect(slot)
+            except (RuntimeError, TypeError):
+                pass
 
     def _sync_fields_from_profile(self) -> None:
         profile = self._controller.profile
@@ -440,6 +502,7 @@ class OnboardingWindow(QWidget):
                 start_with_windows=self.preferences_screen.start_with_windows_cb.isChecked(),
                 always_on_top=self.preferences_screen.always_on_top_cb.isChecked(),
                 interaction_preference=self.preferences_screen.selected_interaction_preference(),
+                seasonal_appearance_enabled=self.preferences_screen.seasonal_appearance_cb.isChecked(),
             )
             self._sync_ui_to_step(animate=True)
             return
@@ -451,11 +514,43 @@ class OnboardingWindow(QWidget):
             self.onboarding_finished.emit(persisted)
             self.close()
 
+    def handle_skip(self) -> None:
+        """Skip onboarding and retain default companion and seasonal settings."""
+        persisted = self._controller.skip_onboarding()
+        if self._animation_controller is not None:
+            default_manifest = self._controller.character_registry.load_manifest(
+                persisted["character_id"],
+                allow_fallback_to_default=True,
+            )
+            if default_manifest is not None:
+                self._animation_controller.switch_character(default_manifest)
+            self._animation_controller.configure_seasonal(
+                enabled=False,
+                theme_id="none",
+                snowfall_enabled=False,
+                smooth=False,
+            )
+        self._finished_cleanly = True
+        self._unbind_preview_controller()
+        self.onboarding_finished.emit(persisted)
+        self.close()
+
     def closeEvent(self, event: QCloseEvent) -> None:
         """Ensure signal disconnection and emit cancellation if closed before Finish."""
         if self._fade_animation is not None:
             self._fade_animation.stop()
         self._unbind_preview_controller()
         if not self._finished_cleanly:
+            if self._animation_controller is not None and self._initial_preview_character_id:
+                orig = self._controller.character_registry.load_manifest(
+                    self._initial_preview_character_id
+                )
+                if orig is not None:
+                    self._animation_controller.switch_character(orig)
+                self._animation_controller.configure_seasonal(
+                    enabled=self._initial_seasonal_enabled,
+                    theme_id="christmas" if self._initial_seasonal_enabled else "none",
+                    smooth=False,
+                )
             self.onboarding_canceled.emit()
         super().closeEvent(event)

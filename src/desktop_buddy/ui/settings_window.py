@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, Qt, QUrl, Signal
 from PySide6.QtGui import QCloseEvent, QDesktopServices, QKeyEvent
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -47,8 +47,18 @@ from desktop_buddy.core.constants import (
     APP_VERSION,
     BUDDY_NAME_MAX_LENGTH,
     DEFAULT_BUDDY_DISPLAY_NAME,
+    DEFAULT_GROQ_MODEL,
+    DEFAULT_PERSONALITY_PROFILE,
+    ONLINE_INTELLIGENCE_ENABLED,
     SETTINGS_SCHEMA_VERSION,
+    SUPPORTED_GROQ_MODELS,
     get_platform_info,
+)
+from desktop_buddy.personality import (
+    format_personality_preview_sample,
+    get_ts_personality_metadata,
+    list_ts_personality_metadata,
+    resolve_personality_routing,
 )
 from desktop_buddy.utilities.models import DEFAULT_FOCUS_PRESETS, normalize_hhmm
 
@@ -352,6 +362,7 @@ class BuddySettingsWindow(QWidget):
         )
         self._syncing: bool = False
         self._section_keys: list[str] = [k for k, _t, _s in SETTINGS_SECTIONS]
+        self._empty_memory_label: QLabel | None = None
 
         self.setObjectName("settingsWindowRoot")
         self.setWindowTitle(f"{APP_NAME} — Settings")
@@ -648,6 +659,46 @@ class BuddySettingsWindow(QWidget):
         note.setWordWrap(True)
         box.addWidget(note)
         layout.addWidget(card)
+
+        # Compact optional Seasonal Appearance card (OFF by default)
+        seasonal_card, seasonal_box = self._make_card("Seasonal Appearance (Optional)", page)
+        self.christmas_mode_cb = QCheckBox(
+            "Enable Christmas mode (optional festive outfits & holiday accents)",
+            seasonal_card,
+        )
+        self.christmas_mode_cb.setObjectName("settingsChristmasModeCb")
+        self.christmas_mode_cb.toggled.connect(self._on_christmas_mode_toggled)
+        seasonal_box.addWidget(self.christmas_mode_cb)
+
+        self.seasonal_snowfall_cb = QCheckBox(
+            "Enable gentle Christmas snowfall around your companion",
+            seasonal_card,
+        )
+        self.seasonal_snowfall_cb.setObjectName("settingsSeasonalSnowfallCb")
+        self.seasonal_snowfall_cb.toggled.connect(
+            lambda v: self._emit_update({"seasonal_snowfall_enabled": bool(v)})
+        )
+        seasonal_box.addWidget(self.seasonal_snowfall_cb)
+
+        self.reduced_seasonal_cb = QCheckBox(
+            "Reduced seasonal effects (keep festive outfit, pause snow particles)",
+            seasonal_card,
+        )
+        self.reduced_seasonal_cb.setObjectName("settingsReducedSeasonalCb")
+        self.reduced_seasonal_cb.toggled.connect(
+            lambda v: self._emit_update({"reduced_seasonal_effects": bool(v)})
+        )
+        seasonal_box.addWidget(self.reduced_seasonal_cb)
+
+        self.seasonal_status_note = QLabel(
+            "Optional festive appearance — OFF by default. Disabling restores your companion's original look.",
+            seasonal_card,
+        )
+        self.seasonal_status_note.setObjectName("mutedHint")
+        self.seasonal_status_note.setWordWrap(True)
+        seasonal_box.addWidget(self.seasonal_status_note)
+        layout.addWidget(seasonal_card)
+
         layout.addStretch(1)
         return page
 
@@ -656,6 +707,39 @@ class BuddySettingsWindow(QWidget):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 8, 6)
         layout.setSpacing(10)
+
+        prof_card, prof_box = self._make_card("Conversation Personality", page)
+        char_row = QHBoxLayout()
+        self.interaction_visual_char_label = QLabel("Visual character: Mochi (default_buddy)", prof_card)
+        self.interaction_visual_char_label.setObjectName("mutedCaption")
+        self.interaction_choose_char_btn = QPushButton("Choose Character...", prof_card)
+        self.interaction_choose_char_btn.setObjectName("settingsInteractionChooseCharBtn")
+        self.interaction_choose_char_btn.clicked.connect(self._on_open_library_clicked)
+        char_row.addWidget(self.interaction_visual_char_label, 1)
+        char_row.addWidget(self.interaction_choose_char_btn)
+        prof_box.addLayout(char_row)
+
+        prof_form = QFormLayout()
+        prof_form.setSpacing(8)
+        self.personality_profile_combo = QComboBox(prof_card)
+        self.personality_profile_combo.setObjectName("settingsPersonalityProfileCombo")
+        self.personality_profile_combo.addItem("Auto (Character Default)", DEFAULT_PERSONALITY_PROFILE)
+        for meta in list_ts_personality_metadata():
+            self.personality_profile_combo.addItem(meta.label, meta.profile_id)
+        self.personality_profile_combo.currentIndexChanged.connect(self._on_personality_profile_changed)
+        prof_form.addRow("Personality profile:", self.personality_profile_combo)
+        prof_box.addLayout(prof_form)
+
+        self.personality_summary_label = QLabel("", prof_card)
+        self.personality_summary_label.setObjectName("mutedHint")
+        self.personality_summary_label.setWordWrap(True)
+        prof_box.addWidget(self.personality_summary_label)
+
+        self.personality_sample_label = QLabel("", prof_card)
+        self.personality_sample_label.setObjectName("mutedCaption")
+        self.personality_sample_label.setWordWrap(True)
+        prof_box.addWidget(self.personality_sample_label)
+        layout.addWidget(prof_card)
 
         card, box = self._make_card("Personality and Responsiveness", page)
         form = QFormLayout()
@@ -1056,7 +1140,105 @@ class BuddySettingsWindow(QWidget):
         hist_row.addStretch(1)
         hist_row.addWidget(self.clear_history_btn)
         pv_box.addLayout(hist_row)
+
+        mem_hdr = QHBoxLayout()
+        self.companion_memory_summary_label = QLabel("Stored Companion Memory (0 active fact(s)):", priv_card)
+        self.companion_memory_summary_label.setObjectName("privacyCompanionMemorySummaryLabel")
+        self.clear_companion_memory_btn = QPushButton("Clear Companion Memory...", priv_card)
+        self.clear_companion_memory_btn.setObjectName("privacyClearCompanionMemoryBtn")
+        self.clear_companion_memory_btn.setProperty("role", "dangerBtn")
+        self.clear_companion_memory_btn.clicked.connect(self._on_clear_companion_memory_clicked)
+        mem_hdr.addWidget(self.companion_memory_summary_label, 1)
+        mem_hdr.addWidget(self.clear_companion_memory_btn)
+        pv_box.addLayout(mem_hdr)
+
+        self.companion_memory_list_container = QWidget(priv_card)
+        self.companion_memory_list_container.setObjectName("privacyCompanionMemoryList")
+        self._companion_memory_list_layout = QVBoxLayout(self.companion_memory_list_container)
+        self._companion_memory_list_layout.setContentsMargins(0, 2, 0, 2)
+        self._companion_memory_list_layout.setSpacing(4)
+        pv_box.addWidget(self.companion_memory_list_container)
         layout.addWidget(priv_card)
+
+        # Opt-in Online Intelligence (Groq API) — hidden when global offline lock is active
+        self.online_mode_combo: QComboBox | None = None
+        self.groq_model_combo: QComboBox | None = None
+        self.online_consent_cb: QCheckBox | None = None
+        self.online_send_history_cb: QCheckBox | None = None
+        self.groq_key_edit: QLineEdit | None = None
+        self.save_groq_key_btn: QPushButton | None = None
+        self.remove_groq_key_btn: QPushButton | None = None
+        self.groq_key_status_label: QLabel | None = None
+        if ONLINE_INTELLIGENCE_ENABLED:
+            online_card, on_box = self._make_card("Online Conversation Mode (Optional Groq AI)", page)
+            on_form = QFormLayout()
+            on_form.setSpacing(6)
+            self.online_mode_combo = QComboBox(online_card)
+            self.online_mode_combo.setObjectName("privacyOnlineModeCombo")
+            self.online_mode_combo.addItem("Offline Mode (Local Default — Zero network)", "offline")
+            self.online_mode_combo.addItem("Online Mode (Groq AI with local safety fallback)", "online")
+            self.online_mode_combo.currentIndexChanged.connect(self._on_online_mode_changed)
+            on_form.addRow("Conversation mode:", self.online_mode_combo)
+
+            self.groq_model_combo = QComboBox(online_card)
+            self.groq_model_combo.setObjectName("privacyGroqModelCombo")
+            for model_id in SUPPORTED_GROQ_MODELS:
+                self.groq_model_combo.addItem(model_id, model_id)
+            self.groq_model_combo.currentIndexChanged.connect(self._on_online_model_changed)
+            on_form.addRow("Groq model:", self.groq_model_combo)
+            on_box.addLayout(on_form)
+
+            self.online_consent_cb = QCheckBox(
+                "I consent to sending sanitized chat text & active companion persona to Groq when Online Mode is selected",
+                online_card,
+            )
+            self.online_consent_cb.setObjectName("privacyOnlineConsentCb")
+            self.online_consent_cb.toggled.connect(
+                lambda v: self._emit_update({"online_consent_granted": bool(v)})
+            )
+            on_box.addWidget(self.online_consent_cb)
+
+            self.online_send_history_cb = QCheckBox(
+                "Include bounded recent turns (max 6 sanitized messages) for continuity",
+                online_card,
+            )
+            self.online_send_history_cb.setObjectName("privacyOnlineSendHistoryCb")
+            self.online_send_history_cb.toggled.connect(
+                lambda v: self._emit_update({"online_send_history": bool(v)})
+            )
+            on_box.addWidget(self.online_send_history_cb)
+
+            key_row = QHBoxLayout()
+            self.groq_key_edit = QLineEdit(online_card)
+            self.groq_key_edit.setObjectName("privacyGroqApiKeyEdit")
+            self.groq_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
+            self.groq_key_edit.setPlaceholderText("Paste Groq API key (saved in Windows Credential Manager)...")
+            self.save_groq_key_btn = QPushButton("Save Key", online_card)
+            self.save_groq_key_btn.setObjectName("privacySaveGroqKeyBtn")
+            self.save_groq_key_btn.setProperty("role", "secondaryBtn")
+            self.save_groq_key_btn.clicked.connect(self._on_save_groq_key_clicked)
+            self.remove_groq_key_btn = QPushButton("Remove Key", online_card)
+            self.remove_groq_key_btn.setObjectName("privacyRemoveGroqKeyBtn")
+            self.remove_groq_key_btn.setProperty("role", "dangerBtn")
+            self.remove_groq_key_btn.clicked.connect(self._on_remove_groq_key_clicked)
+            key_row.addWidget(self.groq_key_edit, 1)
+            key_row.addWidget(self.save_groq_key_btn)
+            key_row.addWidget(self.remove_groq_key_btn)
+            on_box.addLayout(key_row)
+
+            self.groq_key_status_label = QLabel("", online_card)
+            self.groq_key_status_label.setObjectName("privacyGroqKeyStatusLabel")
+            self.groq_key_status_label.setWordWrap(True)
+            on_box.addWidget(self.groq_key_status_label)
+
+            on_note = QLabel(
+                "API keys stay encrypted in Windows Credential Manager (or GROQ_API_KEY env fallback) and never enter settings.json, backups, or logs. Local SafetyGuard validates every reply.",
+                online_card,
+            )
+            on_note.setObjectName("mutedHint")
+            on_note.setWordWrap(True)
+            on_box.addWidget(on_note)
+            layout.addWidget(online_card)
 
         # Data Location & Overview
         data_card, d_box = self._make_card("Local Data Location and Overview", page)
@@ -1221,7 +1403,7 @@ class BuddySettingsWindow(QWidget):
         """Open a developer contact link with the operating system's handler."""
         try:
             opened = bool(QDesktopServices.openUrl(QUrl(url)))
-        except Exception:  # pragma: no cover - defensive around shell hand-off
+        except (OSError, RuntimeError, TypeError, ValueError):  # pragma: no cover - defensive around shell hand-off
             opened = False
         if not opened:
             self._set_status_message("Could not open link", error=True)
@@ -1263,6 +1445,16 @@ class BuddySettingsWindow(QWidget):
             disp = str(settings.get("character_display_name", DEFAULT_BUDDY_DISPLAY_NAME))
             self.general_char_label.setText(f"Active companion: {disp} ({char_id})")
             self.appearance_char_label.setText(f"Companion: {disp} ({char_id})")
+            self.interaction_visual_char_label.setText(f"Visual character: {disp} ({char_id})")
+
+            pp_val = str(settings.get("personality_profile", DEFAULT_PERSONALITY_PROFILE))
+            pp_idx = max(self.personality_profile_combo.findData(pp_val), 0)
+            self.personality_profile_combo.setCurrentIndex(pp_idx)
+            self._refresh_personality_preview(
+                character_id=char_id,
+                personality_profile=str(self.personality_profile_combo.currentData() or DEFAULT_PERSONALITY_PROFILE),
+                user_name=str(settings.get("user_name", "")),
+            )
             self.always_on_top_cb.setChecked(bool(settings.get("always_on_top", True)))
             self.startup_greeting_cb.setChecked(bool(settings.get("startup_greeting_enabled", True)))
             self.close_to_tray_cb.setChecked(bool(settings.get("close_to_tray_on_close", False)))
@@ -1282,6 +1474,12 @@ class BuddySettingsWindow(QWidget):
 
             self.speech_bubbles_cb.setChecked(bool(settings.get("speech_bubbles_enabled", True)))
             self.reduced_effects_cb.setChecked(bool(settings.get("reduced_visual_effects", False)))
+            xmas_on = bool(settings.get("seasonal_appearance_enabled", False))
+            self.christmas_mode_cb.setChecked(xmas_on)
+            self.seasonal_snowfall_cb.setChecked(bool(settings.get("seasonal_snowfall_enabled", False)))
+            self.reduced_seasonal_cb.setChecked(bool(settings.get("reduced_seasonal_effects", False)))
+            self.seasonal_snowfall_cb.setEnabled(xmas_on)
+            self.reduced_seasonal_cb.setEnabled(xmas_on)
 
             pref = str(settings.get("interaction_preference", "balanced"))
             pref_idx = self.interaction_pref_combo.findData(pref)
@@ -1348,6 +1546,22 @@ class BuddySettingsWindow(QWidget):
             self.privacy_quiet_cb.setChecked(pref == "quiet")
             self.history_enabled_cb.setChecked(bool(settings.get("conversation_history_enabled", True)))
             self.retention_spin.setValue(int(settings.get("conversation_history_retention_days", 14)))
+
+            if self.online_mode_combo is not None:
+                cmode = str(settings.get("conversation_mode", "offline"))
+                cm_idx = self.online_mode_combo.findData(cmode)
+                if cm_idx >= 0:
+                    self.online_mode_combo.setCurrentIndex(cm_idx)
+            if self.groq_model_combo is not None:
+                gmodel = str(settings.get("groq_model", DEFAULT_GROQ_MODEL))
+                gm_idx = self.groq_model_combo.findData(gmodel)
+                if gm_idx >= 0:
+                    self.groq_model_combo.setCurrentIndex(gm_idx)
+            if self.online_consent_cb is not None:
+                self.online_consent_cb.setChecked(bool(settings.get("online_consent_granted", False)))
+            if self.online_send_history_cb is not None:
+                self.online_send_history_cb.setChecked(bool(settings.get("online_send_history", True)))
+            self._refresh_groq_credential_status_ui()
         finally:
             self._syncing = False
 
@@ -1361,9 +1575,117 @@ class BuddySettingsWindow(QWidget):
             lines.append(f"• {cat.title} ({editable_tag}): {state_txt}")
         lines.append(f"Total local storage: {_format_size(overview.total_bytes)}")
         self.overview_label.setText("\n".join(lines))
+        self._refresh_companion_memory_ui()
         return overview
 
+    def _refresh_companion_memory_ui(self) -> None:
+        removed_dynamic = False
+        while self._companion_memory_list_layout.count():
+            child = self._companion_memory_list_layout.takeAt(0)
+            if child is None:
+                continue
+            widget = child.widget()
+            if widget is None:
+                continue
+            if widget is self._empty_memory_label:
+                widget.setVisible(False)
+                continue
+            for btn in widget.findChildren(QPushButton):
+                try:
+                    btn.clicked.disconnect()
+                except (RuntimeError, TypeError):
+                    pass
+            widget.hide()
+            widget.setParent(None)
+            widget.deleteLater()
+            removed_dynamic = True
+        if removed_dynamic:
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+        items = self._context.list_companion_memory_items(include_superseded=False)
+        self.companion_memory_summary_label.setText(
+            f"Stored Companion Memory ({len(items)} active item(s); zero raw transcripts):"
+        )
+        self.clear_companion_memory_btn.setEnabled(len(items) > 0)
+        if not items:
+            if self._empty_memory_label is None:
+                self._empty_memory_label = QLabel(
+                    "No durable companion facts saved yet.",
+                    self.companion_memory_list_container,
+                )
+                self._empty_memory_label.setObjectName("mutedHint")
+            self._companion_memory_list_layout.addWidget(self._empty_memory_label)
+            self._empty_memory_label.setVisible(True)
+            return
+
+        for item in items[:16]:
+            row_widget = QWidget(self.companion_memory_list_container)
+            row_layout = QHBoxLayout(row_widget)
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            row_layout.setSpacing(6)
+            tag = "tentative" if item.epistemic_status == "tentative" else "confirmed"
+            lbl = QLabel(f"• {item.subject}: {item.value} ({tag})", row_widget)
+            lbl.setWordWrap(True)
+            forget_btn = QPushButton("Forget", row_widget)
+            forget_btn.setProperty("role", "secondaryBtn")
+            forget_btn.setObjectName(f"forgetMemBtn_{item.item_id}")
+            forget_btn.clicked.connect(
+                lambda _checked=False, target_id=item.item_id: self._on_delete_companion_memory_item(target_id)
+            )
+            row_layout.addWidget(lbl, 1)
+            row_layout.addWidget(forget_btn, 0)
+            self._companion_memory_list_layout.addWidget(row_widget)
+
     # ------------------------------------------------------------------ Helpers & Slots
+    def _refresh_personality_preview(
+        self,
+        *,
+        character_id: str,
+        personality_profile: str,
+        user_name: str,
+    ) -> None:
+        manifest = self._context.animation_controller.manifest
+        routing = resolve_personality_routing(
+            character_id,
+            configured_personality_profile=personality_profile,
+            manifest=manifest,
+        )
+        if routing.resolved_ts_profile_id is not None:
+            meta = get_ts_personality_metadata(routing.resolved_ts_profile_id)
+            bridge = self._context.interaction_controller.node_bridge if self._context.interaction_controller else None
+            engine_note = (
+                "TypeScript Personality Engine"
+                if (bridge is not None and bridge.is_available)
+                else "Python Offline Fallback (Node unavailable)"
+            )
+            desc = meta.summary if meta is not None else routing.python_profile.tone_summary
+            title = meta.label if meta is not None else routing.resolved_ts_profile_id
+            prefix = "Auto → " if routing.configured_setting == DEFAULT_PERSONALITY_PROFILE else ""
+            self.personality_summary_label.setText(f"{prefix}{title} • {engine_note}\n{desc}")
+        else:
+            self.personality_summary_label.setText(
+                f"Auto → {routing.python_profile.default_display_name} • Built-in Python Engine\n"
+                f"{routing.python_profile.tone_summary}"
+            )
+        sample = format_personality_preview_sample(
+            personality_profile,
+            character_id=character_id,
+            manifest=manifest,
+            user_name=user_name,
+        )
+        self.personality_sample_label.setText(f'Sample preview: "{sample}"')
+
+    def _on_personality_profile_changed(self) -> None:
+        selected = str(self.personality_profile_combo.currentData() or DEFAULT_PERSONALITY_PROFILE)
+        char_id = str(self._context.settings.get("character_id", "default_buddy"))
+        user_name = str(self._context.settings.get("user_name", ""))
+        self._refresh_personality_preview(
+            character_id=char_id,
+            personality_profile=selected,
+            user_name=user_name,
+        )
+        self._emit_update({"personality_profile": selected})
+
     def _set_status_message(self, text: str, *, error: bool = False) -> None:
         self.status_pill.setText(text)
         self.status_pill.setObjectName("statusWarningPill" if error else "statusSavedPill")
@@ -1449,6 +1771,19 @@ class BuddySettingsWindow(QWidget):
             return
         self.opacity_value_label.setText(f"{value}%")
         self._emit_update({"buddy_opacity": value / 100.0})
+
+    def _on_christmas_mode_toggled(self, checked: bool) -> None:
+        enabled = bool(checked)
+        self.seasonal_snowfall_cb.setEnabled(enabled)
+        self.reduced_seasonal_cb.setEnabled(enabled)
+        if self._syncing:
+            return
+        self._emit_update(
+            {
+                "seasonal_appearance_enabled": enabled,
+                "active_seasonal_theme": "christmas" if enabled else "none",
+            }
+        )
 
     def _on_interaction_pref_changed(self) -> None:
         if self._syncing:
@@ -1538,6 +1873,54 @@ class BuddySettingsWindow(QWidget):
             return
         self._emit_update({"interaction_preference": "quiet" if checked else "balanced"})
 
+    def _on_online_mode_changed(self, _index: int) -> None:
+        if self._syncing or self.online_mode_combo is None:
+            return
+        mode = str(self.online_mode_combo.currentData() or "offline")
+        self._emit_update({"conversation_mode": mode})
+
+    def _on_online_model_changed(self, _index: int) -> None:
+        if self._syncing or self.groq_model_combo is None:
+            return
+        model_id = str(self.groq_model_combo.currentData() or DEFAULT_GROQ_MODEL)
+        self._emit_update({"groq_model": model_id})
+
+    def _refresh_groq_credential_status_ui(self) -> None:
+        if self.groq_key_status_label is None:
+            return
+        configured, source, masked = self._context.groq_credential_status()
+        if configured:
+            self.groq_key_status_label.setText(f"API Key: {masked} (source: {source})")
+            self.groq_key_status_label.setStyleSheet("color: #047857; font-size: 11px; font-weight: 600;")
+        else:
+            self.groq_key_status_label.setText("API Key: Not configured (Offline Mode active)")
+            self.groq_key_status_label.setStyleSheet("color: #6B7280; font-size: 11px;")
+
+    def _on_save_groq_key_clicked(self) -> None:
+        if self.groq_key_edit is None:
+            return
+        raw = self.groq_key_edit.text()
+        self.groq_key_edit.clear()
+        res = self._context.save_groq_api_key(raw)
+        self._refresh_groq_credential_status_ui()
+        if res.success:
+            self._set_status_message("Saved API key securely")
+        else:
+            if self.groq_key_status_label is not None:
+                self.groq_key_status_label.setText(res.error_message or "Could not save key")
+                self.groq_key_status_label.setStyleSheet("color: #B91C1C; font-size: 11px; font-weight: 600;")
+            self._set_status_message("Invalid API key", error=True)
+
+    def _on_remove_groq_key_clicked(self) -> None:
+        if self.groq_key_edit is not None:
+            self.groq_key_edit.clear()
+        res = self._context.delete_groq_api_key()
+        self._refresh_groq_credential_status_ui()
+        if res.success:
+            self._set_status_message("Removed API key")
+        else:
+            self._set_status_message(res.error_message or "Failed to remove key", error=True)
+
     def _on_open_folder_clicked(self) -> None:
         self._context.app_data_dir.mkdir(parents=True, exist_ok=True)
         if not self._open_folder_fn(self._context.app_data_dir):
@@ -1595,6 +1978,8 @@ class BuddySettingsWindow(QWidget):
             f"Includes settings: {'Yes' if preview.has_settings else 'No'}\n"
             f"Daily tasks: {preview.task_count}\n"
             f"Conversation memory entries: {preview.history_count}\n"
+            f"Companion memory items: {preview.companion_memory_count if preview.has_companion_memory else 'None'}\n"
+            f"Relationship profiles: {preview.relationship_profile_count if preview.has_relationship else 'None'}\n"
             f"Custom characters: {len(preview.custom_characters)} ({char_names})\n\n"
             "Restoring replaces your current Desktop Buddy settings, tasks, history, and custom characters with this backup."
         )
@@ -1657,6 +2042,29 @@ class BuddySettingsWindow(QWidget):
             return
         self.refresh_data_overview()
         self._set_status_message("History cleared")
+
+    def _on_delete_companion_memory_item(self, item_id: str) -> None:
+        if self._context.delete_companion_memory_item(item_id):
+            self._set_status_message("Memory item forgotten")
+        else:
+            self.refresh_data_overview()
+            self._set_status_message("Could not forget item", error=True)
+
+    def _on_clear_companion_memory_clicked(self) -> None:
+        if not self._confirm_fn(
+            self,
+            "Clear Companion Memory?",
+            "Delete all durable companion facts, preferences, and learned communication style from disk and live context?",
+            True,
+        ):
+            return
+        try:
+            self._context.clear_companion_memory()
+        except OSError as exc:
+            self._set_status_message(f"Error: {type(exc).__name__}", error=True)
+            return
+        self.refresh_data_overview()
+        self._set_status_message("Companion memory cleared")
 
     def _on_clear_tasks_clicked(self) -> None:
         if not self._confirm_fn(

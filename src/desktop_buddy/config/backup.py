@@ -6,7 +6,9 @@ import errno
 import hashlib
 import json
 import logging
+import math
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -18,9 +20,16 @@ from pathlib import Path
 from typing import Any
 
 from desktop_buddy.characters.asset_loader import inspect_media_file
+from desktop_buddy.characters.catalog import is_valid_character_id
 from desktop_buddy.characters.manifest import load_character_manifest
-from desktop_buddy.characters.registry import CharacterRegistry, find_character_manifest_path
-from desktop_buddy.config.preferences import migrate_settings_dict, validate_settings_dict
+from desktop_buddy.characters.registry import (
+    CharacterRegistry,
+    find_character_manifest_path,
+)
+from desktop_buddy.config.preferences import (
+    migrate_settings_dict,
+    validate_settings_dict,
+)
 from desktop_buddy.config.settings import SettingsManager
 from desktop_buddy.core.constants import (
     APP_NAME,
@@ -28,19 +37,52 @@ from desktop_buddy.core.constants import (
     CONFIG_FILENAME,
     SETTINGS_SCHEMA_VERSION,
 )
+from desktop_buddy.interaction.companion_memory import (
+    COMPANION_MEMORY_FILENAME,
+    CompanionMemoryCompatibilityError,
+    CompanionMemoryError,
+    CompanionMemoryStore,
+    validate_companion_memory_bytes,
+)
 from desktop_buddy.interaction.history import HISTORY_FILENAME, ConversationHistoryStore
+from desktop_buddy.personality.node_bridge import RELATIONSHIP_STATE_FILENAME
 from desktop_buddy.utilities.task_manager import TASKS_FILENAME, TaskManager
 from desktop_buddy.utils.archive_security import (
     collect_validated_archive_entries,
     stream_archive_entry,
     validate_archive_file_bounds,
 )
+from desktop_buddy.utils.atomic_io import atomic_write_bytes
 from desktop_buddy.utils.paths import get_app_data_dir, get_logs_dir
 
 logger = logging.getLogger("desktop_buddy.config.backup")
 
-BACKUP_FORMAT_VERSION: int = 1
+BACKUP_FORMAT_VERSION: int = 2
 BACKUP_MANIFEST_FILENAME: str = "backup_manifest.json"
+_REL_ID_RE = re.compile(r"^[a-z0-9_-]{1,48}$")
+_REL_TOPIC_RE = re.compile(r"^[a-z0-9_-]{2,24}$")
+_VALID_REL_TIERS = frozenset({"stranger_new", "acquainted", "comfortable", "close_companion"})
+_ALLOWED_REL_ENTRY_KEYS = frozenset(
+    {
+        "profileId",
+        "characterId",
+        "familiarity",
+        "trust",
+        "comfort",
+        "affection",
+        "sharedInteractions",
+        "positiveMoments",
+        "sharedTopics",
+        "tier",
+        "updatedAt",
+        "sessionCount",
+        "sessionStartAt",
+        "sessionLastInteractionAt",
+        "sessionTurns",
+        "sessionMeaningfulTurns",
+        "sessionStartFamiliarity",
+    }
+)
 MAX_BACKUP_ARCHIVE_BYTES: int = 20 * 1024 * 1024  # 20 MiB
 MAX_BACKUP_UNCOMPRESSED_BYTES: int = 40 * 1024 * 1024  # 40 MiB
 MAX_BACKUP_SINGLE_FILE_BYTES: int = 4 * 1024 * 1024  # 4 MiB
@@ -100,6 +142,10 @@ class BackupPreview:
     history_count: int
     custom_characters: tuple[tuple[str, str], ...]
     total_uncompressed_bytes: int
+    has_relationship: bool = False
+    relationship_profile_count: int = 0
+    has_companion_memory: bool = False
+    companion_memory_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -138,12 +184,149 @@ def _dir_size_and_files(directory: Path) -> tuple[int, int]:
     return total_bytes, count
 
 
+def _validate_relationship_entries_map(
+    entries: Any,
+    *,
+    section_name: str,
+    character_mode: bool = False,
+) -> int:
+    if not isinstance(entries, dict):
+        raise BackupError(f"Backup relationship_state.json has invalid '{section_name}' map.")
+
+    for key, entry in entries.items():
+        if character_mode:
+            if not isinstance(key, str) or not is_valid_character_id(key):
+                raise BackupError("Backup relationship_state.json contains an invalid character key.")
+        elif not isinstance(key, str) or not _REL_ID_RE.match(key):
+            raise BackupError("Backup relationship_state.json contains an invalid profile key.")
+        if not isinstance(entry, dict):
+            raise BackupError(f"Backup relationship entry '{key}' must be an object.")
+        unexpected = set(entry.keys()) - _ALLOWED_REL_ENTRY_KEYS
+        if unexpected:
+            raise BackupError(
+                f"Backup relationship entry '{key}' contains disallowed fields ({', '.join(sorted(unexpected)[:3])})."
+            )
+        pid = entry.get("profileId")
+        if pid is not None and (not isinstance(pid, str) or not _REL_ID_RE.match(pid.strip().lower())):
+            raise BackupError(f"Backup relationship entry '{key}' has invalid profileId.")
+        cid = entry.get("characterId")
+        if character_mode:
+            if cid is not None and (not isinstance(cid, str) or cid.strip().lower() != key):
+                raise BackupError(f"Backup relationship entry '{key}' has mismatched characterId.")
+        elif cid is not None and (not isinstance(cid, str) or not is_valid_character_id(cid.strip().lower())):
+            raise BackupError(f"Backup relationship entry '{key}' has invalid characterId.")
+
+        for score_key in ("familiarity", "trust", "comfort", "affection"):
+            val = entry.get(score_key)
+            if (
+                isinstance(val, bool)
+                or not isinstance(val, (int, float))
+                or not math.isfinite(val)
+                or val < 0.0
+                or val > 1.0
+            ):
+                raise BackupError(f"Backup relationship entry '{key}' has invalid {score_key}.")
+
+        for count_key in ("sharedInteractions", "positiveMoments"):
+            val = entry.get(count_key)
+            if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+                raise BackupError(f"Backup relationship entry '{key}' has invalid {count_key}.")
+
+        if int(entry["positiveMoments"]) > int(entry["sharedInteractions"]):
+            raise BackupError(f"Backup relationship entry '{key}' has inconsistent interaction counters.")
+
+        tier = entry.get("tier")
+        if not isinstance(tier, str) or tier not in _VALID_REL_TIERS:
+            raise BackupError(f"Backup relationship entry '{key}' has invalid tier.")
+
+        topics = entry.get("sharedTopics")
+        if not isinstance(topics, list) or len(topics) > 10:
+            raise BackupError(f"Backup relationship entry '{key}' has invalid sharedTopics.")
+        for topic in topics:
+            if not isinstance(topic, str) or not _REL_TOPIC_RE.match(topic):
+                raise BackupError(f"Backup relationship entry '{key}' has disallowed topic token.")
+
+        updated_at = entry.get("updatedAt")
+        if not isinstance(updated_at, str) or len(updated_at) > 64 or not updated_at.strip():
+            raise BackupError(f"Backup relationship entry '{key}' has invalid updatedAt timestamp.")
+
+        for opt_count in ("sessionCount", "sessionTurns", "sessionMeaningfulTurns"):
+            if opt_count in entry:
+                ov = entry[opt_count]
+                if isinstance(ov, bool) or not isinstance(ov, int) or ov < 0:
+                    raise BackupError(f"Backup relationship entry '{key}' has invalid {opt_count}.")
+
+        if "sessionStartFamiliarity" in entry:
+            sf = entry["sessionStartFamiliarity"]
+            if isinstance(sf, bool) or not isinstance(sf, (int, float)) or not math.isfinite(sf) or sf < 0.0 or sf > 1.0:
+                raise BackupError(f"Backup relationship entry '{key}' has invalid sessionStartFamiliarity.")
+
+        for opt_ts in ("sessionStartAt", "sessionLastInteractionAt"):
+            if opt_ts in entry:
+                ts = entry[opt_ts]
+                if not isinstance(ts, str) or len(ts) > 64 or not ts.strip():
+                    raise BackupError(f"Backup relationship entry '{key}' has invalid {opt_ts}.")
+
+    return len(entries)
+
+
+def _validate_relationship_store_bytes(raw_bytes: bytes) -> int:
+    """Validate relationship_state.json strictly before backup or restore. Returns active entity count."""
+    try:
+        parsed = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise BackupError("Backup relationship_state.json is malformed.") from exc
+    if not isinstance(parsed, dict):
+        raise BackupError("Backup relationship_state.json must contain a JSON object.")
+
+    schema_ver = parsed.get("schemaVersion")
+    if isinstance(schema_ver, bool) or not isinstance(schema_ver, int) or schema_ver < 1 or schema_ver > 2:
+        raise BackupError("Backup relationship_state.json has an unsupported schemaVersion.")
+
+    profiles = parsed.get("profiles")
+    if not isinstance(profiles, dict):
+        raise BackupError("Backup relationship_state.json is missing a valid 'profiles' map.")
+    profile_count = _validate_relationship_entries_map(profiles, section_name="profiles", character_mode=False)
+
+    char_count = 0
+    if "characters" in parsed:
+        char_count = _validate_relationship_entries_map(
+            parsed["characters"],
+            section_name="characters",
+            character_mode=True,
+        )
+    elif schema_ver >= 2 and profile_count == 0 and "legacyProfiles" not in parsed:
+        raise BackupError("Backup relationship_state.json v2 is missing 'characters'.")
+
+    if "legacyProfiles" in parsed:
+        _validate_relationship_entries_map(
+            parsed["legacyProfiles"],
+            section_name="legacyProfiles",
+            character_mode=False,
+        )
+
+    return char_count if char_count > 0 else profile_count
+
+
+def _validate_companion_memory_bytes(raw_bytes: bytes) -> int:
+    """Validate companion_memory.json strictly before backup or restore. Returns active item count."""
+    try:
+        _parsed, count = validate_companion_memory_bytes(raw_bytes)
+        return count
+    except CompanionMemoryCompatibilityError as exc:
+        raise BackupCompatibilityError(str(exc)) from exc
+    except CompanionMemoryError as exc:
+        raise BackupError(str(exc)) from exc
+
+
 def inspect_app_data_overview(app_data_dir: Path | str | None = None) -> AppDataOverview:
     """Inspect local Desktop Buddy data files cleanly without mutating anything."""
     root = get_app_data_dir(app_data_dir)
     settings_path = root / CONFIG_FILENAME
     tasks_path = root / TASKS_FILENAME
     history_path = root / HISTORY_FILENAME
+    mem_path = root / COMPANION_MEMORY_FILENAME
+    rel_path = root / RELATIONSHIP_STATE_FILENAME
     chars_dir = root / "characters"
     logs_dir = get_logs_dir(root)
     backups_dir = root / "backups"
@@ -155,6 +338,21 @@ def inspect_app_data_overview(app_data_dir: Path | str | None = None) -> AppData
     history_count = (
         len(ConversationHistoryStore(app_data_dir=root).load()) if history_path.is_file() else 0
     )
+    rel_size = rel_path.stat().st_size if rel_path.is_file() else 0
+    rel_profile_count = 0
+    if rel_path.is_file():
+        try:
+            rel_profile_count = _validate_relationship_store_bytes(rel_path.read_bytes())
+        except (OSError, BackupError):
+            rel_profile_count = 0
+
+    mem_size = mem_path.stat().st_size if mem_path.is_file() else 0
+    mem_item_count = 0
+    if mem_path.is_file():
+        try:
+            mem_item_count = len(CompanionMemoryStore(app_data_dir=root).list_items())
+        except OSError:
+            mem_item_count = 0
 
     custom_dirs = (
         [d for d in chars_dir.iterdir() if d.is_dir() and not d.is_symlink()]
@@ -192,6 +390,24 @@ def inspect_app_data_overview(app_data_dir: Path | str | None = None) -> AppData
             item_count=history_count,
             size_bytes=history_size,
             user_editable=False,
+        ),
+        DataCategoryOverview(
+            key="companion_memory",
+            title="Companion Memory",
+            description="Structured non-transcript user facts, preferences, and style notes (companion_memory.json).",
+            exists=mem_path.is_file(),
+            item_count=mem_item_count,
+            size_bytes=mem_size,
+            user_editable=True,
+        ),
+        DataCategoryOverview(
+            key="relationship",
+            title="Companion Relationship State",
+            description="Per-character familiarity, trust, comfort, and session counters (relationship_state.json).",
+            exists=rel_path.is_file(),
+            item_count=rel_profile_count,
+            size_bytes=rel_size,
+            user_editable=True,
         ),
         DataCategoryOverview(
             key="characters",
@@ -274,6 +490,15 @@ def _validate_character_pack_folder(pack_dir: Path, *, allow_custom_error: type[
                 f"Invalid preview image in '{manifest.character_id}': {reason}."
             )
 
+    for label, extra_path in manifest.iter_extra_image_paths():
+        resolved_extra = extra_path.resolve()
+        referenced.add(resolved_extra)
+        ok, reason, _meta = inspect_media_file(resolved_extra, min_dim=8, max_dim=512)
+        if not ok:
+            raise allow_custom_error(
+                f"Invalid {label} image '{resolved_extra.name}' in '{manifest.character_id}': {reason}."
+            )
+
     actual = {p.resolve() for p in pack_dir.rglob("*") if p.is_file() and not p.is_symlink()}
     extra = actual - referenced
     if extra:
@@ -337,6 +562,32 @@ def create_backup_archive(
             raise BackupError("Conversation history file must contain a JSON array.")
         staged_files.append((history_path, f"data/{HISTORY_FILENAME}"))
         included_sections.append("history")
+
+    # 3b. Companion relationship state (strictly non-PII numeric/session state)
+    rel_path = root / RELATIONSHIP_STATE_FILENAME
+    if rel_path.exists() and _is_safe_contained_file(rel_path, root):
+        try:
+            rel_bytes = rel_path.read_bytes()
+        except OSError as exc:
+            raise BackupError(
+                f"Relationship state file is unreadable ({type(exc).__name__})."
+            ) from exc
+        _validate_relationship_store_bytes(rel_bytes)
+        staged_files.append((rel_path, f"data/{RELATIONSHIP_STATE_FILENAME}"))
+        included_sections.append("relationship")
+
+    # 3c. Companion durable memory (structured facts/preferences, zero raw transcripts)
+    mem_path = root / COMPANION_MEMORY_FILENAME
+    if mem_path.exists() and _is_safe_contained_file(mem_path, root):
+        try:
+            mem_bytes = mem_path.read_bytes()
+        except OSError as exc:
+            raise BackupError(
+                f"Companion memory file is unreadable ({type(exc).__name__})."
+            ) from exc
+        _validate_companion_memory_bytes(mem_bytes)
+        staged_files.append((mem_path, f"data/{COMPANION_MEMORY_FILENAME}"))
+        included_sections.append("companion_memory")
 
     # 4. Validated custom character packs
     chars_dir = root / "characters"
@@ -440,7 +691,15 @@ def _extract_and_validate_backup(
     staging_root: Path,
     *,
     builtin_dir: Path | str | None = None,
-) -> tuple[BackupPreview, dict[str, Any] | None, bytes | None, bytes | None, Path | None]:
+) -> tuple[
+    BackupPreview,
+    dict[str, Any] | None,
+    bytes | None,
+    bytes | None,
+    bytes | None,
+    bytes | None,
+    Path | None,
+]:
     """Validate archive structure, security, checksums, schemas, and custom packs inside ``staging_root``."""
     src_path, _archive_size = validate_archive_file_bounds(
         archive_path,
@@ -474,7 +733,13 @@ def _extract_and_validate_backup(
                         raise BackupSecurityError(
                             f"Backup contains unexpected top-level path: '{rel_posix}'."
                         )
-                    allowed_root_files = {CONFIG_FILENAME, TASKS_FILENAME, HISTORY_FILENAME}
+                    allowed_root_files = {
+                        CONFIG_FILENAME,
+                        TASKS_FILENAME,
+                        HISTORY_FILENAME,
+                        RELATIONSHIP_STATE_FILENAME,
+                        COMPANION_MEMORY_FILENAME,
+                    }
                     if len(parts) == 2:
                         if parts[1] not in allowed_root_files:
                             raise BackupSecurityError(f"Unsupported backup file: '{rel_posix}'.")
@@ -612,6 +877,28 @@ def _extract_and_validate_backup(
         history_count = len(loaded_hist)
         history_bytes = history_file.read_bytes()
 
+    relationship_bytes: bytes | None = None
+    relationship_profile_count = 0
+    relationship_file = data_root / RELATIONSHIP_STATE_FILENAME
+    if relationship_file.is_file():
+        try:
+            rel_raw_bytes = relationship_file.read_bytes()
+        except OSError as exc:
+            raise BackupError("Backup relationship_state.json could not be read.") from exc
+        relationship_profile_count = _validate_relationship_store_bytes(rel_raw_bytes)
+        relationship_bytes = rel_raw_bytes
+
+    companion_memory_bytes: bytes | None = None
+    companion_memory_count = 0
+    companion_memory_file = data_root / COMPANION_MEMORY_FILENAME
+    if companion_memory_file.is_file():
+        try:
+            mem_raw_bytes = companion_memory_file.read_bytes()
+        except OSError as exc:
+            raise BackupError("Backup companion_memory.json could not be read.") from exc
+        companion_memory_count = _validate_companion_memory_bytes(mem_raw_bytes)
+        companion_memory_bytes = mem_raw_bytes
+
     chars_stage = data_root / "characters"
     builtin_registry = CharacterRegistry(builtin_dir=builtin_dir, custom_dir=staging_root / "_empty")
     builtin_ids = set(builtin_registry.discover_manifests().keys())
@@ -644,8 +931,20 @@ def _extract_and_validate_backup(
         history_count=history_count,
         custom_characters=tuple(custom_chars),
         total_uncompressed_bytes=total_written,
+        has_relationship=relationship_bytes is not None,
+        relationship_profile_count=relationship_profile_count,
+        has_companion_memory=companion_memory_bytes is not None,
+        companion_memory_count=companion_memory_count,
     )
-    return preview, validated_settings, tasks_bytes, history_bytes, (chars_stage if chars_stage.is_dir() else None)
+    return (
+        preview,
+        validated_settings,
+        tasks_bytes,
+        history_bytes,
+        relationship_bytes,
+        companion_memory_bytes,
+        (chars_stage if chars_stage.is_dir() else None),
+    )
 
 
 def inspect_backup_archive(
@@ -665,7 +964,13 @@ def inspect_backup_archive(
 
 def _snapshot_existing_user_data(app_data_dir: Path, snapshot_dir: Path) -> None:
     snapshot_dir.mkdir(parents=True, exist_ok=True)
-    for filename in (CONFIG_FILENAME, TASKS_FILENAME, HISTORY_FILENAME):
+    for filename in (
+        CONFIG_FILENAME,
+        TASKS_FILENAME,
+        HISTORY_FILENAME,
+        COMPANION_MEMORY_FILENAME,
+        RELATIONSHIP_STATE_FILENAME,
+    ):
         src = app_data_dir / filename
         if src.is_file() and not src.is_symlink():
             shutil.copy2(src, snapshot_dir / filename)
@@ -834,7 +1139,13 @@ def _restore_snapshot_rollback(app_data_dir: Path, snapshot_dir: Path) -> list[s
     or aborting recovery of remaining items.
     """
     rollback_errors: list[str] = []
-    for filename in (CONFIG_FILENAME, TASKS_FILENAME, HISTORY_FILENAME):
+    for filename in (
+        CONFIG_FILENAME,
+        TASKS_FILENAME,
+        HISTORY_FILENAME,
+        COMPANION_MEMORY_FILENAME,
+        RELATIONSHIP_STATE_FILENAME,
+    ):
         target = app_data_dir / filename
         snap = snapshot_dir / filename
         try:
@@ -852,19 +1163,7 @@ def _restore_snapshot_rollback(app_data_dir: Path, snapshot_dir: Path) -> list[s
 
 
 def _atomic_write_bytes(dest: Path, payload: bytes) -> None:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=str(dest.parent))
-    tmp_path = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(payload)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_path, dest)
-    except Exception:
-        if tmp_path.exists():
-            tmp_path.unlink(missing_ok=True)
-        raise
+    atomic_write_bytes(dest, payload)
 
 
 def restore_backup_archive(
@@ -879,10 +1178,12 @@ def restore_backup_archive(
 
     with tempfile.TemporaryDirectory(prefix=".db_restore_", dir=str(target_dir.parent)) as tmp_dir:
         tmp_root = Path(tmp_dir)
-        preview, validated_settings, tasks_bytes, history_bytes, staged_chars = _extract_and_validate_backup(
-            archive_path,
-            tmp_root,
-            builtin_dir=builtin_dir,
+        preview, validated_settings, tasks_bytes, history_bytes, relationship_bytes, companion_memory_bytes, staged_chars = (
+            _extract_and_validate_backup(
+                archive_path,
+                tmp_root,
+                builtin_dir=builtin_dir,
+            )
         )
 
         rollback_dir = tmp_root / "rollback_snapshot"
@@ -908,6 +1209,20 @@ def restore_backup_archive(
                 restored_count += 1
             elif history_target.exists():
                 history_target.unlink(missing_ok=True)
+
+            rel_target = target_dir / RELATIONSHIP_STATE_FILENAME
+            if relationship_bytes is not None:
+                _atomic_write_bytes(rel_target, relationship_bytes)
+                restored_count += 1
+            elif rel_target.exists():
+                rel_target.unlink(missing_ok=True)
+
+            mem_target = target_dir / COMPANION_MEMORY_FILENAME
+            if companion_memory_bytes is not None:
+                _atomic_write_bytes(mem_target, companion_memory_bytes)
+                restored_count += 1
+            elif mem_target.exists():
+                mem_target.unlink(missing_ok=True)
 
             chars_target = target_dir / "characters"
             if chars_target.is_symlink():

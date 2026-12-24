@@ -4,7 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
-from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import (
+    QCoreApplication,
+    QEvent,
+    QPointF,
+    QRect,
+    QRectF,
+    QSize,
+    Qt,
+    Signal,
+)
 from PySide6.QtGui import (
     QCloseEvent,
     QColor,
@@ -224,6 +233,7 @@ class BuddyInteractionMenu(QWidget):
         self._action_taken = False
         self._action_buttons: dict[str, QPushButton] = {}
         self._choice_buttons: dict[str, QPushButton] = {}
+        self._choice_actions: dict[str, tuple[str, str]] = {}
 
         self.setObjectName("buddyInteractionMenu")
         self.setWindowFlags(build_interaction_menu_flags(always_on_top=self._always_on_top))
@@ -444,25 +454,48 @@ class BuddyInteractionMenu(QWidget):
         for kind, btn in self._action_buttons.items():
             btn.setAccessibleName(f"{kind.capitalize()} {cleaned}")
 
+    def _trigger_choice(self, choice_id: str) -> None:
+        category, prompt_tag = self._choice_actions.get(choice_id, ("conversation_reply", ""))
+        self._trigger_action(category, prompt_tag)
+
     def set_conversation_choices(self, choices: Sequence[ConversationChoice]) -> None:
         """Refresh quick-chat topic buttons smoothly when switching character personalities."""
+        incoming_ids = [c.choice_id for c in choices]
+        if list(self._choice_buttons.keys()) == incoming_ids:
+            for choice in choices:
+                btn = self._choice_buttons[choice.choice_id]
+                if btn.text() != choice.label:
+                    btn.setText(choice.label)
+                self._choice_actions[choice.choice_id] = (
+                    choice.interaction_category,
+                    choice.prompt_tag,
+                )
+            return
+
         for old_btn in self._choice_buttons.values():
+            try:
+                old_btn.clicked.disconnect()
+            except (RuntimeError, TypeError):
+                pass
             self._talk_layout.removeWidget(old_btn)
             old_btn.hide()
             old_btn.setParent(None)
             old_btn.deleteLater()
         self._choice_buttons.clear()
+        self._choice_actions.clear()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
         for choice in choices:
             btn = QPushButton(choice.label, self._talk_page)
             btn.setObjectName(f"talkChoice_{choice.choice_id}")
             btn.setProperty("role", "menuAction")
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            self._choice_actions[choice.choice_id] = (
+                choice.interaction_category,
+                choice.prompt_tag,
+            )
             btn.clicked.connect(
-                lambda _checked=False, c=choice: self._trigger_action(
-                    c.interaction_category,
-                    c.prompt_tag,
-                )
+                lambda _checked=False, cid=choice.choice_id: self._trigger_choice(cid)
             )
             self._choice_buttons[choice.choice_id] = btn
             self._talk_layout.addWidget(btn)

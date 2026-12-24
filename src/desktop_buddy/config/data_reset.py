@@ -5,18 +5,29 @@ from __future__ import annotations
 import copy
 import json
 import logging
-import os
 import shutil
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from desktop_buddy.config.backup import _atomic_write_bytes, _restore_snapshot_rollback, _snapshot_existing_user_data
-from desktop_buddy.config.preferences import section_default_updates, validate_settings_dict
+from desktop_buddy.config.backup import (
+    _atomic_write_bytes,
+    _restore_snapshot_rollback,
+    _snapshot_existing_user_data,
+)
+from desktop_buddy.config.preferences import (
+    section_default_updates,
+    validate_settings_dict,
+)
 from desktop_buddy.config.settings import SettingsManager
 from desktop_buddy.core.constants import CONFIG_FILENAME, DEFAULT_SETTINGS
+from desktop_buddy.interaction.companion_memory import (
+    COMPANION_MEMORY_FILENAME,
+    CompanionMemoryStore,
+)
 from desktop_buddy.interaction.history import ConversationHistoryStore
+from desktop_buddy.personality.node_bridge import RELATIONSHIP_STATE_FILENAME
 from desktop_buddy.utilities.task_manager import TASKS_FILENAME
 from desktop_buddy.utils.paths import get_app_data_dir
 
@@ -47,13 +58,30 @@ def _verify_inside_root(candidate: Path, root: Path) -> Path:
     return resolved_target
 
 
-def clear_conversation_history_data(app_data_dir: Path | str | None = None) -> ResetResult:
-    """Safely clear local conversation history inside ``app_data_dir``."""
+def clear_conversation_history_data(
+    app_data_dir: Path | str | None = None,
+    *,
+    character_id: str | None = None,
+) -> ResetResult:
+    """Safely clear local conversation history globally or strictly for one character."""
     store = ConversationHistoryStore(app_data_dir=app_data_dir)
     _verify_inside_root(store.history_path.parent, get_app_data_dir(app_data_dir))
-    store.clear()
-    logger.info("Cleared local conversation history.")
+    store.clear(character_id=character_id)
+    logger.info("Cleared local conversation history (scope=%s).", character_id or "all")
     return ResetResult(scope="history", cleared_items=("conversation_history",))
+
+
+def clear_companion_memory_data(
+    app_data_dir: Path | str | None = None,
+    *,
+    character_id: str | None = None,
+) -> ResetResult:
+    """Safely clear structured companion memory globally or strictly for one character."""
+    store = CompanionMemoryStore(app_data_dir=app_data_dir)
+    _verify_inside_root(store.memory_path.parent, get_app_data_dir(app_data_dir))
+    store.clear(character_id=character_id)
+    logger.info("Cleared durable companion memory (scope=%s).", character_id or "all")
+    return ResetResult(scope="companion_memory", cleared_items=("companion_memory",))
 
 
 def clear_tasks_data(app_data_dir: Path | str | None = None) -> ResetResult:
@@ -173,8 +201,13 @@ def reset_all_application_data(
                 shutil.rmtree(chars_dir)
                 cleared.append("custom_characters")
 
-            # 2. Remove tasks & conversation history files
-            for fname in (TASKS_FILENAME, ConversationHistoryStore(app_data_dir=root).history_path.name):
+            # 2. Remove tasks, conversation history, companion memory, and relationship state files
+            for fname in (
+                TASKS_FILENAME,
+                ConversationHistoryStore(app_data_dir=root).history_path.name,
+                COMPANION_MEMORY_FILENAME,
+                RELATIONSHIP_STATE_FILENAME,
+            ):
                 fpath = root / fname
                 if fpath.exists():
                     _verify_inside_root(fpath, root)

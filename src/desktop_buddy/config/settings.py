@@ -6,13 +6,13 @@ import copy
 import json
 import logging
 import os
-import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from desktop_buddy.config.preferences import migrate_settings_dict, validate_settings_dict
 from desktop_buddy.core.constants import DEFAULT_SETTINGS, SETTINGS_SCHEMA_VERSION
+from desktop_buddy.utils.atomic_io import atomic_write_text
 from desktop_buddy.utils.paths import get_config_file_path
 
 logger = logging.getLogger("desktop_buddy.config")
@@ -171,22 +171,5 @@ class SettingsManager:
 
     def _write_atomic(self, data: Mapping[str, Any]) -> None:
         """Write JSON configuration via temporary file and atomic replace."""
-        self.config_path.parent.mkdir(parents=True, exist_ok=True)
         payload = json.dumps(data, indent=2, sort_keys=True) + "\n"
-
-        fd, tmp_name = tempfile.mkstemp(
-            prefix=".settings-",
-            suffix=".tmp",
-            dir=self.config_path.parent,
-        )
-        tmp_path = Path(tmp_name)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(payload)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(tmp_path, self.config_path)
-        except Exception:
-            if tmp_path.exists():
-                tmp_path.unlink(missing_ok=True)
-            raise
+        atomic_write_text(self.config_path, payload)

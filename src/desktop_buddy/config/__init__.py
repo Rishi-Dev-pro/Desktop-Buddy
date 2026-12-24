@@ -17,6 +17,7 @@ from desktop_buddy.config.backup import (
 from desktop_buddy.config.data_reset import (
     DataResetError,
     ResetResult,
+    clear_companion_memory_data,
     clear_conversation_history_data,
     clear_tasks_data,
     remove_all_custom_characters,
@@ -39,9 +40,9 @@ from desktop_buddy.config.preferences import (
 from desktop_buddy.config.settings import SettingsManager
 
 __all__ = [
+    "BACKUP_FORMAT_VERSION",
     "AppDataOverview",
     "AppearancePreferences",
-    "BACKUP_FORMAT_VERSION",
     "BackupCompatibilityError",
     "BackupError",
     "BackupPreview",
@@ -54,6 +55,7 @@ __all__ = [
     "ResetResult",
     "RestoreResult",
     "SettingsManager",
+    "clear_companion_memory_data",
     "clear_conversation_history_data",
     "clear_tasks_data",
     "create_backup_archive",

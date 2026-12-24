@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import Any
 
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent, QHideEvent, QKeyEvent, QPixmap
 from PySide6.QtWidgets import (
     QFrame,
@@ -22,7 +21,10 @@ from PySide6.QtWidgets import (
 from desktop_buddy.core.constants import DEFAULT_BUDDY_DISPLAY_NAME
 from desktop_buddy.interaction.history import InteractionRecord
 from desktop_buddy.interaction.mood import CompanionMood
-from desktop_buddy.interaction.tracker import BusyStatus, SUPPORTED_BUSY_DURATIONS_MINUTES
+from desktop_buddy.interaction.tracker import (
+    SUPPORTED_BUSY_DURATIONS_MINUTES,
+    BusyStatus,
+)
 from desktop_buddy.ui.positioning import (
     ScreenBounds,
     calculate_anchored_popup_position,
@@ -36,6 +38,19 @@ _CHARACTER_ACCENTS: dict[str, tuple[str, str, str]] = {
     "bubbles": ("#ECFEFF", "#A5F3FC", "#CFFAFE"),
     "boo": ("#F5F3FF", "#DDD6FE", "#EDE9FE"),
     "cutie_gadhi": ("#FDF2F8", "#FBCFE8", "#FCE7F3"),
+    "snowman": ("#EFF6FF", "#BFDBFE", "#DBEAFE"),
+    "minecraft_steve": ("#ECFEFF", "#67E8F9", "#CFFAFE"),
+    "shinobu": ("#F5F3FF", "#C4B5FD", "#EDE9FE"),
+    "mitsuri": ("#FDF2F8", "#F9A8D4", "#FCE7F3"),
+    "obanai": ("#F4F4F5", "#D4D4D8", "#E4E4E7"),
+    "giyu": ("#EFF6FF", "#93C5FD", "#DBEAFE"),
+    "tanjiro": ("#ECFDF5", "#6EE7B7", "#D1FAE5"),
+    "nezuko": ("#FFF1F2", "#FDA4AF", "#FFE4E6"),
+    "yuki": ("#F0F9FF", "#BAE6FD", "#E0F2FE"),
+    "ginger": ("#FEF3C7", "#FCD34D", "#FDE68A"),
+    "peppermint": ("#FFF1F2", "#FDA4AF", "#FFE4E6"),
+    "lumi": ("#F0F9FF", "#BAE6FD", "#E0F2FE"),
+    "holly": ("#FEF2F2", "#FCA5A5", "#FEE2E2"),
 }
 
 _MOOD_LABELS: dict[str, tuple[str, str]] = {
@@ -227,6 +242,7 @@ class BuddyChatWindow(QWidget):
         self._busy_buttons: dict[int | None, QPushButton] = {}
         self._fade_anim: QPropertyAnimation | None = None
         self._pending_reply_text: str | None = None
+        self._pending_reply_character_id: str | None = None
         self._auto_scroll_pending: bool = False
 
         self.setObjectName("buddyChatWindow")
@@ -468,6 +484,13 @@ class BuddyChatWindow(QWidget):
         if was_vis:
             self.show()
 
+    def cancel_pending_reply(self) -> None:
+        """Stop any pending reply typing timer or waiting indicator before switching buddies."""
+        self._reply_timer.stop()
+        self._pending_reply_text = None
+        self._pending_reply_character_id = None
+        self.typing_indicator_label.setVisible(False)
+
     def set_character(
         self,
         *,
@@ -476,7 +499,10 @@ class BuddyChatWindow(QWidget):
         avatar_pixmap: QPixmap | None = None,
     ) -> None:
         """Update character avatar, exact display name, and accent tint cleanly."""
-        self._character_id = character_id or "default_buddy"
+        target_id = character_id or "default_buddy"
+        if target_id != self._character_id:
+            self.cancel_pending_reply()
+        self._character_id = target_id
         self._buddy_display_name = str(display_name).strip() or DEFAULT_BUDDY_DISPLAY_NAME
         self.name_label.setText(self._buddy_display_name)
         self.input_edit.setPlaceholderText(f"Message {self._buddy_display_name}...")
@@ -539,9 +565,7 @@ class BuddyChatWindow(QWidget):
 
     def clear_bubbles_ui(self) -> None:
         """Remove rendered message bubbles and restore empty prompt safely."""
-        self._pending_reply_text = None
-        self._reply_timer.stop()
-        self.typing_indicator_label.setVisible(False)
+        self.cancel_pending_reply()
         for widget in self._bubble_widgets:
             self.messages_layout.removeWidget(widget)
             widget.hide()
@@ -597,6 +621,23 @@ class BuddyChatWindow(QWidget):
         self._bubble_widgets.append(row_widget)
         self._scroll_to_bottom()
 
+    def set_waiting_for_reply(self, waiting: bool, note: str = "") -> None:
+        """Show subtle non-blocking thinking indicator while waiting for an online reply."""
+        if waiting:
+            self.typing_indicator_label.setText(note or f"{self._buddy_display_name} is replying...")
+            self.typing_indicator_label.setVisible(True)
+        else:
+            if not self._pending_reply_text:
+                self.typing_indicator_label.setVisible(False)
+
+    def show_fallback_notice(self, fallback_reason: str) -> None:
+        """Inform user briefly when an online reply fell back to local offline mode."""
+        clean = str(fallback_reason or "").strip().replace("_", " ")
+        if not clean:
+            return
+        self.typing_indicator_label.setText(f"Offline fallback active ({clean})")
+        self.typing_indicator_label.setVisible(True)
+
     def display_companion_reply(self, text: str) -> None:
         """Show subtle typing indicator briefly before landing companion bubble (or immediate)."""
         clean_text = str(text or "").strip()
@@ -607,15 +648,18 @@ class BuddyChatWindow(QWidget):
             self.append_bubble(speaker="buddy", text=clean_text)
             return
         self._pending_reply_text = clean_text
+        self._pending_reply_character_id = self._character_id
         self.typing_indicator_label.setText(f"{self._buddy_display_name} is replying...")
         self.typing_indicator_label.setVisible(True)
         self._reply_timer.start(self._reply_delay_ms)
 
     def _flush_pending_reply(self) -> None:
         self.typing_indicator_label.setVisible(False)
-        if self._pending_reply_text:
-            text = self._pending_reply_text
-            self._pending_reply_text = None
+        target_cid = self._pending_reply_character_id
+        text = self._pending_reply_text
+        self._pending_reply_text = None
+        self._pending_reply_character_id = None
+        if text and (target_cid is None or target_cid == self._character_id):
             self.append_bubble(speaker="buddy", text=text)
 
     def send_current_input(self) -> None:
