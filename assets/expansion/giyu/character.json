@@ -1,0 +1,280 @@
+{
+  "schema_version": 2,
+  "character_id": "giyu",
+  "display_name": "Giyu",
+  "description": "Introverted, quiet, and steadfastly loyal companion with understated calm.",
+  "tagline": "Steady, quiet companion keeping calm company beside you.",
+  "author": "Desktop Buddy (Phase 06 Production Art)",
+  "art_style": "hybrid_2_5d_chibi",
+  "asset_version": "1.0.0",
+  "canvas_width": 256,
+  "canvas_height": 256,
+  "default_scale": 1.0,
+  "default_animation": "idle",
+  "preview": "preview.png",
+  "character_category": "anime",
+  "identity": {
+    "universe": "demon_slayer",
+    "species_or_form": "water_cloak_chibi",
+    "visual_traits": [
+      "split_patterned_haori",
+      "sapphire_eyes",
+      "spiky_low_ponytail"
+    ]
+  },
+  "personality": {
+    "base_profile_id": "calm_companion",
+    "fallback_python_profile_id": "default_buddy"
+  },
+  "rig": {
+    "render_mode": "layered_2_5d",
+    "logical_width": 256,
+    "logical_height": 256,
+    "anchor_ground": [
+      128,
+      232
+    ],
+    "parts": {
+      "ground_shadow": {
+        "image": "parts/shadow.png",
+        "z": 10,
+        "parent": "ground",
+        "pivot": [
+          128,
+          232
+        ],
+        "slot": "shadow"
+      },
+      "leg_left": {
+        "image": "parts/leg_left.png",
+        "z": 40,
+        "parent": "root",
+        "pivot": [
+          118.0,
+          192.0
+        ],
+        "slot": "leg_left"
+      },
+      "leg_right": {
+        "image": "parts/leg_right.png",
+        "z": 40,
+        "parent": "root",
+        "pivot": [
+          138.0,
+          192.0
+        ],
+        "slot": "leg_right"
+      },
+      "arm_left": {
+        "image": "parts/arm_left.png",
+        "z": 46,
+        "parent": "body",
+        "pivot": [
+          113.8,
+          136.4
+        ],
+        "slot": "arm_left"
+      },
+      "arm_right": {
+        "image": "parts/arm_right.png",
+        "z": 46,
+        "parent": "body",
+        "pivot": [
+          142.2,
+          136.4
+        ],
+        "slot": "arm_right"
+      },
+      "body": {
+        "image": "parts/body.png",
+        "z": 50,
+        "parent": "root",
+        "pivot": [
+          128,
+          160.2
+        ],
+        "slot": "body"
+      },
+      "head": {
+        "image": "parts/head.png",
+        "z": 70,
+        "parent": "body",
+        "pivot": [
+          128,
+          128.5
+        ],
+        "slot": "head"
+      },
+      "cheeks": {
+        "variants": {
+          "soft": "parts/cheeks_soft.png",
+          "blush": "parts/cheeks_blush.png"
+        },
+        "default_variant": "soft",
+        "z": 76,
+        "parent": "head",
+        "pivot": [
+          128,
+          110.9
+        ],
+        "slot": "cheeks"
+      },
+      "eyes": {
+        "variants": {
+          "neutral": "parts/eyes_neutral.png",
+          "curious": "parts/eyes_curious.png",
+          "shy": "parts/eyes_shy.png",
+          "frustrated": "parts/eyes_frustrated.png",
+          "surprised": "parts/eyes_surprised.png",
+          "blink": "parts/eyes_blink.png",
+          "sleepy": "parts/eyes_sleepy.png",
+          "sad": "parts/eyes_sad.png",
+          "happy": "parts/eyes_happy.png",
+          "excited": "parts/eyes_excited.png"
+        },
+        "default_variant": "neutral",
+        "z": 80,
+        "parent": "head",
+        "pivot": [
+          128,
+          102.9
+        ],
+        "slot": "eyes"
+      },
+      "eyebrows": {
+        "variants": {
+          "neutral": "parts/brows_neutral.png",
+          "happy": "parts/brows_happy.png",
+          "sad": "parts/brows_sad.png",
+          "tilted": "parts/brows_tilted.png",
+          "stern": "parts/brows_stern.png"
+        },
+        "default_variant": "neutral",
+        "z": 85,
+        "parent": "head",
+        "pivot": [
+          128,
+          92.9
+        ],
+        "slot": "eyebrows"
+      },
+      "mouth": {
+        "variants": {
+          "neutral": "parts/mouth_neutral.png",
+          "smile": "parts/mouth_smile.png",
+          "open": "parts/mouth_open.png",
+          "pout": "parts/mouth_pout.png",
+          "surprised": "parts/mouth_surprised.png"
+        },
+        "default_variant": "smile",
+        "z": 90,
+        "parent": "head",
+        "pivot": [
+          128,
+          116.4
+        ],
+        "slot": "mouth"
+      }
+    }
+  },
+  "animation_profile": {
+    "preset": "composed_grace",
+    "blink_interval_ms": [
+      3400,
+      5800
+    ],
+    "blink_duration_ms": 135,
+    "breath_period_ms": 2400,
+    "idle_amplitude": 0.72,
+    "bounce_scale": 0.68,
+    "idle_continuous": false
+  },
+  "seasonal_appearance": {
+    "christmas": {
+      "display_label": "Frost Blue Winter Pin",
+      "particle_preset": "floating_snowflakes",
+      "attachments": {
+        "winter_pin": {
+          "image": "seasonal/christmas/winter_pin.png",
+          "parent": "head",
+          "z": 120,
+          "pivot": [
+            152.0,
+            74.0
+          ],
+          "offset": [
+            0.0,
+            0.0
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "swing_lag": 0.24
+        }
+      }
+    }
+  },
+  "supported_states": [
+    "idle",
+    "happy",
+    "thinking",
+    "sleeping",
+    "talking",
+    "excited"
+  ],
+  "animations": {
+    "idle": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": true,
+      "priority": 0,
+      "next_state": null
+    },
+    "happy": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": false,
+      "priority": 20,
+      "next_state": "idle"
+    },
+    "thinking": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": true,
+      "priority": 0,
+      "next_state": null
+    },
+    "sleeping": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": true,
+      "priority": 0,
+      "next_state": null
+    },
+    "talking": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": true,
+      "priority": 0,
+      "next_state": null
+    },
+    "excited": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": false,
+      "priority": 20,
+      "next_state": "idle"
+    }
+  }
+}

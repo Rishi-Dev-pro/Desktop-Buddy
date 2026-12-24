@@ -1,0 +1,128 @@
+{
+  "character_id": "nezuko",
+  "display_name": "Nezuko Kamado",
+  "personality_archetype_preserved": "affectionate / gentle",
+  "art_style": "nendoroid_anime_chibi_v2",
+  "logical_canvas": [
+    512,
+    512
+  ],
+  "head_to_body_observation": "1:1.90 (target 1:1.75)",
+  "key_features": [
+    "Fixed green bamboo muzzle (z=78, never occluded by mouth variants)",
+    "Sakura-magenta anime eyes with slit pupil glow + twin highlights",
+    "Pale pink kimono with asanoha weave, red-white checkered obi, brown haori",
+    "Black-to-vermilion wavy waist hair + small pink side ribbon"
+  ],
+  "rig_layers": [
+    {
+      "part_id": "hair_back",
+      "slot": "hair_back",
+      "parent": "head",
+      "z": 12,
+      "notes": "Back hair volume / flowing ends / Mitsuri rear braids"
+    },
+    {
+      "part_id": "leg_left",
+      "slot": "leg_left",
+      "parent": "torso",
+      "z": 20,
+      "notes": "Upper thigh extended under hem seam"
+    },
+    {
+      "part_id": "leg_right",
+      "slot": "leg_right",
+      "parent": "torso",
+      "z": 21,
+      "notes": "Upper thigh extended under hem seam"
+    },
+    {
+      "part_id": "arm_back",
+      "slot": "arm_left",
+      "parent": "torso",
+      "z": 24,
+      "notes": "Slightly tucked rest pose (~12-18 deg) with rounded shoulder cap"
+    },
+    {
+      "part_id": "torso",
+      "slot": "torso",
+      "parent": null,
+      "z": 32,
+      "notes": "Compact haori + Slayer/kimono body with crisp neck collar"
+    },
+    {
+      "part_id": "arm_front",
+      "slot": "arm_right",
+      "parent": "torso",
+      "z": 45,
+      "notes": "Overlapping rounded shoulder cap >=14px to avoid elbow cracks"
+    },
+    {
+      "part_id": "head",
+      "slot": "head",
+      "parent": "torso",
+      "z": 50,
+      "notes": "Clean oval SD chibi face base"
+    },
+    {
+      "part_id": "blush",
+      "slot": "blush",
+      "parent": "head",
+      "z": 55,
+      "notes": "Soft radial coral/peach blush cheeks modulated by shy/happy/affectionate"
+    },
+    {
+      "part_id": "eyes",
+      "slot": "eyes",
+      "parent": "head",
+      "z": 58,
+      "variants": [
+        "open",
+        "half",
+        "closed",
+        "happy",
+        "sad",
+        "surprised",
+        "shy"
+      ]
+    },
+    {
+      "part_id": "bamboo_muzzle",
+      "slot": "face_prop",
+      "parent": "head",
+      "z": 78,
+      "notes": "PERMANENT fitted green bamboo muzzle \u2014 NO open mouth variants ever overwrite this layer"
+    },
+    {
+      "part_id": "tears",
+      "slot": "tears",
+      "parent": "head",
+      "z": 66,
+      "notes": "Outer-corner teardrops visible in sad state only"
+    },
+    {
+      "part_id": "hair_front",
+      "slot": "hair_front",
+      "parent": "head",
+      "z": 76,
+      "notes": "Front bangs framing brow & temples above eyes"
+    },
+    {
+      "part_id": "christmas_hat",
+      "slot": "seasonal_hat",
+      "parent": "head",
+      "z": 92,
+      "seasonal_only": true,
+      "notes": "Tailored plush red Santa hat tilted safely around signature hairpins/bows"
+    },
+    {
+      "part_id": "hair_accessory",
+      "slot": "hairpin",
+      "parent": "head",
+      "z": 84,
+      "notes": "Pale pink side bow ribbon left of part line"
+    }
+  ],
+  "christmas_default": false,
+  "seasonal_opt_in_only": true
+}

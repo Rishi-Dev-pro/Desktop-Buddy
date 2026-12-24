@@ -293,7 +293,6 @@ def render_mochi_frame(pose: MochiPose) -> QImage:
     _draw_ear(painter, 1, pose.ear_droop)
 
     # Soft squishy mochi body silhouette
-    body_rect = QRectF(-66, -54, 132, 110)
     body_path = QPainterPath()
     body_path.moveTo(0, -54)
     body_path.cubicTo(48, -54, 68, -22, 66, 16)

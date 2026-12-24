@@ -1,0 +1,323 @@
+{
+  "schema_version": 2,
+  "character_id": "lumi",
+  "display_name": "Lumi",
+  "description": "Peaceful, gentle winter angel companion radiating quiet comfort and calm.",
+  "tagline": "Peaceful winter angel bringing serene focus and gentle rest cues.",
+  "author": "Desktop Buddy (Phase 06.1 Production Art)",
+  "art_style": "hybrid_2_5d_chibi",
+  "asset_version": "1.0.0",
+  "canvas_width": 256,
+  "canvas_height": 256,
+  "default_scale": 1.0,
+  "default_animation": "idle",
+  "preview": "preview.png",
+  "character_category": "christmas",
+  "identity": {
+    "universe": "desktop_buddy_christmas",
+    "species_or_form": "winter_angel",
+    "visual_traits": [
+      "winter_angel_wings",
+      "golden_halo",
+      "pearl_palette",
+      "fur_coat"
+    ]
+  },
+  "personality": {
+    "base_profile_id": "calm_companion",
+    "fallback_python_profile_id": "default_buddy"
+  },
+  "rig": {
+    "render_mode": "layered_2_5d",
+    "logical_width": 256,
+    "logical_height": 256,
+    "anchor_ground": [
+      128,
+      232
+    ],
+    "parts": {
+      "ground_shadow": {
+        "image": "parts/shadow.png",
+        "z": 10,
+        "parent": "ground",
+        "pivot": [
+          128,
+          232
+        ],
+        "slot": "shadow"
+      },
+      "back_accessories": {
+        "image": "parts/back_accessories.png",
+        "z": 24,
+        "parent": "body",
+        "pivot": [
+          128,
+          154
+        ],
+        "slot": "back_accessories",
+        "swing_lag": 0.28
+      },
+      "back_hair": {
+        "image": "parts/back_hair.png",
+        "z": 28,
+        "parent": "head",
+        "pivot": [
+          128,
+          114
+        ],
+        "slot": "back_hair",
+        "swing_lag": 0.14
+      },
+      "leg_left": {
+        "image": "parts/leg_left.png",
+        "z": 40,
+        "parent": "root",
+        "pivot": [
+          118,
+          198
+        ],
+        "slot": "leg_left"
+      },
+      "leg_right": {
+        "image": "parts/leg_right.png",
+        "z": 40,
+        "parent": "root",
+        "pivot": [
+          138,
+          198
+        ],
+        "slot": "leg_right"
+      },
+      "arm_left": {
+        "image": "parts/arm_left.png",
+        "z": 46,
+        "parent": "body",
+        "pivot": [
+          112,
+          146
+        ],
+        "slot": "arm_left"
+      },
+      "arm_right": {
+        "image": "parts/arm_right.png",
+        "z": 46,
+        "parent": "body",
+        "pivot": [
+          144,
+          146
+        ],
+        "slot": "arm_right"
+      },
+      "body": {
+        "image": "parts/body.png",
+        "z": 50,
+        "parent": "root",
+        "pivot": [
+          128,
+          170
+        ],
+        "slot": "body"
+      },
+      "head": {
+        "image": "parts/head.png",
+        "z": 70,
+        "parent": "body",
+        "pivot": [
+          128,
+          136
+        ],
+        "slot": "head"
+      },
+      "cheeks": {
+        "variants": {
+          "soft": "parts/cheeks_soft.png",
+          "blush": "parts/cheeks_blush.png"
+        },
+        "default_variant": "soft",
+        "z": 76,
+        "parent": "head",
+        "pivot": [
+          128,
+          115
+        ],
+        "slot": "cheeks"
+      },
+      "eyes": {
+        "variants": {
+          "neutral": "parts/eyes_neutral.png",
+          "curious": "parts/eyes_curious.png",
+          "shy": "parts/eyes_shy.png",
+          "frustrated": "parts/eyes_frustrated.png",
+          "surprised": "parts/eyes_surprised.png",
+          "blink": "parts/eyes_blink.png",
+          "sleepy": "parts/eyes_sleepy.png",
+          "sad": "parts/eyes_sad.png",
+          "happy": "parts/eyes_happy.png",
+          "excited": "parts/eyes_excited.png"
+        },
+        "default_variant": "neutral",
+        "z": 80,
+        "parent": "head",
+        "pivot": [
+          128,
+          107
+        ],
+        "slot": "eyes"
+      },
+      "eyebrows": {
+        "variants": {
+          "neutral": "parts/brows_neutral.png",
+          "happy": "parts/brows_happy.png",
+          "sad": "parts/brows_sad.png",
+          "tilted": "parts/brows_tilted.png",
+          "stern": "parts/brows_stern.png"
+        },
+        "default_variant": "neutral",
+        "z": 85,
+        "parent": "head",
+        "pivot": [
+          128,
+          97
+        ],
+        "slot": "eyebrows"
+      },
+      "mouth": {
+        "variants": {
+          "neutral": "parts/mouth_neutral.png",
+          "smile": "parts/mouth_smile.png",
+          "open": "parts/mouth_open.png",
+          "pout": "parts/mouth_pout.png",
+          "surprised": "parts/mouth_surprised.png"
+        },
+        "default_variant": "smile",
+        "z": 90,
+        "parent": "head",
+        "pivot": [
+          128,
+          121
+        ],
+        "slot": "mouth"
+      },
+      "hair_front": {
+        "image": "parts/hair_front.png",
+        "z": 100,
+        "parent": "head",
+        "pivot": [
+          128,
+          84
+        ],
+        "slot": "hair_front"
+      },
+      "head_decoration": {
+        "image": "parts/head_decoration.png",
+        "z": 108,
+        "parent": "head",
+        "pivot": [
+          128,
+          56
+        ],
+        "slot": "head_decoration"
+      }
+    }
+  },
+  "animation_profile": {
+    "preset": "composed_grace",
+    "blink_interval_ms": [
+      2800,
+      4800
+    ],
+    "blink_duration_ms": 135,
+    "breath_period_ms": 2300,
+    "idle_amplitude": 1.0,
+    "bounce_scale": 1.0,
+    "idle_continuous": false
+  },
+  "seasonal_appearance": {
+    "christmas": {
+      "display_label": "Halostar Snow Veil",
+      "particle_preset": "festive_glimmer",
+      "attachments": {
+        "starlight_wreath": {
+          "image": "seasonal/christmas/starlight_wreath.png",
+          "parent": "head",
+          "z": 120,
+          "pivot": [
+            128,
+            62
+          ],
+          "offset": [
+            0.0,
+            0.0
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "swing_lag": 0.24
+        }
+      }
+    }
+  },
+  "supported_states": [
+    "idle",
+    "happy",
+    "thinking",
+    "sleeping",
+    "talking",
+    "excited"
+  ],
+  "animations": {
+    "idle": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": true,
+      "priority": 0,
+      "next_state": null
+    },
+    "happy": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": false,
+      "priority": 20,
+      "next_state": "idle"
+    },
+    "thinking": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": true,
+      "priority": 0,
+      "next_state": null
+    },
+    "sleeping": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": true,
+      "priority": 0,
+      "next_state": null
+    },
+    "talking": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": true,
+      "priority": 0,
+      "next_state": null
+    },
+    "excited": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": false,
+      "priority": 20,
+      "next_state": "idle"
+    }
+  }
+}

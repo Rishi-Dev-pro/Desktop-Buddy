@@ -1,0 +1,134 @@
+{
+  "character_id": "lumi",
+  "display_name": "Lumi",
+  "personality_archetype_preserved": "calm_companion / serene",
+  "art_style": "nendoroid_anime_chibi_v2",
+  "logical_canvas": [
+    512,
+    512
+  ],
+  "head_to_body_observation": "1:1.75 winter-angel chibi",
+  "key_features": [
+    "Floating warm pale-gold halo ring hovering cleanly above silvery-lavender hair",
+    "Feathered ivory angel wings + fur-trimmed sky-blue snowflake capelet with star brooch",
+    "Calm periwinkle-violet anime eyes with soulful peaceful expressions",
+    "Festive holly, golden stars & crimson ribbon crown sitting cleanly below intact golden halo"
+  ],
+  "rig_layers": [
+    {
+      "part_id": "angel_wings",
+      "slot": "back_accessories",
+      "parent": "torso",
+      "z": 10,
+      "notes": "Feathered snow-white & pale ice-blue angel wings behind shoulders"
+    },
+    {
+      "part_id": "hair_back",
+      "slot": "hair_back",
+      "parent": "head",
+      "z": 12
+    },
+    {
+      "part_id": "leg_left",
+      "slot": "leg_left",
+      "parent": "torso",
+      "z": 20
+    },
+    {
+      "part_id": "leg_right",
+      "slot": "leg_right",
+      "parent": "torso",
+      "z": 21
+    },
+    {
+      "part_id": "arm_back",
+      "slot": "arm_left",
+      "parent": "torso",
+      "z": 24,
+      "notes": "Tucked ~14 deg pose with rounded shoulder overlap cap"
+    },
+    {
+      "part_id": "torso",
+      "slot": "torso",
+      "parent": null,
+      "z": 32
+    },
+    {
+      "part_id": "arm_front",
+      "slot": "arm_right",
+      "parent": "torso",
+      "z": 45,
+      "notes": "Rounded overlapping shoulder cap >=14px"
+    },
+    {
+      "part_id": "head",
+      "slot": "head",
+      "parent": "torso",
+      "z": 50
+    },
+    {
+      "part_id": "blush",
+      "slot": "blush",
+      "parent": "head",
+      "z": 55
+    },
+    {
+      "part_id": "eyes",
+      "slot": "eyes",
+      "parent": "head",
+      "z": 58,
+      "variants": [
+        "open",
+        "half",
+        "closed",
+        "happy",
+        "sad",
+        "surprised",
+        "shy"
+      ]
+    },
+    {
+      "part_id": "mouth",
+      "slot": "mouth",
+      "parent": "head",
+      "z": 62,
+      "variants": [
+        "neutral",
+        "happy",
+        "sad",
+        "surprised",
+        "shy",
+        "talking_1"
+      ]
+    },
+    {
+      "part_id": "tears",
+      "slot": "tears",
+      "parent": "head",
+      "z": 66
+    },
+    {
+      "part_id": "hair_front",
+      "slot": "hair_front",
+      "parent": "head",
+      "z": 76
+    },
+    {
+      "part_id": "halo",
+      "slot": "head_decoration",
+      "parent": "head",
+      "z": 86,
+      "notes": "Floating warm pale-gold halo ring hovering above crown"
+    },
+    {
+      "part_id": "christmas_hat",
+      "slot": "seasonal_hat",
+      "parent": "head",
+      "z": 92,
+      "seasonal_only": true,
+      "notes": "Character-tailored Christmas headgear cleanly clearing hair silhouettes/accessories"
+    }
+  ],
+  "christmas_default": false,
+  "seasonal_opt_in_only": true
+}

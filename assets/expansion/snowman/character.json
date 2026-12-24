@@ -1,0 +1,275 @@
+{
+  "schema_version": 2,
+  "character_id": "snowman",
+  "display_name": "Snowball",
+  "description": "Cheerful, innocent, playful Christmas snowman companion with crisp frosty charm.",
+  "tagline": "Cheerful snowman companion ready for cozy desk adventures.",
+  "author": "Desktop Buddy (Phase 06 Production Art)",
+  "art_style": "hybrid_2_5d_chibi",
+  "asset_version": "1.0.0",
+  "canvas_width": 256,
+  "canvas_height": 256,
+  "default_scale": 1.0,
+  "default_animation": "idle",
+  "preview": "preview.png",
+  "character_category": "original",
+  "identity": {
+    "universe": "desktop_buddy_original",
+    "species_or_form": "christmas_snowman",
+    "visual_traits": [
+      "snow_body",
+      "carrot_nose",
+      "red_scarf",
+      "twig_arms",
+      "sky_earmuffs"
+    ]
+  },
+  "personality": {
+    "base_profile_id": "best_friend",
+    "fallback_python_profile_id": "default_buddy"
+  },
+  "rig": {
+    "render_mode": "layered_2_5d",
+    "logical_width": 256,
+    "logical_height": 256,
+    "anchor_ground": [
+      128,
+      232
+    ],
+    "parts": {
+      "ground_shadow": {
+        "image": "parts/shadow.png",
+        "z": 10,
+        "parent": "ground",
+        "pivot": [
+          128,
+          232
+        ],
+        "slot": "shadow"
+      },
+      "arm_left": {
+        "image": "parts/arm_left.png",
+        "z": 45,
+        "parent": "body",
+        "pivot": [
+          90,
+          166
+        ],
+        "slot": "arm_left"
+      },
+      "arm_right": {
+        "image": "parts/arm_right.png",
+        "z": 45,
+        "parent": "body",
+        "pivot": [
+          166,
+          166
+        ],
+        "slot": "arm_right"
+      },
+      "head": {
+        "image": "parts/head.png",
+        "z": 66,
+        "parent": "body",
+        "pivot": [
+          128,
+          138
+        ],
+        "slot": "head"
+      },
+      "body": {
+        "image": "parts/body.png",
+        "z": 72,
+        "parent": "root",
+        "pivot": [
+          128,
+          184
+        ],
+        "slot": "body"
+      },
+      "cheeks": {
+        "variants": {
+          "soft": "parts/cheeks_soft.png",
+          "blush": "parts/cheeks_blush.png"
+        },
+        "default_variant": "soft",
+        "z": 76,
+        "parent": "head",
+        "pivot": [
+          128,
+          112
+        ],
+        "slot": "cheeks"
+      },
+      "eyes": {
+        "variants": {
+          "neutral": "parts/eyes_neutral.png",
+          "curious": "parts/eyes_curious.png",
+          "shy": "parts/eyes_shy.png",
+          "frustrated": "parts/eyes_frustrated.png",
+          "surprised": "parts/eyes_surprised.png",
+          "blink": "parts/eyes_blink.png",
+          "sleepy": "parts/eyes_sleepy.png",
+          "sad": "parts/eyes_sad.png",
+          "happy": "parts/eyes_happy.png",
+          "excited": "parts/eyes_excited.png"
+        },
+        "default_variant": "neutral",
+        "z": 80,
+        "parent": "head",
+        "pivot": [
+          128,
+          102
+        ],
+        "slot": "eyes"
+      },
+      "eyebrows": {
+        "variants": {
+          "neutral": "parts/brows_neutral.png",
+          "happy": "parts/brows_happy.png",
+          "sad": "parts/brows_sad.png",
+          "tilted": "parts/brows_tilted.png",
+          "stern": "parts/brows_stern.png"
+        },
+        "default_variant": "neutral",
+        "z": 85,
+        "parent": "head",
+        "pivot": [
+          128,
+          91
+        ],
+        "slot": "eyebrows"
+      },
+      "mouth": {
+        "variants": {
+          "neutral": "parts/mouth_neutral.png",
+          "smile": "parts/mouth_smile.png",
+          "open": "parts/mouth_open.png",
+          "pout": "parts/mouth_pout.png",
+          "surprised": "parts/mouth_surprised.png"
+        },
+        "default_variant": "smile",
+        "z": 90,
+        "parent": "head",
+        "pivot": [
+          128,
+          120
+        ],
+        "slot": "mouth"
+      },
+      "earmuffs": {
+        "image": "parts/earmuffs.png",
+        "z": 105,
+        "parent": "head",
+        "pivot": [
+          128,
+          82
+        ],
+        "slot": "head_decoration"
+      }
+    }
+  },
+  "animation_profile": {
+    "preset": "bouncy_chibi",
+    "blink_interval_ms": [
+      2600,
+      4400
+    ],
+    "blink_duration_ms": 140,
+    "breath_period_ms": 2100,
+    "idle_amplitude": 1.12,
+    "bounce_scale": 1.18,
+    "idle_continuous": false
+  },
+  "seasonal_appearance": {
+    "christmas": {
+      "display_label": "Red Santa Hat And Scarf",
+      "particle_preset": "gentle_snow",
+      "attachments": {
+        "santa_hat": {
+          "image": "seasonal/christmas/santa_hat.png",
+          "parent": "head",
+          "z": 120,
+          "pivot": [
+            128,
+            74
+          ],
+          "offset": [
+            1.0,
+            0.0
+          ],
+          "rotation": -4.0,
+          "scale": 1.0,
+          "swing_lag": 0.35,
+          "replaces_slots": [
+            "head_decoration"
+          ]
+        }
+      }
+    }
+  },
+  "supported_states": [
+    "idle",
+    "happy",
+    "thinking",
+    "sleeping",
+    "talking",
+    "excited"
+  ],
+  "animations": {
+    "idle": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": true,
+      "priority": 0,
+      "next_state": null
+    },
+    "happy": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": false,
+      "priority": 20,
+      "next_state": "idle"
+    },
+    "thinking": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": true,
+      "priority": 0,
+      "next_state": null
+    },
+    "sleeping": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": true,
+      "priority": 0,
+      "next_state": null
+    },
+    "talking": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": true,
+      "priority": 0,
+      "next_state": null
+    },
+    "excited": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 220,
+      "loop": false,
+      "priority": 20,
+      "next_state": "idle"
+    }
+  }
+}

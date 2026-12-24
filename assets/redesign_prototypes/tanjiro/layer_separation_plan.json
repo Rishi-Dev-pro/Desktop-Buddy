@@ -1,0 +1,134 @@
+{
+  "character_id": "tanjiro",
+  "display_name": "Tanjiro Kamado",
+  "personality_archetype_preserved": "best_friend / earnest",
+  "art_style": "nendoroid_anime_chibi_v2",
+  "logical_canvas": [
+    512,
+    512
+  ],
+  "head_to_body_observation": "1:1.75 compact chibi",
+  "key_features": [
+    "Dark burgundy flame scar + rectangular sun hanafuda earrings",
+    "Green-and-black checkered haori over Demon Slayer uniform & white kyahan",
+    "Spiky burgundy-black hair with warm ruby jewel eyes + twin highlights",
+    "Tilted plush red Santa hat with holly leaf & berries pinned to brim"
+  ],
+  "rig_layers": [
+    {
+      "part_id": "hair_back",
+      "slot": "hair_back",
+      "parent": "head",
+      "z": 12
+    },
+    {
+      "part_id": "leg_left",
+      "slot": "leg_left",
+      "parent": "torso",
+      "z": 20
+    },
+    {
+      "part_id": "leg_right",
+      "slot": "leg_right",
+      "parent": "torso",
+      "z": 21
+    },
+    {
+      "part_id": "arm_back",
+      "slot": "arm_left",
+      "parent": "torso",
+      "z": 24,
+      "notes": "Tucked ~14 deg pose with rounded shoulder overlap cap"
+    },
+    {
+      "part_id": "torso",
+      "slot": "torso",
+      "parent": null,
+      "z": 32
+    },
+    {
+      "part_id": "arm_front",
+      "slot": "arm_right",
+      "parent": "torso",
+      "z": 45,
+      "notes": "Rounded overlapping shoulder cap >=14px"
+    },
+    {
+      "part_id": "head",
+      "slot": "head",
+      "parent": "torso",
+      "z": 50
+    },
+    {
+      "part_id": "forehead_mark",
+      "slot": "face_mark",
+      "parent": "head",
+      "z": 53,
+      "notes": "Dark burgundy forehead scar anchored cleanly above left brow"
+    },
+    {
+      "part_id": "blush",
+      "slot": "blush",
+      "parent": "head",
+      "z": 55
+    },
+    {
+      "part_id": "eyes",
+      "slot": "eyes",
+      "parent": "head",
+      "z": 58,
+      "variants": [
+        "open",
+        "half",
+        "closed",
+        "happy",
+        "sad",
+        "surprised",
+        "shy"
+      ]
+    },
+    {
+      "part_id": "mouth",
+      "slot": "mouth",
+      "parent": "head",
+      "z": 62,
+      "variants": [
+        "neutral",
+        "happy",
+        "sad",
+        "surprised",
+        "shy",
+        "talking_1"
+      ]
+    },
+    {
+      "part_id": "tears",
+      "slot": "tears",
+      "parent": "head",
+      "z": 66
+    },
+    {
+      "part_id": "earrings",
+      "slot": "accessory",
+      "parent": "head",
+      "z": 68,
+      "notes": "Rectangular sun-motif hanafuda earrings with subtle pendulum swing"
+    },
+    {
+      "part_id": "hair_front",
+      "slot": "hair_front",
+      "parent": "head",
+      "z": 76
+    },
+    {
+      "part_id": "christmas_hat",
+      "slot": "seasonal_hat",
+      "parent": "head",
+      "z": 92,
+      "seasonal_only": true,
+      "notes": "Character-tailored Christmas headgear cleanly clearing hair silhouettes/accessories"
+    }
+  ],
+  "christmas_default": false,
+  "seasonal_opt_in_only": true
+}
