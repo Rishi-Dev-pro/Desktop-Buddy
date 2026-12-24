@@ -1,0 +1,15 @@
+{
+  "onlineIntelligenceLocked": true,
+  "priorityHierarchy": [
+    "safety_and_boundaries",
+    "character_identity_and_grounding",
+    "intent_and_explicit_instruction",
+    "permanent_personality",
+    "temporary_mood",
+    "relationship_expression",
+    "communication_style_preference",
+    "response_variation"
+  ],
+  "allChecksEvaluated": true,
+  "generatedAtUtc": "2026-12-24T10:41:32.115Z"
+}

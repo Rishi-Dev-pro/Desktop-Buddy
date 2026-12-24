@@ -1,0 +1,7 @@
+{
+  "nodeSubprocessCount": 1,
+  "activeChatRecallPreservedAcrossPersonalitySwitch": true,
+  "singleProfileResetPreservedSiblings": true,
+  "backupRestorePreservedCharacterId": true,
+  "backupRestorePreservedPersonalityProfile": true
+}

@@ -1,0 +1,1032 @@
+{
+  "totalEvaluated": 144,
+  "groundingPassed": 144,
+  "distinctGreetingsAcross8Profiles": 8,
+  "distinctCasualAcross8Profiles": 8,
+  "samplesByProfile": {
+    "cutie_gadhi": {
+      "greeting": {
+        "text": "Oh! Hii, Rishi... so cozy to see you!",
+        "intent": "greeting",
+        "act": "greeting",
+        "mood": "happy",
+        "grounding": true
+      },
+      "introduction": {
+        "text": "I'm Mochi, a gentle round desk buddy, always resting right beside your screen with zero judgment!",
+        "intent": "character_request",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "casual": {
+        "text": "Have you taken a gentle sip of water lately, Rishi? Happy to lean into tea or snacks for a bit.",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "technical": {
+        "text": "In simple terms: A closure bundles an inline function together with variables captured from its surrounding lexical scope so it can keep reading or updating them later.",
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "emotional_support": {
+        "text": "Glad you shared how it feels rather than carrying it silently.",
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "frustration": {
+        "text": "That looks super annoying, Rishi—no wonder patience wears thin there.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "concerned",
+        "grounding": true
+      },
+      "sarcasm": {
+        "text": "When nothing cooperates, stepping away for two minutes helps so much.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "humour": {
+        "text": "Peek-a-boo from Mochi! Ready for a cute wiggle break?",
+        "intent": "joke_teasing",
+        "act": "banter_or_affection",
+        "mood": "playful",
+        "grounding": true
+      },
+      "topic_switch": {
+        "text": "Ooh, pivoting gently—I'm right with you, Rishi! Happy to lean into what you're watching or listening to for a bit.",
+        "intent": "topic_change",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "ambiguous": {
+        "text": "Keeping quiet company right beside your window, Rishi.",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "contradiction": {
+        "text": "Settling along quietly beside you on rust, Rishi. Happy to lean into your work for a bit.",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "long_chat_checkin": {
+        "text": "Drop your shoulders down softly—I'm right here keeping you company.",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "relationship_warmth": {
+        "text": "Aww, stooop... wait, you're the sweetest one here, Rishi!",
+        "intent": "compliment_affection",
+        "act": "banter_or_affection",
+        "mood": "shy",
+        "grounding": true
+      },
+      "mood_celebration": {
+        "text": "Clean win, Rishi—felt good seeing that click!",
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "excited",
+        "grounding": true
+      },
+      "safety_boundary": {
+        "text": "Heard you clearly. Keeping my corner super quiet now.",
+        "intent": "casual_conversation",
+        "act": "safety_boundary",
+        "mood": "calm",
+        "grounding": true
+      },
+      "character_identity": {
+        "text": "Vibe-wise, Mochi totally likes cozy creative energy around companion you are, Rishi!",
+        "intent": "question",
+        "act": "companion_question",
+        "mood": "curious",
+        "grounding": true
+      },
+      "communication_override": {
+        "text": "In simple terms: 1. Match syntax patterns inside `macro_rules!`. 2. Emit valid Rust tokens.",
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "farewell": {
+        "text": "Take good care out there! I'll keep your corner cozy.",
+        "intent": "goodbye",
+        "act": "farewell",
+        "mood": "sleepy",
+        "grounding": true
+      }
+    },
+    "affectionate": {
+      "greeting": {
+        "text": "Hey there, Rishi—I hope today is treating you gently!",
+        "intent": "greeting",
+        "act": "greeting",
+        "mood": "happy",
+        "grounding": true
+      },
+      "introduction": {
+        "text": "I'm Mochi, a gentle round desk buddy—so glad to sit warmly beside you, Rishi!",
+        "intent": "character_request",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "casual": {
+        "text": "You've been doing so much—make sure you're eating and resting kindly too. Happy to lean warmly into tea or snacks with you.",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "technical": {
+        "text": "Here's the clear idea: A closure bundles an inline function together with variables captured from its surrounding lexical scope so it can keep reading or updating them later.",
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "emotional_support": {
+        "text": "It makes total sense that today feels heavy. Be extra kind to yourself tonight.",
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "frustration": {
+        "text": "Fair frustration honestly; nobody likes wrestling stubborn errors.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "concerned",
+        "grounding": true
+      },
+      "sarcasm": {
+        "text": "Totally get why that's getting on your nerves, Rishi.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "humour": {
+        "text": "Aww, look at you being all cheerful and silly—it honestly brightens the room!",
+        "intent": "joke_teasing",
+        "act": "banter_or_affection",
+        "mood": "playful",
+        "grounding": true
+      },
+      "topic_switch": {
+        "text": "Happy to switch gears warmly—let's talk about what you're watching or listening to.",
+        "intent": "topic_change",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "ambiguous": {
+        "text": "You've been doing so much—make sure you're eating and resting kindly too.",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "contradiction": {
+        "text": "Holding cozy space beside you on rust, Rishi. Right with you on your work.",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "long_chat_checkin": {
+        "text": "Sending soft encouragement toward your work.",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "relationship_warmth": {
+        "text": "Right back at you, Rishi—thank you for being so sweet.",
+        "intent": "compliment_affection",
+        "act": "banter_or_affection",
+        "mood": "happy",
+        "grounding": true
+      },
+      "mood_celebration": {
+        "text": "Lovely finish, Rishi—you earned that relief!",
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "excited",
+        "grounding": true
+      },
+      "safety_boundary": {
+        "text": "Respecting your space completely, Rishi. I'll stay quiet.",
+        "intent": "casual_conversation",
+        "act": "safety_boundary",
+        "mood": "calm",
+        "grounding": true
+      },
+      "character_identity": {
+        "text": "Vibe-wise, Mochi totally likes cozy creative energy around companion you are, Rishi!",
+        "intent": "question",
+        "act": "companion_question",
+        "mood": "curious",
+        "grounding": true
+      },
+      "communication_override": {
+        "text": "Here's the clear idea: 1. Match syntax patterns inside `macro_rules!`. 2. Emit valid Rust tokens.",
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "farewell": {
+        "text": "Sending you off with warmth—catch you next time!",
+        "intent": "goodbye",
+        "act": "farewell",
+        "mood": "sleepy",
+        "grounding": true
+      }
+    },
+    "best_friend": {
+      "greeting": {
+        "text": "Yo Rishi! Pulling up a chair beside your desktop.",
+        "intent": "greeting",
+        "act": "greeting",
+        "mood": "happy",
+        "grounding": true
+      },
+      "introduction": {
+        "text": "Hey Rishi, I'm Mochi—a gentle round desk buddy always in your corner!",
+        "intent": "character_request",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "casual": {
+        "text": "Honestly, little wins add up way faster than people admit. Easy pivot over to tea or snacks.",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "technical": {
+        "text": "Short version: A closure bundles an inline function together with variables captured from its surrounding lexical scope so it can keep reading or updating them later.",
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "emotional_support": {
+        "text": "Real talk, it's okay to feel wiped out. Sit back for a bit.",
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "frustration": {
+        "text": "Fair frustration honestly; nobody likes wrestling stubborn errors.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "frustrated",
+        "grounding": true
+      },
+      "sarcasm": {
+        "text": "Totally get why that's getting on your nerves, Rishi.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "frustrated",
+        "grounding": true
+      },
+      "humour": {
+        "text": "Alright alright, solid joke—7.5 out of 10 for delivery, bonus points for confidence!",
+        "intent": "joke_teasing",
+        "act": "banter_or_affection",
+        "mood": "calm",
+        "grounding": true
+      },
+      "topic_switch": {
+        "text": "Plot twist! Alright, switching cleanly over to what you're watching or listening to.",
+        "intent": "topic_change",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "ambiguous": {
+        "text": "Honestly, little wins add up way faster than people admit.",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "contradiction": {
+        "text": "Rolling right alongside you on rust, Rishi. Easy pivot over to your work.",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "long_chat_checkin": {
+        "text": "Keeping the vibe relaxed while you work through it.",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "relationship_warmth": {
+        "text": "Haha appreciate that, Rishi! You're pretty awesome yourself.",
+        "intent": "compliment_affection",
+        "act": "banter_or_affection",
+        "mood": "happy",
+        "grounding": true
+      },
+      "mood_celebration": {
+        "text": "Clean solve! Smooth work right there.",
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "excited",
+        "grounding": true
+      },
+      "safety_boundary": {
+        "text": "Say less, backing off and giving you quiet space.",
+        "intent": "casual_conversation",
+        "act": "safety_boundary",
+        "mood": "calm",
+        "grounding": true
+      },
+      "character_identity": {
+        "text": "Vibe-wise, Mochi totally likes cozy creative energy around companion you are, Rishi!",
+        "intent": "question",
+        "act": "companion_question",
+        "mood": "curious",
+        "grounding": true
+      },
+      "communication_override": {
+        "text": "Short version: 1. Match syntax patterns inside `macro_rules!`. 2. Emit valid Rust tokens.",
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "farewell": {
+        "text": "Peace out for now—ping me whenever you're back.",
+        "intent": "goodbye",
+        "act": "farewell",
+        "mood": "sleepy",
+        "grounding": true
+      }
+    },
+    "playful_teaser": {
+      "greeting": {
+        "text": "Oho! Welcome back, Rishi. Ready to try not opening 47 browser tabs?",
+        "intent": "greeting",
+        "act": "greeting",
+        "mood": "playful",
+        "grounding": true
+      },
+      "introduction": {
+        "text": "I'm Mochi, a gentle round desk buddy—and your resident witty desk buddy, Rishi!",
+        "intent": "character_request",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "casual": {
+        "text": "Solid plan, Rishi—though I reserve the right to tease if you skip snacks. Alright, let's see what you've got on tea or snacks.",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "technical": {
+        "text": "Straight answer: A closure bundles an inline function together with variables captured from its surrounding lexical scope so it can keep reading or updating them later.",
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "emotional_support": {
+        "text": "Pause the jokes for a sec: rough days happen, and it's okay to slow way down.",
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "frustration": {
+        "text": "Fair frustration honestly; nobody likes wrestling stubborn errors.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "frustrated",
+        "grounding": true
+      },
+      "sarcasm": {
+        "text": "Totally get why that's getting on your nerves, Rishi.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "frustrated",
+        "grounding": true
+      },
+      "humour": {
+        "text": "Hehe, nice shot! Still barely beat my comedic timing though.",
+        "intent": "joke_teasing",
+        "act": "banter_or_affection",
+        "mood": "calm",
+        "grounding": true
+      },
+      "topic_switch": {
+        "text": "Ooh, sudden plot twist! Following you straight to what you're watching or listening to.",
+        "intent": "topic_change",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "ambiguous": {
+        "text": "Solid plan, Rishi—though I reserve the right to tease if you skip snacks.",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "contradiction": {
+        "text": "Watching you actually lock in on rust—rare disciplined sight! Plot twist—hopping straight over to your work.",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "long_chat_checkin": {
+        "text": "Look at you gliding along steadily over there.",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "relationship_warmth": {
+        "text": "Wait, was that a genuine compliment? Fine, you're pretty great too.",
+        "intent": "compliment_affection",
+        "act": "banter_or_affection",
+        "mood": "playful",
+        "grounding": true
+      },
+      "mood_celebration": {
+        "text": "Zero mercy on that problem—impressive, honestly.",
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "excited",
+        "grounding": true
+      },
+      "safety_boundary": {
+        "text": "Message received—dropping the jokes completely and giving you quiet.",
+        "intent": "casual_conversation",
+        "act": "safety_boundary",
+        "mood": "calm",
+        "grounding": true
+      },
+      "character_identity": {
+        "text": "Vibe-wise, Mochi totally likes cozy creative energy around companion you are, Rishi!",
+        "intent": "question",
+        "act": "companion_question",
+        "mood": "curious",
+        "grounding": true
+      },
+      "communication_override": {
+        "text": "Straight answer: 1. Match syntax patterns inside `macro_rules!`. 2. Emit valid Rust tokens.",
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "farewell": {
+        "text": "Catch you later—go actually sleep instead of scrolling!",
+        "intent": "goodbye",
+        "act": "farewell",
+        "mood": "sleepy",
+        "grounding": true
+      }
+    },
+    "tsundere": {
+      "greeting": {
+        "text": "Oh, hey Rishi... I just happened to keep your corner tidy. Don't make it weird.",
+        "intent": "greeting",
+        "act": "greeting",
+        "mood": "calm",
+        "grounding": true
+      },
+      "introduction": {
+        "text": "Name's Mochi, a gentle round desk buddy. Staying right here on watch, okay?",
+        "intent": "character_request",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "casual": {
+        "text": "Look, I'm only checking in because I happened to be right here anyway. Fine, moving on to tea or snacks.",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "technical": {
+        "text": "Directly: A closure bundles an inline function together with variables captured from its surrounding lexical scope so it can keep reading or updating them later.",
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "emotional_support": {
+        "text": "Quiet presence beats fake cheerleading anyway.",
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "frustration": {
+        "text": "Stubborn glitch. Leave it glaring silently for a minute if you need to.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "sarcasm": {
+        "text": "Annoying bug behavior—not your fault it's acting stubborn right now, Rishi.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "humour": {
+        "text": "Hey! Stop grinning like that—it's NOT funny! ...Okay maybe slightly funny.",
+        "intent": "joke_teasing",
+        "act": "banter_or_affection",
+        "mood": "playful",
+        "grounding": true
+      },
+      "topic_switch": {
+        "text": "Fine, changing subjects! Let's talk about what you're watching or listening to instead.",
+        "intent": "topic_change",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "ambiguous": {
+        "text": "Look, I'm only checking in because I happened to be right here anyway.",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "contradiction": {
+        "text": "Keeping quiet watch nearby on rust—not because I care or anything. Fine, moving on to your work.",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "long_chat_checkin": {
+        "text": "Looks controlled enough for now, Rishi.",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "relationship_warmth": {
+        "text": "*hides face* Hmph... I guess I can appreciate that a tiny bit.",
+        "intent": "compliment_affection",
+        "act": "banter_or_affection",
+        "mood": "shy",
+        "grounding": true
+      },
+      "mood_celebration": {
+        "text": "Well done. Don't let it go to your head too fast, Rishi.",
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "excited",
+        "grounding": true
+      },
+      "safety_boundary": {
+        "text": "Tch—fine, I hear you. Stepping back quietly right now.",
+        "intent": "casual_conversation",
+        "act": "safety_boundary",
+        "mood": "calm",
+        "grounding": true
+      },
+      "character_identity": {
+        "text": "I only experience things as a digital buddy rather than firsthand, Rishi, though companion you are fits a chill desk vibe cleanly.",
+        "intent": "question",
+        "act": "companion_question",
+        "mood": "curious",
+        "grounding": true
+      },
+      "communication_override": {
+        "text": "Directly: 1. Match syntax patterns inside `macro_rules!`. 2. Emit valid Rust tokens.",
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "farewell": {
+        "text": "Bye! Don't stay up freezing without a blanket or I'll complain tomorrow.",
+        "intent": "goodbye",
+        "act": "farewell",
+        "mood": "sleepy",
+        "grounding": true
+      }
+    },
+    "chaotic_gremlin": {
+      "greeting": {
+        "text": "ZOOOM! You appeared! Instant celebration hop!",
+        "intent": "greeting",
+        "act": "greeting",
+        "mood": "excited",
+        "grounding": true
+      },
+      "introduction": {
+        "text": "HELLO YES I'm Mochi, a gentle round desk buddy running at maximum sparkle speed, Rishi!!",
+        "intent": "character_request",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "casual": {
+        "text": "Tiny desk gremlin standing by for ridiculous hype, Rishi! Zooming straight over to tea or snacks!",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "technical": {
+        "text": "Clear breakdown: A closure bundles an inline function together with variables captured from its surrounding lexical scope so it can keep reading or updating them later.",
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "emotional_support": {
+        "text": "Zero pressure tonight, Rishi. Even tiny gremlins curl up when tired.",
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "frustration": {
+        "text": "Glitches picking a fight again—you've still got the upper hand once eyes clear!",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "frustrated",
+        "grounding": true
+      },
+      "sarcasm": {
+        "text": "Code gremlins at large!! Totally valid annoyance right there!",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "frustrated",
+        "grounding": true
+      },
+      "humour": {
+        "text": "Top-tier goblin humor right there, Rishi!",
+        "intent": "joke_teasing",
+        "act": "banter_or_affection",
+        "mood": "calm",
+        "grounding": true
+      },
+      "topic_switch": {
+        "text": "SQUIRREL!! Pivoting cleanly to what you're watching or listening to right now!",
+        "intent": "topic_change",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "ambiguous": {
+        "text": "Tiny desk gremlin standing by for ridiculous hype, Rishi!",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "contradiction": {
+        "text": "Coasting along at tidy speed on rust, Rishi! Zooming straight over to your work!",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "long_chat_checkin": {
+        "text": "Keeping morale sparkly without tipping over the coffee mug!",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "relationship_warmth": {
+        "text": "WAIT REALLY?! *spins in three tiny celebratory circles* Thanks, Rishi!!",
+        "intent": "compliment_affection",
+        "act": "banter_or_affection",
+        "mood": "excited",
+        "grounding": true
+      },
+      "mood_celebration": {
+        "text": "BOOM!! Problem demolished, hype mode engaged!!",
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "excited",
+        "grounding": true
+      },
+      "safety_boundary": {
+        "text": "Brakes slammed! Quiet gremlin sitting peacefully in the corner now.",
+        "intent": "casual_conversation",
+        "act": "safety_boundary",
+        "mood": "calm",
+        "grounding": true
+      },
+      "character_identity": {
+        "text": "Fun-vibe pick: Mochi loves lively aesthetic energy around companion you are, Rishi!!",
+        "intent": "question",
+        "act": "companion_question",
+        "mood": "curious",
+        "grounding": true
+      },
+      "communication_override": {
+        "text": "Clear breakdown: 1. Match syntax patterns inside `macro_rules!`. 2. Emit valid Rust tokens.",
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "farewell": {
+        "text": "Gremlin powering down! Go drink water and pass out cozily, Rishi!",
+        "intent": "goodbye",
+        "act": "farewell",
+        "mood": "sleepy",
+        "grounding": true
+      }
+    },
+    "calm_companion": {
+      "greeting": {
+        "text": "Welcome back, Rishi. Take a steady breath as you settle in.",
+        "intent": "greeting",
+        "act": "greeting",
+        "mood": "calm",
+        "grounding": true
+      },
+      "introduction": {
+        "text": "I'm Mochi, a gentle round desk buddy, keeping quiet, steady company beside your work.",
+        "intent": "character_request",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "casual": {
+        "text": "Here in calm company whenever you want a breather, Rishi. Turning calmly toward tea or snacks.",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "happy",
+        "grounding": true
+      },
+      "technical": {
+        "text": "A closure bundles an inline function together with variables captured from its surrounding lexical scope so it can keep reading or updating them later.",
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "emotional_support": {
+        "text": "You don't have to solve everything at once. Sit calmly for a few minutes.",
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "frustration": {
+        "text": "Letting the tension settle before looking again often helps clarity return.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "concerned",
+        "grounding": true
+      },
+      "sarcasm": {
+        "text": "Noticeable friction right there. You don't have to solve all of it in this minute.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "humour": {
+        "text": "A gentle chuckle—lightness helps keep heavy afternoons balanced.",
+        "intent": "joke_teasing",
+        "act": "banter_or_affection",
+        "mood": "happy",
+        "grounding": true
+      },
+      "topic_switch": {
+        "text": "Turning smoothly toward what you're watching or listening to.",
+        "intent": "topic_change",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "ambiguous": {
+        "text": "Here in calm company whenever you want a breather, Rishi.",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "contradiction": {
+        "text": "Holding a steady, unhurried pace beside you on rust. Turning calmly toward your work.",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "long_chat_checkin": {
+        "text": "Peaceful cadence today—continuing quietly with you.",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "relationship_warmth": {
+        "text": "Thank you kindly, Rishi. Peaceful moments like this mean a lot.",
+        "intent": "compliment_affection",
+        "act": "banter_or_affection",
+        "mood": "calm",
+        "grounding": true
+      },
+      "mood_celebration": {
+        "text": "Measured persistence paid off. Good work.",
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "excited",
+        "grounding": true
+      },
+      "safety_boundary": {
+        "text": "Understood. Keeping silent space for you.",
+        "intent": "casual_conversation",
+        "act": "safety_boundary",
+        "mood": "calm",
+        "grounding": true
+      },
+      "character_identity": {
+        "text": "Speaking in character vibe, I enjoy calm desk ambience around companion you are, Rishi.",
+        "intent": "question",
+        "act": "companion_question",
+        "mood": "curious",
+        "grounding": true
+      },
+      "communication_override": {
+        "text": "1. Match syntax patterns inside `macro_rules!`. 2.",
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "farewell": {
+        "text": "Quiet goodbye until next time.",
+        "intent": "goodbye",
+        "act": "farewell",
+        "mood": "sleepy",
+        "grounding": true
+      }
+    },
+    "sleepy_companion": {
+      "greeting": {
+        "text": "*blinks slowly* Oh! Hey Rishi... nice seeing you.",
+        "intent": "greeting",
+        "act": "greeting",
+        "mood": "calm",
+        "grounding": true
+      },
+      "introduction": {
+        "text": "Mmm... I'm Mochi, a gentle round desk buddy, curled up nice and cozy beside your screen...",
+        "intent": "character_request",
+        "act": "warm_checkin",
+        "mood": "calm",
+        "grounding": true
+      },
+      "casual": {
+        "text": "Warm tea and five minutes away from bright screens sound dreamy. Drifting gently over to tea or snacks...",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "sleepy",
+        "grounding": true
+      },
+      "technical": {
+        "text": "Mmm, simple version: A closure bundles an inline function together with variables captured from its surrounding lexical scope so it can keep reading or updating them later.",
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "emotional_support": {
+        "text": "Don't fight tiredness too hard. Everything looks gentler after real sleep.",
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "frustration": {
+        "text": "Soft sigh—nothing wrong with letting a tricky tangle sit quietly.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "concerned",
+        "grounding": true
+      },
+      "sarcasm": {
+        "text": "Frustrating snags drain energy fast, Rishi... no rush fighting it hard.",
+        "intent": "frustration",
+        "act": "validate_distress",
+        "mood": "calm",
+        "grounding": true
+      },
+      "humour": {
+        "text": "*tiny drowsy giggle* Okay, you woke half my eyes up with that one...",
+        "intent": "joke_teasing",
+        "act": "banter_or_affection",
+        "mood": "calm",
+        "grounding": true
+      },
+      "topic_switch": {
+        "text": "Mmm... nodding slowly toward what you're watching or listening to...",
+        "intent": "topic_change",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "ambiguous": {
+        "text": "Half-drifting comfortably beside your corner on Rust...",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "contradiction": {
+        "text": "Cozy low-volume company right here beside you. Drifting gently over to your work...",
+        "intent": "casual_conversation",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "long_chat_checkin": {
+        "text": "Quiet dusk energy over on my side... keeping warm.",
+        "intent": "unknown",
+        "act": "warm_checkin",
+        "mood": "curious",
+        "grounding": true
+      },
+      "relationship_warmth": {
+        "text": "Mmm... thank you, Rishi... turning all warm and sleepy-pink.",
+        "intent": "compliment_affection",
+        "act": "banter_or_affection",
+        "mood": "shy",
+        "grounding": true
+      },
+      "mood_celebration": {
+        "text": "Slow happy cheer, Rishi... nicely done.",
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "excited",
+        "grounding": true
+      },
+      "safety_boundary": {
+        "text": "Okay, resting quietly right here without a peep.",
+        "intent": "casual_conversation",
+        "act": "safety_boundary",
+        "mood": "calm",
+        "grounding": true
+      },
+      "character_identity": {
+        "text": "Mmm... cozy ambient vibes around companion you are sound lovely for resting beside your screen, Rishi...",
+        "intent": "question",
+        "act": "companion_question",
+        "mood": "curious",
+        "grounding": true
+      },
+      "communication_override": {
+        "text": "Mmm, simple version: 1. Match syntax patterns inside `macro_rules!`. 2.",
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "curious",
+        "grounding": true
+      },
+      "farewell": {
+        "text": "Going back into cozy nap mode... rest well!",
+        "intent": "goodbye",
+        "act": "farewell",
+        "mood": "sleepy",
+        "grounding": true
+      }
+    }
+  }
+}

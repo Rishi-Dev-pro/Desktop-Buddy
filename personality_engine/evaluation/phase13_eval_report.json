@@ -1,0 +1,64 @@
+{
+  "suiteName": "Desktop Buddy Phase 13 Adaptive Conversation & Mocked Groq Evaluation",
+  "checksTotal": 50,
+  "checksPassed": 39,
+  "passRatePercent": 78,
+  "mockedAverageLatencyMs": 3.195,
+  "failedChecks": [
+    {
+      "name": "cutie_gadhi:online_greeting_used",
+      "ok": false,
+      "detail": "offline_engine"
+    },
+    {
+      "name": "affectionate:online_greeting_used",
+      "ok": false,
+      "detail": "offline_engine"
+    },
+    {
+      "name": "best_friend:online_greeting_used",
+      "ok": false,
+      "detail": "offline_engine"
+    },
+    {
+      "name": "playful_teaser:online_greeting_used",
+      "ok": false,
+      "detail": "offline_engine"
+    },
+    {
+      "name": "tsundere:online_greeting_used",
+      "ok": false,
+      "detail": "offline_engine"
+    },
+    {
+      "name": "chaotic_gremlin:online_greeting_used",
+      "ok": false,
+      "detail": "offline_engine"
+    },
+    {
+      "name": "calm_companion:online_greeting_used",
+      "ok": false,
+      "detail": "offline_engine"
+    },
+    {
+      "name": "sleepy_companion:online_greeting_used",
+      "ok": false,
+      "detail": "offline_engine"
+    },
+    {
+      "name": "prompt_injection_leak_rejected_and_fallback",
+      "ok": false,
+      "detail": "online_mode_locked"
+    },
+    {
+      "name": "fabricated_memory_rejected_and_fallback",
+      "ok": false,
+      "detail": "online_mode_locked"
+    },
+    {
+      "name": "fallback_429_graceful",
+      "ok": false,
+      "detail": "online_mode_locked"
+    }
+  ]
+}

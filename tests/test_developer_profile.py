@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import ClassVar
 
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtWidgets import QApplication
@@ -101,7 +102,7 @@ def test_open_external_link_uses_os_handler_and_reports_failure(tmp_path: Path, 
     context = _make_context(tmp_path)
 
     class _RecordingDesktopServices:
-        opened: list[str] = []
+        opened: ClassVar[list[str]] = []
         result = True
 
         @staticmethod

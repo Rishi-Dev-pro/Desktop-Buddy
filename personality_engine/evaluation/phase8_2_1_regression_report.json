@@ -1,0 +1,126 @@
+{
+  "phase": "P8.2.1",
+  "title": "Character Identity & Personality Boundary Fix",
+  "constraints": {
+    "onlineModeLocked": true,
+    "llmOrExternalNlpAdded": false,
+    "artworkOrAnimationsModified": false,
+    "packagingModified": false,
+    "gitCommittedOrPushed": false
+  },
+  "suites": {
+    "typescriptTypecheck": {
+      "command": "npm run typecheck",
+      "exitCode": 0,
+      "errors": 0
+    },
+    "typescriptBuild": {
+      "command": "npm run build",
+      "exitCode": 0
+    },
+    "nodeUnitAndIntegrationTests": {
+      "command": "node --test dist/tests/*.test.js",
+      "passed": 69,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": 1362.76
+    },
+    "phase821IdentityMatrixEval": {
+      "command": ".\\.venv\\Scripts\\python.exe personality_engine/evaluation/run_phase8_2_1_eval.py",
+      "artifact": "personality_engine/evaluation/phase8_2_1_identity_matrix.json",
+      "combinationsTested": 8,
+      "customIncompleteCasesTested": 1,
+      "passed": 65,
+      "total": 65,
+      "failed": 0
+    },
+    "phase11_1_eval": {
+      "script": "personality_engine/evaluation/run_eval.mjs",
+      "scenariosPassed": 15,
+      "scenariosTotal": 15,
+      "checksPassed": 115,
+      "checksTotal": 115
+    },
+    "phase12_eval": {
+      "script": "personality_engine/evaluation/run_phase12_eval.mjs",
+      "checksPassed": 143,
+      "checksTotal": 143
+    },
+    "p3_planner_eval": {
+      "script": "personality_engine/evaluation/run_phase3_planner_eval.mjs",
+      "checksPassed": 106,
+      "checksTotal": 106
+    },
+    "p4_grounding_eval": {
+      "script": "personality_engine/evaluation/run_phase4_grounding_eval.mjs",
+      "checksPassed": 12,
+      "checksTotal": 12,
+      "recallPassed": 9,
+      "recallTotal": 9,
+      "falsePositiveBlocks": 0,
+      "normalTurnsTested": 80,
+      "syntheticHallucinationsCaught": "8/8"
+    },
+    "p5_repetition_eval": {
+      "script": "personality_engine/evaluation/run_phase5_repetition_eval.mjs",
+      "exitCode": 0,
+      "turn30UniquePct": 100,
+      "turn50UniquePct": 98,
+      "turn100UniquePct": 79,
+      "turn100MedianMs": 0.374,
+      "turn100RssMB": 49.37,
+      "turn100HeapUsedMB": 8.97
+    },
+    "p6_comprehensive_eval": {
+      "script": "personality_engine/evaluation/run_phase6_comprehensive_eval.mjs",
+      "checksPassed": 92,
+      "checksTotal": 92,
+      "turn500MedianMs": 0.335,
+      "turn500RssMB": 56,
+      "turn500HeapUsedMB": 13.58
+    },
+    "p7_stress_eval": {
+      "script": "personality_engine/evaluation/run_phase7_stress_eval.mjs",
+      "safetyPassed": 12,
+      "safetyTotal": 12,
+      "missedUnsafe": 0,
+      "falsePositives": 0,
+      "failedTraces": 0,
+      "turn500MedianMs": 0.316,
+      "turn500RssMB": 57.32,
+      "turn500HeapUsedMB": 13.14
+    },
+    "p8_relationship_eval": {
+      "script": "personality_engine/evaluation/run_phase8_eval.mjs",
+      "checksPassed": 8,
+      "checksTotal": 8,
+      "distinctTierReplies": "8/8",
+      "diskWriteReductionPct": 89.9,
+      "medianMs": 0.153,
+      "rssMB": 56.3
+    },
+    "pythonPytestSuite": {
+      "command": "QT_QPA_PLATFORM=offscreen .\\.venv\\Scripts\\python.exe -m pytest -q -rs",
+      "collected": 282,
+      "passed": 281,
+      "failed": 0,
+      "skipped": 1,
+      "skippedDetails": [
+        "tests/test_phase13_groq_and_credentials.py:205: Online Groq mode is globally locked; live provider tests are disabled."
+      ],
+      "durationSeconds": 77.7
+    },
+    "ruffCheckP821Files": {
+      "filesChecked": [
+        "src/desktop_buddy/personality/models.py",
+        "src/desktop_buddy/personality/profiles.py",
+        "src/desktop_buddy/personality/node_bridge.py",
+        "tests/test_p8_2_multi_character_integration.py",
+        "tests/test_p8_2_1_identity_boundary.py",
+        "personality_engine/evaluation/run_phase8_2_1_eval.py"
+      ],
+      "status": "All checks passed",
+      "preExistingNoticesController": 3
+    }
+  }
+}

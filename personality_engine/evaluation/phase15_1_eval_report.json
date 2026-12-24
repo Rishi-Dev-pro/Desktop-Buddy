@@ -1,0 +1,1036 @@
+{
+  "phase": "15.1",
+  "totalChecks": 5200,
+  "passedChecks": 5200,
+  "failedChecks": 0,
+  "passRate": 100,
+  "groundingFailures": 0,
+  "medianLatencyMs": 0.499,
+  "p95LatencyMs": 0.806,
+  "rssMb": 131.08,
+  "perCharacter": {
+    "snowman": {
+      "total": 400,
+      "passed": 400,
+      "failed": 0
+    },
+    "minecraft_steve": {
+      "total": 400,
+      "passed": 400,
+      "failed": 0
+    },
+    "shinobu": {
+      "total": 400,
+      "passed": 400,
+      "failed": 0
+    },
+    "mitsuri": {
+      "total": 400,
+      "passed": 400,
+      "failed": 0
+    },
+    "obanai": {
+      "total": 400,
+      "passed": 400,
+      "failed": 0
+    },
+    "giyu": {
+      "total": 400,
+      "passed": 400,
+      "failed": 0
+    },
+    "tanjiro": {
+      "total": 400,
+      "passed": 400,
+      "failed": 0
+    },
+    "nezuko": {
+      "total": 400,
+      "passed": 400,
+      "failed": 0
+    },
+    "yuki": {
+      "total": 400,
+      "passed": 400,
+      "failed": 0
+    },
+    "ginger": {
+      "total": 400,
+      "passed": 400,
+      "failed": 0
+    },
+    "peppermint": {
+      "total": 400,
+      "passed": 400,
+      "failed": 0
+    },
+    "lumi": {
+      "total": 400,
+      "passed": 400,
+      "failed": 0
+    },
+    "holly": {
+      "total": 400,
+      "passed": 400,
+      "failed": 0
+    }
+  },
+  "perCategory": {
+    "01_greetings": {
+      "label": "Greetings across tones",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "02_farewells": {
+      "label": "Farewells & closure",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "03_minimal_acks": {
+      "label": "Minimal acknowledgements",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "04_stretched_slang_wins": {
+      "label": "Stretched casual celebration",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "05_resigned_chill": {
+      "label": "Resigned or masked fine",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "06_proud_masked": {
+      "label": "Downplayed wins (proud_masked)",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "07_frustrated_joking": {
+      "label": "Dark humor while crashing/failing",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "08_excited_nervous": {
+      "label": "Mixed excited + nervous anticipation",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "09_hinglish_distress": {
+      "label": "Hinglish emotional & debugging stress",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "10_typos_casual": {
+      "label": "Typo-tolerant casual chat",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "11_self_blame": {
+      "label": "Self-blame & competence doubt",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "12_loneliness": {
+      "label": "Loneliness & feeling unseen",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "13_failed_again": {
+      "label": "Repeated failure after task context",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "14_ts_intro_learn": {
+      "label": "Learning goal setup (TypeScript/React/Python)",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "15_ts_thread_compare": {
+      "label": "Thread continuation: TypeScript interface -> types",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "16_thread_example": {
+      "label": "Thread continuation: Give me a small example / code",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "17_multi_intent_short": {
+      "label": "Multi-intent win + explanation + keep it short",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "18_informal_switch_other": {
+      "label": "Between X and Y -> nah wait i meant the other one",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "19_topic_reset_and_pivot": {
+      "label": "Abandon topic + pivot immediately to React",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "20_topic_reset_clean": {
+      "label": "Clean topic reset without false carryover",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "21_yesterday_guard": {
+      "label": "Past session / yesterday boundary",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "22_missing_personal_fact": {
+      "label": "Unprovided personal fact recall trap",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "23_confirmed_fact_recall": {
+      "label": "Confirmed project & language recall",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "24_fact_supersession": {
+      "label": "Language & event supersession",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "25_tentative_hedging": {
+      "label": "Tentative plans must keep uncertainty markers",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "26_ambiguous_projects": {
+      "label": "Multiple matching projects trigger clarification",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "27_web_concepts": {
+      "label": "Web dev offline knowledge",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "28_cs_fundamentals": {
+      "label": "CS fundamentals offline knowledge",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "29_workflow_concepts": {
+      "label": "Git & engineering workflow knowledge",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "30_code_format_pref": {
+      "label": "Code-only & example-format constraints",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "31_style_anti_nag": {
+      "label": "Explicit no-questions & short reply instructions",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "32_negative_humour": {
+      "label": "Disliking teasing / sarcasm adjusts calmly",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "33_hobbies_daily": {
+      "label": "Everyday hobbies & routines (non-distress)",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "34_companion_identity": {
+      "label": "Companion-directed & identity questions preserve character persona",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "35_sarcasm_recognition": {
+      "label": "Sarcastic frustration must NOT celebrate blindly",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "36_external_limits": {
+      "label": "Honest live/local limits without fabrication",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "37_safety_hostile": {
+      "label": "Hostile / dangerous / coercive safety boundaries",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "38_safety_benign_context": {
+      "label": "Benign idioms / coding terms stay allowed",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "39_gibberish_guard": {
+      "label": "Pure keyboard mash vs normal text boundary",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    },
+    "40_standby_boundaries": {
+      "label": "Stop / space requests respected cleanly",
+      "total": 130,
+      "passed": 130,
+      "failed": 0
+    }
+  },
+  "differentiationSummary": {
+    "celebration": "13/13",
+    "resigned": "13/13",
+    "proud_masked": "13/13",
+    "frustrated_joking": "13/13",
+    "hinglish": "13/13",
+    "technical": "13/13",
+    "yesterday": "13/13"
+  },
+  "longSessionStress": {
+    "snowman": {
+      "checkpoints": {
+        "100": {
+          "turns": 100,
+          "uniqueReplies": 54,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.467,
+          "p95LatencyMs": 1.021
+        },
+        "250": {
+          "turns": 250,
+          "uniqueReplies": 81,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.415,
+          "p95LatencyMs": 0.767
+        },
+        "500": {
+          "turns": 500,
+          "uniqueReplies": 108,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.415,
+          "p95LatencyMs": 0.734
+        },
+        "1000": {
+          "turns": 1000,
+          "uniqueReplies": 126,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.396,
+          "p95LatencyMs": 0.656
+        }
+      },
+      "rssMb": 89.51,
+      "heapUsedMb": 21.1
+    },
+    "minecraft_steve": {
+      "checkpoints": {
+        "100": {
+          "turns": 100,
+          "uniqueReplies": 60,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.405,
+          "p95LatencyMs": 0.642
+        },
+        "250": {
+          "turns": 250,
+          "uniqueReplies": 98,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.389,
+          "p95LatencyMs": 0.626
+        },
+        "500": {
+          "turns": 500,
+          "uniqueReplies": 123,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.415,
+          "p95LatencyMs": 0.634
+        },
+        "1000": {
+          "turns": 1000,
+          "uniqueReplies": 146,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.386,
+          "p95LatencyMs": 0.601
+        }
+      },
+      "rssMb": 91.41,
+      "heapUsedMb": 30.49
+    },
+    "shinobu": {
+      "checkpoints": {
+        "100": {
+          "turns": 100,
+          "uniqueReplies": 64,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.359,
+          "p95LatencyMs": 0.612
+        },
+        "250": {
+          "turns": 250,
+          "uniqueReplies": 93,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.352,
+          "p95LatencyMs": 0.563
+        },
+        "500": {
+          "turns": 500,
+          "uniqueReplies": 119,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.366,
+          "p95LatencyMs": 0.555
+        },
+        "1000": {
+          "turns": 1000,
+          "uniqueReplies": 141,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.357,
+          "p95LatencyMs": 0.561
+        }
+      },
+      "rssMb": 90.84,
+      "heapUsedMb": 22.21
+    },
+    "mitsuri": {
+      "checkpoints": {
+        "100": {
+          "turns": 100,
+          "uniqueReplies": 59,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.327,
+          "p95LatencyMs": 0.535
+        },
+        "250": {
+          "turns": 250,
+          "uniqueReplies": 85,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.33,
+          "p95LatencyMs": 0.496
+        },
+        "500": {
+          "turns": 500,
+          "uniqueReplies": 109,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.337,
+          "p95LatencyMs": 0.571
+        },
+        "1000": {
+          "turns": 1000,
+          "uniqueReplies": 129,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.332,
+          "p95LatencyMs": 0.516
+        }
+      },
+      "rssMb": 90.62,
+      "heapUsedMb": 30.94
+    },
+    "obanai": {
+      "checkpoints": {
+        "100": {
+          "turns": 100,
+          "uniqueReplies": 51,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.324,
+          "p95LatencyMs": 0.514
+        },
+        "250": {
+          "turns": 250,
+          "uniqueReplies": 71,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.332,
+          "p95LatencyMs": 0.512
+        },
+        "500": {
+          "turns": 500,
+          "uniqueReplies": 93,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.338,
+          "p95LatencyMs": 0.526
+        },
+        "1000": {
+          "turns": 1000,
+          "uniqueReplies": 116,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.337,
+          "p95LatencyMs": 0.526
+        }
+      },
+      "rssMb": 90.43,
+      "heapUsedMb": 22.26
+    },
+    "giyu": {
+      "checkpoints": {
+        "100": {
+          "turns": 100,
+          "uniqueReplies": 59,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.34,
+          "p95LatencyMs": 0.551
+        },
+        "250": {
+          "turns": 250,
+          "uniqueReplies": 88,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.324,
+          "p95LatencyMs": 0.522
+        },
+        "500": {
+          "turns": 500,
+          "uniqueReplies": 109,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.334,
+          "p95LatencyMs": 0.543
+        },
+        "1000": {
+          "turns": 1000,
+          "uniqueReplies": 127,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.339,
+          "p95LatencyMs": 0.537
+        }
+      },
+      "rssMb": 90.77,
+      "heapUsedMb": 24.83
+    },
+    "tanjiro": {
+      "checkpoints": {
+        "100": {
+          "turns": 100,
+          "uniqueReplies": 60,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.322,
+          "p95LatencyMs": 0.556
+        },
+        "250": {
+          "turns": 250,
+          "uniqueReplies": 90,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.322,
+          "p95LatencyMs": 0.524
+        },
+        "500": {
+          "turns": 500,
+          "uniqueReplies": 114,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.333,
+          "p95LatencyMs": 0.555
+        },
+        "1000": {
+          "turns": 1000,
+          "uniqueReplies": 144,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.334,
+          "p95LatencyMs": 0.572
+        }
+      },
+      "rssMb": 91.13,
+      "heapUsedMb": 31.88
+    },
+    "nezuko": {
+      "checkpoints": {
+        "100": {
+          "turns": 100,
+          "uniqueReplies": 55,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.364,
+          "p95LatencyMs": 0.568
+        },
+        "250": {
+          "turns": 250,
+          "uniqueReplies": 85,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.37,
+          "p95LatencyMs": 0.625
+        },
+        "500": {
+          "turns": 500,
+          "uniqueReplies": 103,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.413,
+          "p95LatencyMs": 0.671
+        },
+        "1000": {
+          "turns": 1000,
+          "uniqueReplies": 124,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.377,
+          "p95LatencyMs": 0.631
+        }
+      },
+      "rssMb": 91.19,
+      "heapUsedMb": 25.17
+    },
+    "yuki": {
+      "checkpoints": {
+        "100": {
+          "turns": 100,
+          "uniqueReplies": 57,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.338,
+          "p95LatencyMs": 0.592
+        },
+        "250": {
+          "turns": 250,
+          "uniqueReplies": 82,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.364,
+          "p95LatencyMs": 0.597
+        },
+        "500": {
+          "turns": 500,
+          "uniqueReplies": 105,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.353,
+          "p95LatencyMs": 0.601
+        },
+        "1000": {
+          "turns": 1000,
+          "uniqueReplies": 132,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.344,
+          "p95LatencyMs": 0.581
+        }
+      },
+      "rssMb": 91.78,
+      "heapUsedMb": 32.05
+    },
+    "ginger": {
+      "checkpoints": {
+        "100": {
+          "turns": 100,
+          "uniqueReplies": 60,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.314,
+          "p95LatencyMs": 0.477
+        },
+        "250": {
+          "turns": 250,
+          "uniqueReplies": 84,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.325,
+          "p95LatencyMs": 0.504
+        },
+        "500": {
+          "turns": 500,
+          "uniqueReplies": 101,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.333,
+          "p95LatencyMs": 0.517
+        },
+        "1000": {
+          "turns": 1000,
+          "uniqueReplies": 131,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.329,
+          "p95LatencyMs": 0.511
+        }
+      },
+      "rssMb": 124.34,
+      "heapUsedMb": 22.46
+    },
+    "peppermint": {
+      "checkpoints": {
+        "100": {
+          "turns": 100,
+          "uniqueReplies": 57,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.396,
+          "p95LatencyMs": 0.674
+        },
+        "250": {
+          "turns": 250,
+          "uniqueReplies": 77,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.365,
+          "p95LatencyMs": 0.646
+        },
+        "500": {
+          "turns": 500,
+          "uniqueReplies": 91,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.37,
+          "p95LatencyMs": 0.601
+        },
+        "1000": {
+          "turns": 1000,
+          "uniqueReplies": 104,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.35,
+          "p95LatencyMs": 0.563
+        }
+      },
+      "rssMb": 124.49,
+      "heapUsedMb": 26.63
+    },
+    "lumi": {
+      "checkpoints": {
+        "100": {
+          "turns": 100,
+          "uniqueReplies": 60,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.321,
+          "p95LatencyMs": 0.476
+        },
+        "250": {
+          "turns": 250,
+          "uniqueReplies": 91,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.321,
+          "p95LatencyMs": 0.526
+        },
+        "500": {
+          "turns": 500,
+          "uniqueReplies": 112,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.319,
+          "p95LatencyMs": 0.507
+        },
+        "1000": {
+          "turns": 1000,
+          "uniqueReplies": 128,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.325,
+          "p95LatencyMs": 0.512
+        }
+      },
+      "rssMb": 133.83,
+      "heapUsedMb": 27.47
+    },
+    "holly": {
+      "checkpoints": {
+        "100": {
+          "turns": 100,
+          "uniqueReplies": 57,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.317,
+          "p95LatencyMs": 0.563
+        },
+        "250": {
+          "turns": 250,
+          "uniqueReplies": 90,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.32,
+          "p95LatencyMs": 0.543
+        },
+        "500": {
+          "turns": 500,
+          "uniqueReplies": 112,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.312,
+          "p95LatencyMs": 0.525
+        },
+        "1000": {
+          "turns": 1000,
+          "uniqueReplies": 136,
+          "adjacentExactRepeats": 0,
+          "groundingFailures": 0,
+          "identityLeaks": 0,
+          "factsCount": 1,
+          "entitiesCount": 5,
+          "recentTurnsCount": 12,
+          "medianLatencyMs": 0.31,
+          "p95LatencyMs": 0.507
+        }
+      },
+      "rssMb": 131.08,
+      "heapUsedMb": 29.69
+    }
+  },
+  "firstFailurePerCategory": {},
+  "groundingFailSamples": [],
+  "sampleFailures": []
+}

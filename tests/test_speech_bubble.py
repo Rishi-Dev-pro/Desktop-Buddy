@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRect, QSize, Qt
-from PySide6.QtTest import QTest
+from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QApplication
 
 from desktop_buddy.ui.positioning import ScreenBounds, calculate_anchored_popup_position
@@ -58,6 +58,7 @@ def test_speech_bubble_display_wrapping_single_instance_and_dismissal() -> None:
         assert dismissed == ["pet"]
     finally:
         bubble.close()
+        bubble.deleteLater()
 
 
 def test_speech_bubble_auto_hides_on_timeout_and_flips_at_top_screen_edge() -> None:
@@ -72,6 +73,8 @@ def test_speech_bubble_auto_hides_on_timeout_and_flips_at_top_screen_edge() -> N
         )
     ]
     bubble = SpeechBubble(screens_provider=lambda: screens, enable_animations=False)
+    expired_spy = QSignalSpy(bubble.expired)
+    assert expired_spy.isValid()
     expired: list[bool] = []
     bubble.expired.connect(lambda: expired.append(True))
 
@@ -82,11 +85,15 @@ def test_speech_bubble_auto_hides_on_timeout_and_flips_at_top_screen_edge() -> N
         assert bubble.y() >= top_anchor.bottom()
         assert screens[0].available_geometry.contains(bubble.geometry())
 
-        QTest.qWait(90)
+        # Wait deterministically on the Qt expired signal rather than an open-loop sleep.
+        if expired_spy.count() == 0:
+            assert expired_spy.wait(1000) is True
         assert bubble.isVisible() is False
+        assert bubble.auto_hide_active is False
         assert expired == [True]
     finally:
         bubble.close()
+        bubble.deleteLater()
 
 
 def test_calculate_anchored_popup_position_clamps_near_corners() -> None:

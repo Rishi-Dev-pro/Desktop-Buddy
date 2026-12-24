@@ -229,11 +229,15 @@ def test_all_five_characters_mood_unanswered_chat_busy_and_switch_isolation(tmp_
             ctx.interaction_controller.cancel_busy_mode()
             ctx._on_busy_state_changed(ctx.interaction_controller.context.busy_status())
 
-        # Privacy toggle stops persisting chat history cleanly
+        # Privacy toggle stops persisting chat history cleanly & global clear removes all buckets
         ctx.clear_conversation_history()
         ctx.apply_settings_updates({"conversation_history_enabled": False}, persist=True)
         ctx.interaction_controller.send_user_chat_message("Should remain ephemeral")
-        assert ConversationHistoryStore(app_data_dir=tmp_path).load() == []
+        hist_store = ConversationHistoryStore(app_data_dir=tmp_path)
+        assert hist_store.load(character_id="cutie_gadhi") == []
+        assert all(rec.message != "Should remain ephemeral" for rec in hist_store.load())
+        ctx.clear_conversation_history(scope="all")
+        assert hist_store.load() == []
     finally:
         ctx.close_buddy()
         ctx.main_window.close()

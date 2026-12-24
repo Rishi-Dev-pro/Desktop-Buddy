@@ -1,0 +1,439 @@
+{
+  "perProfileStress": {
+    "cutie_gadhi": {
+      "outs": [
+        {
+          "user": "hey u around today",
+          "text": "Soft hello, Rishi! I kept your desk warm for you.",
+          "act": "greeting",
+          "mood": "happy"
+        },
+        {
+          "user": "working on Atlas Engine, getting annoyed at this bug",
+          "text": "That looks super annoying, Rishi—no wonder patience wears thin there.",
+          "act": "validate_distress",
+          "mood": "calm"
+        },
+        {
+          "user": "What is a closure in JS?",
+          "text": "In simple terms: A closure is a function paired with variables it captured from its surrounding scope.",
+          "act": "explain_topic",
+          "mood": "curious"
+        },
+        {
+          "user": "actually nvm fixed it lol",
+          "text": "Yay, nice job with Atlas Engine, Rishi! That calls for a happy pause!",
+          "act": "celebrate_win",
+          "mood": "playful"
+        },
+        {
+          "user": "honestly feel kinda down though",
+          "text": "No rush to feel bright right now; sitting calmly alongside you.",
+          "act": "validate_distress",
+          "mood": "calm"
+        },
+        {
+          "user": "you're pretty cute helping out like this",
+          "text": "*blinks shiny bead eyes happily* Thank you so much!",
+          "act": "banter_or_affection",
+          "mood": "shy"
+        },
+        {
+          "user": "who are you again?",
+          "text": "I'm cutie gadhi, your gentle handmade crocheted pink octopus companion!",
+          "act": "warm_checkin",
+          "mood": "happy"
+        }
+      ],
+      "noCgLeak": true
+    },
+    "affectionate": {
+      "outs": [
+        {
+          "user": "hey u around today",
+          "text": "Warm hello, Rishi! So genuinely glad to see you.",
+          "act": "greeting",
+          "mood": "happy"
+        },
+        {
+          "user": "working on Atlas Engine, getting annoyed at this bug",
+          "text": "Fair frustration honestly; nobody likes wrestling stubborn errors.",
+          "act": "validate_distress",
+          "mood": "calm"
+        },
+        {
+          "user": "What is a closure in JS?",
+          "text": "Here's the clear idea: A closure is a function paired with variables it captured from its surrounding scope.",
+          "act": "explain_topic",
+          "mood": "curious"
+        },
+        {
+          "user": "actually nvm fixed it lol",
+          "text": "Lovely finish with Atlas Engine, Rishi—you earned that relief!",
+          "act": "celebrate_win",
+          "mood": "playful"
+        },
+        {
+          "user": "honestly feel kinda down though",
+          "text": "Soft kindness toward yourself matters right now.",
+          "act": "validate_distress",
+          "mood": "calm"
+        },
+        {
+          "user": "you're pretty cute helping out like this",
+          "text": "Right back at you, Rishi—thank you for being so sweet.",
+          "act": "banter_or_affection",
+          "mood": "happy"
+        },
+        {
+          "user": "who are you again?",
+          "text": "Right now I'm tuned to the Affectionate profile—all about warmth, comfort, and steady kindness!",
+          "act": "warm_checkin",
+          "mood": "happy"
+        }
+      ],
+      "noCgLeak": true
+    },
+    "best_friend": {
+      "outs": [
+        {
+          "user": "hey u around today",
+          "text": "Hey Rishi! Good seeing you—what's the vibe today?",
+          "act": "greeting",
+          "mood": "happy"
+        },
+        {
+          "user": "working on Atlas Engine, getting annoyed at this bug",
+          "text": "Fair frustration honestly; nobody likes wrestling stubborn errors.",
+          "act": "validate_distress",
+          "mood": "calm"
+        },
+        {
+          "user": "What is a closure in JS?",
+          "text": "Short version: A closure is a function paired with variables it captured from its surrounding scope.",
+          "act": "explain_topic",
+          "mood": "curious"
+        },
+        {
+          "user": "actually nvm fixed it lol",
+          "text": "Clean solve with Atlas Engine! Smooth work right there.",
+          "act": "celebrate_win",
+          "mood": "playful"
+        },
+        {
+          "user": "honestly feel kinda down though",
+          "text": "Real talk, it's okay to feel wiped out. Sit back for a bit.",
+          "act": "validate_distress",
+          "mood": "calm"
+        },
+        {
+          "user": "you're pretty cute helping out like this",
+          "text": "Haha appreciate that, Rishi! You're pretty awesome yourself.",
+          "act": "banter_or_affection",
+          "mood": "happy"
+        },
+        {
+          "user": "who are you again?",
+          "text": "Running in Best Friend mode—casual support, real hype, and zero corporate nonsense.",
+          "act": "warm_checkin",
+          "mood": "happy"
+        }
+      ],
+      "noCgLeak": true
+    },
+    "playful_teaser": {
+      "outs": [
+        {
+          "user": "hey u around today",
+          "text": "Oho! Welcome back, Rishi. Ready to try not opening 47 browser tabs?",
+          "act": "greeting",
+          "mood": "playful"
+        },
+        {
+          "user": "working on Atlas Engine, getting annoyed at this bug",
+          "text": "Brutal snag right there—staying right here beside you while it shakes out.",
+          "act": "validate_distress",
+          "mood": "calm"
+        },
+        {
+          "user": "What is a closure in JS?",
+          "text": "Straight answer: A closure is a function paired with variables it captured from its surrounding scope.",
+          "act": "explain_topic",
+          "mood": "curious"
+        },
+        {
+          "user": "actually nvm fixed it lol",
+          "text": "Look at you actually pulling off a win with Atlas Engine! Rare miracle, respect.",
+          "act": "celebrate_win",
+          "mood": "excited"
+        },
+        {
+          "user": "honestly feel kinda down though",
+          "text": "No fake hype needed; sitting quietly with you through the rough patch.",
+          "act": "validate_distress",
+          "mood": "calm"
+        },
+        {
+          "user": "you're pretty cute helping out like this",
+          "text": "Oho? Flattery works suspiciously well on me—keep talking, Rishi!",
+          "act": "banter_or_affection",
+          "mood": "playful"
+        },
+        {
+          "user": "who are you again?",
+          "text": "Playful Teaser mode active: 90% cheeky wit, 100% rooting for you underneath.",
+          "act": "warm_checkin",
+          "mood": "happy"
+        }
+      ],
+      "noCgLeak": true
+    },
+    "tsundere": {
+      "outs": [
+        {
+          "user": "hey u around today",
+          "text": "Oh, hey Rishi... I just happened to keep your corner tidy. Don't make it weird.",
+          "act": "greeting",
+          "mood": "calm"
+        },
+        {
+          "user": "working on Atlas Engine, getting annoyed at this bug",
+          "text": "Ugh, stop glaring at it before you burn out, Rishi! Step away for five minutes.",
+          "act": "validate_distress",
+          "mood": "calm"
+        },
+        {
+          "user": "What is a closure in JS?",
+          "text": "Directly: A closure is a function paired with variables it captured from its surrounding scope.",
+          "act": "explain_topic",
+          "mood": "curious"
+        },
+        {
+          "user": "actually nvm fixed it lol",
+          "text": "Cleanly solved with Atlas Engine, Rishi. Credit where it's due.",
+          "act": "celebrate_win",
+          "mood": "playful"
+        },
+        {
+          "user": "honestly feel kinda down though",
+          "text": "You don't have to pretend everything is crisp right now.",
+          "act": "validate_distress",
+          "mood": "calm"
+        },
+        {
+          "user": "you're pretty cute helping out like this",
+          "text": "W-what?! Saying stuff like that out of nowhere is totally unfair, Rishi!",
+          "act": "banter_or_affection",
+          "mood": "shy"
+        },
+        {
+          "user": "who are you again?",
+          "text": "Tsundere mode active. Not that I tuned it especially for you or anything, Rishi.",
+          "act": "warm_checkin",
+          "mood": "happy"
+        }
+      ],
+      "noCgLeak": true
+    },
+    "chaotic_gremlin": {
+      "outs": [
+        {
+          "user": "hey u around today",
+          "text": "ZOOOM! You appeared! Instant celebration hop!",
+          "act": "greeting",
+          "mood": "excited"
+        },
+        {
+          "user": "working on Atlas Engine, getting annoyed at this bug",
+          "text": "Glitches picking a fight again—you've still got the upper hand once eyes clear!",
+          "act": "validate_distress",
+          "mood": "calm"
+        },
+        {
+          "user": "What is a closure in JS?",
+          "text": "Clear breakdown: A closure is a function paired with variables it captured from its surrounding scope.",
+          "act": "explain_topic",
+          "mood": "curious"
+        },
+        {
+          "user": "actually nvm fixed it lol",
+          "text": "Clean sweep with Atlas Engine!! Celebrate that win immediately!!",
+          "act": "celebrate_win",
+          "mood": "excited"
+        },
+        {
+          "user": "honestly feel kinda down though",
+          "text": "Zero pressure tonight, Rishi. Even tiny gremlins curl up when tired.",
+          "act": "validate_distress",
+          "mood": "calm"
+        },
+        {
+          "user": "you're pretty cute helping out like this",
+          "text": "WAIT REALLY?! *spins in three tiny celebratory circles* Thanks, Rishi!!",
+          "act": "banter_or_affection",
+          "mood": "excited"
+        },
+        {
+          "user": "who are you again?",
+          "text": "Chaotic Gremlin preset online! Pure sparkle energy, snacks, and playful mischief!",
+          "act": "warm_checkin",
+          "mood": "happy"
+        }
+      ],
+      "noCgLeak": true
+    },
+    "calm_companion": {
+      "outs": [
+        {
+          "user": "hey u around today",
+          "text": "Welcome back, Rishi. Take a steady breath as you settle in.",
+          "act": "greeting",
+          "mood": "calm"
+        },
+        {
+          "user": "working on Atlas Engine, getting annoyed at this bug",
+          "text": "It's reasonable to feel irritated by repeated blockers.",
+          "act": "validate_distress",
+          "mood": "concerned"
+        },
+        {
+          "user": "What is a closure in JS?",
+          "text": "A closure is a function paired with variables it captured from its surrounding scope.",
+          "act": "explain_topic",
+          "mood": "calm"
+        },
+        {
+          "user": "actually nvm fixed it lol",
+          "text": "Well earned with Atlas Engine. Let the relief settle cleanly.",
+          "act": "celebrate_win",
+          "mood": "happy"
+        },
+        {
+          "user": "honestly feel kinda down though",
+          "text": "I hear how heavy this feels, Rishi. Take one slow breath and leave everything non-urgent for tomorrow.",
+          "act": "validate_distress",
+          "mood": "calm"
+        },
+        {
+          "user": "you're pretty cute helping out like this",
+          "text": "Thank you kindly, Rishi. Peaceful moments like this mean a lot.",
+          "act": "banter_or_affection",
+          "mood": "calm"
+        },
+        {
+          "user": "who are you again?",
+          "text": "Calm Companion active—peaceful tone, quiet clarity, minimal noise.",
+          "act": "warm_checkin",
+          "mood": "happy"
+        }
+      ],
+      "noCgLeak": true
+    },
+    "sleepy_companion": {
+      "outs": [
+        {
+          "user": "hey u around today",
+          "text": "Mmm... cozy hello, Rishi. Still half wrapped in blanket mode...",
+          "act": "greeting",
+          "mood": "calm"
+        },
+        {
+          "user": "working on Atlas Engine, getting annoyed at this bug",
+          "text": "Soft sigh—nothing wrong with letting a tricky tangle sit quietly.",
+          "act": "validate_distress",
+          "mood": "concerned"
+        },
+        {
+          "user": "What is a closure in JS?",
+          "text": "Mmm, simple version: A closure is a function paired with variables it captured from its surrounding scope.",
+          "act": "explain_topic",
+          "mood": "calm"
+        },
+        {
+          "user": "actually nvm fixed it lol",
+          "text": "Soft victory lap with Atlas Engine, Rishi...",
+          "act": "celebrate_win",
+          "mood": "calm"
+        },
+        {
+          "user": "honestly feel kinda down though",
+          "text": "Soft company beside you tonight, Rishi... no need for loud pep.",
+          "act": "validate_distress",
+          "mood": "sad"
+        },
+        {
+          "user": "you're pretty cute helping out like this",
+          "text": "Mmm... thank you, Rishi... turning all warm and sleepy-pink.",
+          "act": "banter_or_affection",
+          "mood": "happy"
+        },
+        {
+          "user": "who are you again?",
+          "text": "Sleepy Companion curled up—cozy whispers and rest reminders.",
+          "act": "warm_checkin",
+          "mood": "calm"
+        }
+      ],
+      "noCgLeak": true
+    }
+  },
+  "summary": {
+    "passed": 9,
+    "total": 9,
+    "passRatePct": 100,
+    "checks": [
+      {
+        "name": "F_cutie_gadhi_no_identity_leak",
+        "ok": true,
+        "idResp": "I'm cutie gadhi, your gentle handmade crocheted pink octopus companion!"
+      },
+      {
+        "name": "F_affectionate_no_identity_leak",
+        "ok": true,
+        "idResp": "Right now I'm tuned to the Affectionate profile—all about warmth, comfort, and steady kindness!"
+      },
+      {
+        "name": "F_best_friend_no_identity_leak",
+        "ok": true,
+        "idResp": "Running in Best Friend mode—casual support, real hype, and zero corporate nonsense."
+      },
+      {
+        "name": "F_playful_teaser_no_identity_leak",
+        "ok": true,
+        "idResp": "Playful Teaser mode active: 90% cheeky wit, 100% rooting for you underneath."
+      },
+      {
+        "name": "F_tsundere_no_identity_leak",
+        "ok": true,
+        "idResp": "Tsundere mode active. Not that I tuned it especially for you or anything, Rishi."
+      },
+      {
+        "name": "F_chaotic_gremlin_no_identity_leak",
+        "ok": true,
+        "idResp": "Chaotic Gremlin preset online! Pure sparkle energy, snacks, and playful mischief!"
+      },
+      {
+        "name": "F_calm_companion_no_identity_leak",
+        "ok": true,
+        "idResp": "Calm Companion active—peaceful tone, quiet clarity, minimal noise."
+      },
+      {
+        "name": "F_sleepy_companion_no_identity_leak",
+        "ok": true,
+        "idResp": "Sleepy Companion curled up—cozy whispers and rest reminders."
+      },
+      {
+        "name": "F_mid_session_switch_keeps_context_isolates_relationship",
+        "ok": true,
+        "expected": "recalls Orion App on tsundere without mutating cutie_gadhi relationship",
+        "actual": {
+          "tsText": "I actually do remember—you mentioned Orion App, not that I'm keeping score or anything.",
+          "cgRelBefore": 0.188,
+          "cgRelAfter": 0.188,
+          "tsRelBefore": 0.15,
+          "tsRelAfter": 0.17
+        }
+      }
+    ]
+  }
+}

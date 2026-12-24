@@ -1,0 +1,203 @@
+{
+  "auditPhase": "P8.1",
+  "builtinRoutingTraces": [
+    {
+      "characterId": "default_buddy",
+      "switchSucceeded": true,
+      "switchLatencyMs": 205.66,
+      "reportedActiveEngineProp": "python_offline_engine",
+      "turn1EngineSource": "python_offline_engine",
+      "turn2EngineSource": "python_offline_engine",
+      "turn1Reply": "Have you sipped any water recently, Rishi?",
+      "turn2RecallReply": "Take it one little step at a time.",
+      "recalledAtlasApp": false,
+      "moodAfterTurns": "curious",
+      "relationshipTrackedInNode": false,
+      "nodeRelationshipState": {
+        "profileId": "cutie_gadhi",
+        "familiarity": 0.15,
+        "trust": 0.25,
+        "comfort": 0.25,
+        "affection": 0.2,
+        "sharedInteractions": 0,
+        "positiveMoments": 0,
+        "sharedTopics": [],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-17T06:31:51.663Z",
+        "sessionCount": 0,
+        "sessionStartAt": "2026-12-17T06:31:51.663Z",
+        "sessionLastInteractionAt": "2026-12-17T06:31:51.663Z",
+        "sessionTurns": 0,
+        "sessionMeaningfulTurns": 0,
+        "sessionStartFamiliarity": 0.15
+      },
+      "nodeChildPid": 7612
+    },
+    {
+      "characterId": "byte",
+      "switchSucceeded": true,
+      "switchLatencyMs": 210.85,
+      "reportedActiveEngineProp": "python_offline_engine",
+      "turn1EngineSource": "python_offline_engine",
+      "turn2EngineSource": "python_offline_engine",
+      "turn1Reply": "Have you closed five tabs you don't need today? Feels oddly freeing!",
+      "turn2RecallReply": "Break big problems into tiny functions, Rishi.",
+      "recalledAtlasApp": false,
+      "moodAfterTurns": "curious",
+      "relationshipTrackedInNode": false,
+      "nodeRelationshipState": {
+        "profileId": "cutie_gadhi",
+        "familiarity": 0.15,
+        "trust": 0.25,
+        "comfort": 0.25,
+        "affection": 0.2,
+        "sharedInteractions": 0,
+        "positiveMoments": 0,
+        "sharedTopics": [],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-17T06:31:51.663Z",
+        "sessionCount": 0,
+        "sessionStartAt": "2026-12-17T06:31:51.663Z",
+        "sessionLastInteractionAt": "2026-12-17T06:31:51.663Z",
+        "sessionTurns": 0,
+        "sessionMeaningfulTurns": 0,
+        "sessionStartFamiliarity": 0.15
+      },
+      "nodeChildPid": 7612
+    },
+    {
+      "characterId": "bubbles",
+      "switchSucceeded": true,
+      "switchLatencyMs": 228.83,
+      "reportedActiveEngineProp": "python_offline_engine",
+      "turn1EngineSource": "python_offline_engine",
+      "turn2EngineSource": "python_offline_engine",
+      "turn1Reply": "Let's celebrate ONE tiny win you had already today!! What was it?!",
+      "turn2RecallReply": "Don't sweat it \u2014 bounce right back! You're doing awesome!!",
+      "recalledAtlasApp": false,
+      "moodAfterTurns": "curious",
+      "relationshipTrackedInNode": false,
+      "nodeRelationshipState": {
+        "profileId": "cutie_gadhi",
+        "familiarity": 0.15,
+        "trust": 0.25,
+        "comfort": 0.25,
+        "affection": 0.2,
+        "sharedInteractions": 0,
+        "positiveMoments": 0,
+        "sharedTopics": [],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-17T06:31:51.663Z",
+        "sessionCount": 0,
+        "sessionStartAt": "2026-12-17T06:31:51.663Z",
+        "sessionLastInteractionAt": "2026-12-17T06:31:51.663Z",
+        "sessionTurns": 0,
+        "sessionMeaningfulTurns": 0,
+        "sessionStartFamiliarity": 0.15
+      },
+      "nodeChildPid": 7612
+    },
+    {
+      "characterId": "boo",
+      "switchSucceeded": true,
+      "switchLatencyMs": 223.56,
+      "reportedActiveEngineProp": "python_offline_engine",
+      "turn1EngineSource": "python_offline_engine",
+      "turn2EngineSource": "python_offline_engine",
+      "turn1Reply": "Soft reminder, Rishi: dim screens and slow breaths help calm tired eyes.",
+      "turn2RecallReply": "No hurry, Rishi. Steady and gentle still gets there.",
+      "recalledAtlasApp": false,
+      "moodAfterTurns": "curious",
+      "relationshipTrackedInNode": false,
+      "nodeRelationshipState": {
+        "profileId": "cutie_gadhi",
+        "familiarity": 0.15,
+        "trust": 0.25,
+        "comfort": 0.25,
+        "affection": 0.2,
+        "sharedInteractions": 0,
+        "positiveMoments": 0,
+        "sharedTopics": [],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-17T06:31:51.663Z",
+        "sessionCount": 0,
+        "sessionStartAt": "2026-12-17T06:31:51.663Z",
+        "sessionLastInteractionAt": "2026-12-17T06:31:51.663Z",
+        "sessionTurns": 0,
+        "sessionMeaningfulTurns": 0,
+        "sessionStartFamiliarity": 0.15
+      },
+      "nodeChildPid": 7612
+    },
+    {
+      "characterId": "cutie_gadhi",
+      "switchSucceeded": true,
+      "switchLatencyMs": 225.73,
+      "reportedActiveEngineProp": "node_ts_engine",
+      "turn1EngineSource": "node_ts_engine",
+      "turn2EngineSource": "node_ts_engine",
+      "turn1Reply": "Oh, I don't want to guess or make anything up\u2014you haven't mentioned that project yet.",
+      "turn2RecallReply": "You told me earlier about called AtlasApp\u2014I kept track!",
+      "recalledAtlasApp": true,
+      "moodAfterTurns": "happy",
+      "relationshipTrackedInNode": true,
+      "nodeRelationshipState": {
+        "profileId": "cutie_gadhi",
+        "familiarity": 0.185,
+        "trust": 0.276,
+        "comfort": 0.279,
+        "affection": 0.218,
+        "sharedInteractions": 2,
+        "positiveMoments": 1,
+        "sharedTopics": [
+          "coding_work"
+        ],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-17T06:31:52.676Z",
+        "sessionCount": 1,
+        "sessionStartAt": "2026-12-17T06:31:52.635Z",
+        "sessionLastInteractionAt": "2026-12-17T06:31:52.676Z",
+        "sessionTurns": 2,
+        "sessionMeaningfulTurns": 1,
+        "sessionStartFamiliarity": 0.15
+      },
+      "nodeChildPid": 7612
+    }
+  ],
+  "switchBackToCutieGadhi": {
+    "switchLatencyMs": 209.89,
+    "reply": "You told me earlier about called AtlasApp\u2014I kept track!",
+    "engineSource": "node_ts_engine",
+    "nodeMemorySurvivedRoundTripSwitch": true
+  },
+  "nodeFallbackProbe": {
+    "activeEngineDuringMissingNode": false,
+    "reply": "*tiny pink tentacle wave* cutie gadhi is right here with you.",
+    "engineSource": "python_offline_fallback",
+    "fallbackReason": "node_sidecar_unavailable"
+  },
+  "nodeSubprocessCountAcrossSwitches": 1,
+  "nodePidsObserved": [
+    7612
+  ],
+  "customPackPersonalityProfileBugCheck": {
+    "customManifestCharId": "custom_fox",
+    "customManifestPersonalityProfile": "tsundere",
+    "resolvedPythonProfileId": "custom_fox",
+    "routesToNodeEngine": false,
+    "resolvedToneSummary": "Friendly companion tone."
+  },
+  "onboardingCharacterIds": [
+    "default_buddy",
+    "byte",
+    "bubbles",
+    "boo",
+    "cutie_gadhi"
+  ],
+  "restartPersistenceCheck": {
+    "persistedCharacterId": "cutie_gadhi",
+    "restartedManifestCharacterId": "cutie_gadhi",
+    "restartedProfileId": "cutie_gadhi",
+    "restartedCutieGadhiRelationshipRestored": true
+  }
+}

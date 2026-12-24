@@ -9,14 +9,13 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
-from desktop_buddy.activity import ActivityMonitor, ActivitySettings, ActivityStateManager
 from desktop_buddy.animation.animation_controller import AnimationController
 from desktop_buddy.animation.animation_state import AnimationState
 from desktop_buddy.characters.asset_loader import CharacterAssetLoader
 from desktop_buddy.characters.registry import BUILTIN_ORDER, CharacterRegistry
 from desktop_buddy.config.settings import SettingsManager
 from desktop_buddy.core.application import initialize_application
-from desktop_buddy.interaction import InteractionCategory, InteractionContextManager, InteractionController
+from desktop_buddy.interaction import InteractionContextManager, InteractionController
 from desktop_buddy.logging.logger import shutdown_logging
 from desktop_buddy.personality import ResponseSelector, load_personality_profile
 
@@ -131,11 +130,11 @@ def test_typing_pipeline_reaches_all_five_characters_stops_after_idle_and_honors
                 "interaction_preference": "balanced",
             }
         )
-        sim_idle = 0.8
+        sim_idle = [0.8]
         ctx = initialize_application(
             argv=["desktop-buddy"],
             app_data_dir=sub_dir,
-            idle_seconds_provider=lambda: sim_idle,
+            idle_seconds_provider=lambda state=sim_idle: state[0],
         )
         try:
             ctx.show_buddy(persist=False)
@@ -145,9 +144,9 @@ def test_typing_pipeline_reaches_all_five_characters_stops_after_idle_and_honors
             assert len(ctx.activity_monitor.findChildren(QTimer)) == 1
 
             # 1. Mouse clicks/idle oscillation MUST NOT trigger typing
-            sim_idle = 0.2
+            sim_idle[0] = 0.2
             ctx.activity_monitor.poll_once()
-            sim_idle = 0.05
+            sim_idle[0] = 0.05
             ctx.activity_monitor.poll_once()
             assert ctx.activity_state_manager.is_typing is False
             assert ctx.current_animation_state() == "idle"

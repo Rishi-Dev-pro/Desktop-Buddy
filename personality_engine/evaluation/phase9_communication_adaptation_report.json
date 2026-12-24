@@ -1,0 +1,6 @@
+{
+  "afterSingleShortMessage": "balanced",
+  "afterFiveShortMessages": "short",
+  "explicitDetailOverrideLength": "explanatory",
+  "persistedLengthAfterRestart": "short"
+}

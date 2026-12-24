@@ -1,0 +1,42 @@
+{
+  "turn50": {
+    "uniqueCount": 44,
+    "adjExact": 0,
+    "abab": 0,
+    "groundingFailures": 0,
+    "rssMB": 62.64,
+    "heapUsedMB": 18.9,
+    "medianMs": 0.629,
+    "p95Ms": 0.862
+  },
+  "turn100": {
+    "uniqueCount": 65,
+    "adjExact": 0,
+    "abab": 0,
+    "groundingFailures": 0,
+    "rssMB": 60.27,
+    "heapUsedMB": 16.39,
+    "medianMs": 0.591,
+    "p95Ms": 0.991
+  },
+  "turn250": {
+    "uniqueCount": 99,
+    "adjExact": 0,
+    "abab": 0,
+    "groundingFailures": 0,
+    "rssMB": 60.46,
+    "heapUsedMB": 18.21,
+    "medianMs": 0.506,
+    "p95Ms": 0.838
+  },
+  "turn500": {
+    "uniqueCount": 141,
+    "adjExact": 0,
+    "abab": 0,
+    "groundingFailures": 0,
+    "rssMB": 60.62,
+    "heapUsedMB": 17.65,
+    "medianMs": 0.498,
+    "p95Ms": 0.855
+  }
+}

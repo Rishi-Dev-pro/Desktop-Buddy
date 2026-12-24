@@ -295,36 +295,36 @@ def test_character_library_preview_import_removal_escape_and_utility_coexistence
 
 
 def test_onboarding_uses_dynamic_registry_collection_and_selects_new_character(tmp_path: Path) -> None:
-    """First-launch onboarding discovers all 5 built-ins dynamically and launches picked buddy cleanly."""
+    """First-launch onboarding surfaces the compact 3-starter set cleanly and launches picked buddy."""
     context = initialize_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
     onboarding = context.create_onboarding_window(enable_transitions=False)
     try:
         options = [opt.character_id for opt in onboarding.controller.available_characters()]
-        assert options == ["default_buddy", "byte", "bubbles", "boo", "cutie_gadhi"]
+        assert options == ["snowman", "shinobu", "lumi"]
 
         onboarding.show()
         onboarding.handle_next()  # Welcome -> UserName
         onboarding.user_name_screen.name_input.setText("Taylor")
         onboarding.handle_next()  # UserName -> ChooseBuddy
 
-        # Pick Bubbles on Screen 3
-        onboarding.choose_buddy_screen._option_buttons["bubbles"].click()
-        assert onboarding.choose_buddy_screen.selected_id() == "bubbles"
-        assert context.animation_controller.manifest.character_id == "bubbles"
-        assert onboarding.name_buddy_screen.value() == "Bubbles"
+        # Pick Shinobu on Screen 3
+        onboarding.choose_buddy_screen._option_buttons["shinobu"].click()
+        assert onboarding.choose_buddy_screen.selected_id() == "shinobu"
+        assert context.animation_controller.manifest.character_id == "shinobu"
+        assert onboarding.name_buddy_screen.value() == "Shinobu"
 
         onboarding.handle_next()  # ChooseBuddy -> NameBuddy
-        onboarding.handle_next()  # NameBuddy -> Preferences (keep 'Bubbles')
+        onboarding.handle_next()  # NameBuddy -> Preferences (keep 'Shinobu')
         onboarding.handle_next()  # Preferences -> MeetBuddy
         onboarding.handle_next()  # Finish
 
         assert context.buddy_window.isVisible() is True
-        assert context.animation_controller.manifest.character_id == "bubbles"
-        assert context.buddy_window.buddy_display_name == "Bubbles"
-        assert context.interaction_controller.profile.character_id == "bubbles"
+        assert context.animation_controller.manifest.character_id == "shinobu"
+        assert context.buddy_window.buddy_display_name == "Shinobu"
+        assert context.interaction_controller.profile.character_id == "shinobu"
         saved = SettingsManager(app_data_dir=tmp_path).load()
-        assert saved["character_id"] == "bubbles"
-        assert saved["character_display_name"] == "Bubbles"
+        assert saved["character_id"] == "shinobu"
+        assert saved["character_display_name"] == "Shinobu"
     finally:
         if onboarding.isVisible():
             onboarding.close()

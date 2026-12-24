@@ -1,0 +1,8 @@
+{
+  "turnsExecuted": 1000,
+  "writesBeforeFlush": 100,
+  "writesAfterFlush": 101,
+  "writeReductionPercent": 89.9,
+  "stateFileSizeBytes": 684,
+  "containsRawPromptText": false
+}

@@ -116,9 +116,14 @@ def test_cutie_gadhi_personality_empathy_and_dnd_compliance() -> None:
 
 
 def test_onboarding_selects_cutie_gadhi_with_exact_display_name(tmp_path: Path) -> None:
-    """First-time onboarding lists cutie gadhi with thumbnail and launches her cleanly."""
+    """Built-in registry onboarding lists cutie gadhi with thumbnail and launches her cleanly."""
+    from desktop_buddy.characters.registry import CharacterRegistry
+
     context = initialize_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
-    onboarding = context.create_onboarding_window(enable_transitions=False)
+    onboarding = context.create_onboarding_window(
+        enable_transitions=False,
+        character_registry=CharacterRegistry(app_data_dir=tmp_path, include_expansion=False),
+    )
     try:
         onboarding.show()
         onboarding.handle_next()  # Welcome -> UserName

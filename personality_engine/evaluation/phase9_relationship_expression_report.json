@@ -1,0 +1,50 @@
+{
+  "cutie_gadhi": {
+    "strangerTier": "stranger_new",
+    "closeTier": "close_companion",
+    "sampleNew": "Oh! Hii, Rishi... so cozy to see you!",
+    "sampleClose": "Aww, stooop... wait, you're the sweetest one here, Rishi! Keeping your corner warm!"
+  },
+  "affectionate": {
+    "strangerTier": "stranger_new",
+    "closeTier": "close_companion",
+    "sampleNew": "Hey there, Rishi—I hope today is treating you gently!",
+    "sampleClose": "Right back at you, Rishi—thank you for being so sweet. Rooting for you warmly."
+  },
+  "best_friend": {
+    "strangerTier": "stranger_new",
+    "closeTier": "close_companion",
+    "sampleNew": "Yo Rishi! Pulling up a chair beside your desktop.",
+    "sampleClose": "Haha appreciate that, Rishi! You're pretty awesome yourself. Always good teaming up with you."
+  },
+  "playful_teaser": {
+    "strangerTier": "stranger_new",
+    "closeTier": "close_companion",
+    "sampleNew": "Oho! Welcome back, Rishi. Ready to try not opening 47 browser tabs?",
+    "sampleClose": "Wait, was that a genuine compliment? Fine, you're pretty great too. Actually proud of you though."
+  },
+  "tsundere": {
+    "strangerTier": "stranger_new",
+    "closeTier": "close_companion",
+    "sampleNew": "Oh, hey Rishi... I just happened to keep your corner tidy. Don't make it weird.",
+    "sampleClose": "*hides face* Hmph... I guess I can appreciate that a tiny bit. ...Just don't forget to look after yourself."
+  },
+  "chaotic_gremlin": {
+    "strangerTier": "stranger_new",
+    "closeTier": "close_companion",
+    "sampleNew": "ZOOOM! You appeared! Instant celebration hop!",
+    "sampleClose": "WAIT REALLY?! *spins in three tiny celebratory circles* Thanks, Rishi!! Go cause tiny productive chaos!"
+  },
+  "calm_companion": {
+    "strangerTier": "stranger_new",
+    "closeTier": "close_companion",
+    "sampleNew": "Welcome back, Rishi. Take a steady breath as you settle in.",
+    "sampleClose": "Thank you kindly, Rishi. Peaceful moments like this mean a lot."
+  },
+  "sleepy_companion": {
+    "strangerTier": "stranger_new",
+    "closeTier": "close_companion",
+    "sampleNew": "*blinks slowly* Oh! Hey Rishi... nice seeing you.",
+    "sampleClose": "Mmm... thank you, Rishi... turning all warm and sleepy-pink. Blanket time soon?"
+  }
+}

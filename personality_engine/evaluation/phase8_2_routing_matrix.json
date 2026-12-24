@@ -1,0 +1,363 @@
+{
+  "matrixTotal": 40,
+  "matrixPassed": 40,
+  "autoModeChecks": [
+    {
+      "visualCharacterId": "default_buddy",
+      "configuredPersonality": "auto",
+      "resolvedTsProfile": null,
+      "engineSource": "python_offline_engine",
+      "visualRemainedIntact": true
+    },
+    {
+      "visualCharacterId": "byte",
+      "configuredPersonality": "auto",
+      "resolvedTsProfile": null,
+      "engineSource": "python_offline_engine",
+      "visualRemainedIntact": true
+    },
+    {
+      "visualCharacterId": "bubbles",
+      "configuredPersonality": "auto",
+      "resolvedTsProfile": null,
+      "engineSource": "python_offline_engine",
+      "visualRemainedIntact": true
+    },
+    {
+      "visualCharacterId": "boo",
+      "configuredPersonality": "auto",
+      "resolvedTsProfile": null,
+      "engineSource": "python_offline_engine",
+      "visualRemainedIntact": true
+    },
+    {
+      "visualCharacterId": "cutie_gadhi",
+      "configuredPersonality": "auto",
+      "resolvedTsProfile": "cutie_gadhi",
+      "engineSource": "node_ts_engine",
+      "visualRemainedIntact": true
+    }
+  ],
+  "combinations": [
+    {
+      "visualCharacterId": "default_buddy",
+      "selectedPersonality": "cutie_gadhi",
+      "actualManifestCharacterId": "default_buddy",
+      "resolvedTsProfileId": "cutie_gadhi",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "default_buddy",
+      "selectedPersonality": "affectionate",
+      "actualManifestCharacterId": "default_buddy",
+      "resolvedTsProfileId": "affectionate",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "default_buddy",
+      "selectedPersonality": "best_friend",
+      "actualManifestCharacterId": "default_buddy",
+      "resolvedTsProfileId": "best_friend",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "default_buddy",
+      "selectedPersonality": "playful_teaser",
+      "actualManifestCharacterId": "default_buddy",
+      "resolvedTsProfileId": "playful_teaser",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "default_buddy",
+      "selectedPersonality": "tsundere",
+      "actualManifestCharacterId": "default_buddy",
+      "resolvedTsProfileId": "tsundere",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "default_buddy",
+      "selectedPersonality": "chaotic_gremlin",
+      "actualManifestCharacterId": "default_buddy",
+      "resolvedTsProfileId": "chaotic_gremlin",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "default_buddy",
+      "selectedPersonality": "calm_companion",
+      "actualManifestCharacterId": "default_buddy",
+      "resolvedTsProfileId": "calm_companion",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "default_buddy",
+      "selectedPersonality": "sleepy_companion",
+      "actualManifestCharacterId": "default_buddy",
+      "resolvedTsProfileId": "sleepy_companion",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "byte",
+      "selectedPersonality": "cutie_gadhi",
+      "actualManifestCharacterId": "byte",
+      "resolvedTsProfileId": "cutie_gadhi",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "byte",
+      "selectedPersonality": "affectionate",
+      "actualManifestCharacterId": "byte",
+      "resolvedTsProfileId": "affectionate",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "byte",
+      "selectedPersonality": "best_friend",
+      "actualManifestCharacterId": "byte",
+      "resolvedTsProfileId": "best_friend",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "byte",
+      "selectedPersonality": "playful_teaser",
+      "actualManifestCharacterId": "byte",
+      "resolvedTsProfileId": "playful_teaser",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "byte",
+      "selectedPersonality": "tsundere",
+      "actualManifestCharacterId": "byte",
+      "resolvedTsProfileId": "tsundere",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "byte",
+      "selectedPersonality": "chaotic_gremlin",
+      "actualManifestCharacterId": "byte",
+      "resolvedTsProfileId": "chaotic_gremlin",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "byte",
+      "selectedPersonality": "calm_companion",
+      "actualManifestCharacterId": "byte",
+      "resolvedTsProfileId": "calm_companion",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "byte",
+      "selectedPersonality": "sleepy_companion",
+      "actualManifestCharacterId": "byte",
+      "resolvedTsProfileId": "sleepy_companion",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "bubbles",
+      "selectedPersonality": "cutie_gadhi",
+      "actualManifestCharacterId": "bubbles",
+      "resolvedTsProfileId": "cutie_gadhi",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "bubbles",
+      "selectedPersonality": "affectionate",
+      "actualManifestCharacterId": "bubbles",
+      "resolvedTsProfileId": "affectionate",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "bubbles",
+      "selectedPersonality": "best_friend",
+      "actualManifestCharacterId": "bubbles",
+      "resolvedTsProfileId": "best_friend",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "bubbles",
+      "selectedPersonality": "playful_teaser",
+      "actualManifestCharacterId": "bubbles",
+      "resolvedTsProfileId": "playful_teaser",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "bubbles",
+      "selectedPersonality": "tsundere",
+      "actualManifestCharacterId": "bubbles",
+      "resolvedTsProfileId": "tsundere",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "bubbles",
+      "selectedPersonality": "chaotic_gremlin",
+      "actualManifestCharacterId": "bubbles",
+      "resolvedTsProfileId": "chaotic_gremlin",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "bubbles",
+      "selectedPersonality": "calm_companion",
+      "actualManifestCharacterId": "bubbles",
+      "resolvedTsProfileId": "calm_companion",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "bubbles",
+      "selectedPersonality": "sleepy_companion",
+      "actualManifestCharacterId": "bubbles",
+      "resolvedTsProfileId": "sleepy_companion",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "boo",
+      "selectedPersonality": "cutie_gadhi",
+      "actualManifestCharacterId": "boo",
+      "resolvedTsProfileId": "cutie_gadhi",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "boo",
+      "selectedPersonality": "affectionate",
+      "actualManifestCharacterId": "boo",
+      "resolvedTsProfileId": "affectionate",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "boo",
+      "selectedPersonality": "best_friend",
+      "actualManifestCharacterId": "boo",
+      "resolvedTsProfileId": "best_friend",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "boo",
+      "selectedPersonality": "playful_teaser",
+      "actualManifestCharacterId": "boo",
+      "resolvedTsProfileId": "playful_teaser",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "boo",
+      "selectedPersonality": "tsundere",
+      "actualManifestCharacterId": "boo",
+      "resolvedTsProfileId": "tsundere",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "boo",
+      "selectedPersonality": "chaotic_gremlin",
+      "actualManifestCharacterId": "boo",
+      "resolvedTsProfileId": "chaotic_gremlin",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "boo",
+      "selectedPersonality": "calm_companion",
+      "actualManifestCharacterId": "boo",
+      "resolvedTsProfileId": "calm_companion",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "boo",
+      "selectedPersonality": "sleepy_companion",
+      "actualManifestCharacterId": "boo",
+      "resolvedTsProfileId": "sleepy_companion",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "cutie_gadhi",
+      "selectedPersonality": "cutie_gadhi",
+      "actualManifestCharacterId": "cutie_gadhi",
+      "resolvedTsProfileId": "cutie_gadhi",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "cutie_gadhi",
+      "selectedPersonality": "affectionate",
+      "actualManifestCharacterId": "cutie_gadhi",
+      "resolvedTsProfileId": "affectionate",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "cutie_gadhi",
+      "selectedPersonality": "best_friend",
+      "actualManifestCharacterId": "cutie_gadhi",
+      "resolvedTsProfileId": "best_friend",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "cutie_gadhi",
+      "selectedPersonality": "playful_teaser",
+      "actualManifestCharacterId": "cutie_gadhi",
+      "resolvedTsProfileId": "playful_teaser",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "cutie_gadhi",
+      "selectedPersonality": "tsundere",
+      "actualManifestCharacterId": "cutie_gadhi",
+      "resolvedTsProfileId": "tsundere",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "cutie_gadhi",
+      "selectedPersonality": "chaotic_gremlin",
+      "actualManifestCharacterId": "cutie_gadhi",
+      "resolvedTsProfileId": "chaotic_gremlin",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "cutie_gadhi",
+      "selectedPersonality": "calm_companion",
+      "actualManifestCharacterId": "cutie_gadhi",
+      "resolvedTsProfileId": "calm_companion",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    },
+    {
+      "visualCharacterId": "cutie_gadhi",
+      "selectedPersonality": "sleepy_companion",
+      "actualManifestCharacterId": "cutie_gadhi",
+      "resolvedTsProfileId": "sleepy_companion",
+      "engineSource": "node_ts_engine",
+      "passed": true
+    }
+  ]
+}

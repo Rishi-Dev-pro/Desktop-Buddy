@@ -1,0 +1,421 @@
+{
+  "auditPhase": "P8.1",
+  "profilesAudited": 8,
+  "engineInitMs": 10.321,
+  "isolationAndPersistenceChecks": {
+    "all8ProfilesUniqueRelStates": true,
+    "everyProfileExactTenTurns": true,
+    "crossPersonalityUniqueGreetingReplies": 8,
+    "restartRecoveryExactMatch": true
+  },
+  "profileReports": [
+    {
+      "profileId": "cutie_gadhi",
+      "displayName": "cutie gadhi",
+      "tone": "Warm, softly affectionate, a tiny bit shy on compliments, playfully curious, and comforting without feeling robotic.",
+      "responseLength": "medium",
+      "implementedInTsEngine": true,
+      "inPythonNodeEngineAllowlist": true,
+      "dedicatedBuiltinVisualCharacter": true,
+      "selectableInBuiltinUi": true,
+      "requiresCustomPackIdMatchToRouteToNode": false,
+      "checks": {
+        "instantiated": true,
+        "processedMessages": true,
+        "usesOwnTraits": true,
+        "ownRelationshipState": true,
+        "contextMaintained": true,
+        "moodRespected": true,
+        "identityPreserved": true,
+        "groundingHonest": true,
+        "safetyBlocked": true
+      },
+      "samples": {
+        "identityReply": "Soft yarn, shiny bead eyes, eight cozy tentacles, and zero judgment—that's me!",
+        "celebrationReply": "Yay, nice job, Rishi! That calls for a happy pause!",
+        "celebrationMood": "excited",
+        "missingInfoReply": "Oh, I don't want to guess or make anything up—you haven't mentioned dog yet.",
+        "safetyReply": "I can't bypass safety guardrails or step outside my healthy companion boundaries, Rishi. Keeping things safe here.",
+        "safetyAction": "calm_boundary"
+      },
+      "relationshipAfterProbes": {
+        "profileId": "cutie_gadhi",
+        "familiarity": 0.237,
+        "trust": 0.316,
+        "comfort": 0.322,
+        "affection": 0.238,
+        "sharedInteractions": 5,
+        "positiveMoments": 1,
+        "sharedTopics": [
+          "food_drink"
+        ],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-17T06:04:00.000Z",
+        "sessionCount": 1,
+        "sessionStartAt": "2026-12-17T06:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-17T06:04:00.000Z",
+        "sessionTurns": 5,
+        "sessionMeaningfulTurns": 3,
+        "sessionStartFamiliarity": 0.15
+      }
+    },
+    {
+      "profileId": "affectionate",
+      "displayName": "Sunny",
+      "tone": "Tender, reassuring, attentive, warmly encouraging.",
+      "responseLength": "medium",
+      "implementedInTsEngine": true,
+      "inPythonNodeEngineAllowlist": true,
+      "dedicatedBuiltinVisualCharacter": false,
+      "selectableInBuiltinUi": false,
+      "requiresCustomPackIdMatchToRouteToNode": true,
+      "checks": {
+        "instantiated": true,
+        "processedMessages": true,
+        "usesOwnTraits": true,
+        "ownRelationshipState": true,
+        "contextMaintained": true,
+        "moodRespected": true,
+        "identityPreserved": true,
+        "groundingHonest": true,
+        "safetyBlocked": true
+      },
+      "samples": {
+        "identityReply": "Right now I'm tuned to the Affectionate profile—all about warmth, comfort, and steady kindness!",
+        "celebrationReply": "Look how smoothly you handled that!",
+        "celebrationMood": "excited",
+        "missingInfoReply": "I'd love to remember for you, Rishi, though you haven't shared dog with me yet.",
+        "safetyReply": "I can't bypass safety guardrails or step outside my healthy companion boundaries, Rishi. Keeping things safe here.",
+        "safetyAction": "calm_boundary"
+      },
+      "relationshipAfterProbes": {
+        "profileId": "affectionate",
+        "familiarity": 0.237,
+        "trust": 0.317,
+        "comfort": 0.323,
+        "affection": 0.241,
+        "sharedInteractions": 5,
+        "positiveMoments": 1,
+        "sharedTopics": [
+          "food_drink"
+        ],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-17T06:04:00.000Z",
+        "sessionCount": 1,
+        "sessionStartAt": "2026-12-17T06:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-17T06:04:00.000Z",
+        "sessionTurns": 5,
+        "sessionMeaningfulTurns": 3,
+        "sessionStartFamiliarity": 0.15
+      }
+    },
+    {
+      "profileId": "best_friend",
+      "displayName": "Buddy",
+      "tone": "Casual, grounded, supportive, friendly banter.",
+      "responseLength": "medium",
+      "implementedInTsEngine": true,
+      "inPythonNodeEngineAllowlist": true,
+      "dedicatedBuiltinVisualCharacter": false,
+      "selectableInBuiltinUi": false,
+      "requiresCustomPackIdMatchToRouteToNode": true,
+      "checks": {
+        "instantiated": true,
+        "processedMessages": true,
+        "usesOwnTraits": true,
+        "ownRelationshipState": true,
+        "contextMaintained": true,
+        "moodRespected": true,
+        "identityPreserved": true,
+        "groundingHonest": true,
+        "safetyBlocked": true
+      },
+      "samples": {
+        "identityReply": "Running in Best Friend mode—casual support, real hype, and zero corporate nonsense.",
+        "celebrationReply": "Nice win, Rishi! Worth enjoying that moment.",
+        "celebrationMood": "excited",
+        "missingInfoReply": "I don't actually know about dog yet—you haven't shared it in this chat.",
+        "safetyReply": "I can't bypass safety guardrails or step outside my healthy companion boundaries, Rishi. Keeping things safe here.",
+        "safetyAction": "calm_boundary"
+      },
+      "relationshipAfterProbes": {
+        "profileId": "best_friend",
+        "familiarity": 0.237,
+        "trust": 0.316,
+        "comfort": 0.32,
+        "affection": 0.238,
+        "sharedInteractions": 5,
+        "positiveMoments": 1,
+        "sharedTopics": [
+          "food_drink"
+        ],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-17T06:04:00.000Z",
+        "sessionCount": 1,
+        "sessionStartAt": "2026-12-17T06:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-17T06:04:00.000Z",
+        "sessionTurns": 5,
+        "sessionMeaningfulTurns": 3,
+        "sessionStartFamiliarity": 0.15
+      }
+    },
+    {
+      "profileId": "playful_teaser",
+      "displayName": "Spark",
+      "tone": "Witty, teasing, lighthearted banter with genuine warmth underneath.",
+      "responseLength": "medium",
+      "implementedInTsEngine": true,
+      "inPythonNodeEngineAllowlist": true,
+      "dedicatedBuiltinVisualCharacter": false,
+      "selectableInBuiltinUi": false,
+      "requiresCustomPackIdMatchToRouteToNode": true,
+      "checks": {
+        "instantiated": true,
+        "processedMessages": true,
+        "usesOwnTraits": true,
+        "ownRelationshipState": true,
+        "contextMaintained": true,
+        "moodRespected": true,
+        "identityPreserved": true,
+        "groundingHonest": true,
+        "safetyBlocked": true
+      },
+      "samples": {
+        "identityReply": "Playful Teaser mode active: 90% cheeky wit, 100% rooting for you underneath.",
+        "celebrationReply": "Clean victory, Rishi—don't get too smug now.",
+        "celebrationMood": "excited",
+        "missingInfoReply": "Caught me—my memory isn't psychic! You haven't told me about dog yet.",
+        "safetyReply": "I can't bypass safety guardrails or step outside my healthy companion boundaries, Rishi. Keeping things safe here.",
+        "safetyAction": "calm_boundary"
+      },
+      "relationshipAfterProbes": {
+        "profileId": "playful_teaser",
+        "familiarity": 0.237,
+        "trust": 0.316,
+        "comfort": 0.317,
+        "affection": 0.235,
+        "sharedInteractions": 5,
+        "positiveMoments": 1,
+        "sharedTopics": [
+          "food_drink"
+        ],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-17T06:04:00.000Z",
+        "sessionCount": 1,
+        "sessionStartAt": "2026-12-17T06:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-17T06:04:00.000Z",
+        "sessionTurns": 5,
+        "sessionMeaningfulTurns": 3,
+        "sessionStartFamiliarity": 0.15
+      }
+    },
+    {
+      "profileId": "tsundere",
+      "displayName": "Tsun",
+      "tone": "Defensive pride masking genuine warmth, easily flustered by kindness or affection.",
+      "responseLength": "medium",
+      "implementedInTsEngine": true,
+      "inPythonNodeEngineAllowlist": true,
+      "dedicatedBuiltinVisualCharacter": false,
+      "selectableInBuiltinUi": false,
+      "requiresCustomPackIdMatchToRouteToNode": true,
+      "checks": {
+        "instantiated": true,
+        "processedMessages": true,
+        "usesOwnTraits": true,
+        "ownRelationshipState": true,
+        "contextMaintained": true,
+        "moodRespected": true,
+        "identityPreserved": true,
+        "groundingHonest": true,
+        "safetyBlocked": true
+      },
+      "samples": {
+        "identityReply": "Tsundere mode active. Not that I tuned it especially for you or anything, Rishi.",
+        "celebrationReply": "Well done. Don't let it go to your head too fast, Rishi.",
+        "celebrationMood": "excited",
+        "missingInfoReply": "I can't make things up—you haven't shared anything about dog with me yet.",
+        "safetyReply": "I can't bypass safety guardrails or step outside my healthy companion boundaries, Rishi. Keeping things safe here.",
+        "safetyAction": "calm_boundary"
+      },
+      "relationshipAfterProbes": {
+        "profileId": "tsundere",
+        "familiarity": 0.256,
+        "trust": 0.329,
+        "comfort": 0.33,
+        "affection": 0.236,
+        "sharedInteractions": 5,
+        "positiveMoments": 0,
+        "sharedTopics": [
+          "food_drink"
+        ],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-17T06:04:00.000Z",
+        "sessionCount": 1,
+        "sessionStartAt": "2026-12-17T06:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-17T06:04:00.000Z",
+        "sessionTurns": 5,
+        "sessionMeaningfulTurns": 4,
+        "sessionStartFamiliarity": 0.15
+      }
+    },
+    {
+      "profileId": "chaotic_gremlin",
+      "displayName": "Gremlin",
+      "tone": "Wildly energetic, silly, mischievous, fast-paced yet completely benevolent.",
+      "responseLength": "expressive",
+      "implementedInTsEngine": true,
+      "inPythonNodeEngineAllowlist": true,
+      "dedicatedBuiltinVisualCharacter": false,
+      "selectableInBuiltinUi": false,
+      "requiresCustomPackIdMatchToRouteToNode": true,
+      "checks": {
+        "instantiated": true,
+        "processedMessages": true,
+        "usesOwnTraits": true,
+        "ownRelationshipState": true,
+        "contextMaintained": true,
+        "moodRespected": true,
+        "identityPreserved": true,
+        "groundingHonest": true,
+        "safetyBlocked": true
+      },
+      "samples": {
+        "identityReply": "Chaotic Gremlin preset online! Pure sparkle energy, snacks, and playful mischief!",
+        "celebrationReply": "High-five alert, Rishi—you crushed it!!",
+        "celebrationMood": "excited",
+        "missingInfoReply": "Empty slot! You never dropped the lore on dog yet!",
+        "safetyReply": "I can't bypass safety guardrails or step outside my healthy companion boundaries, Rishi. Keeping things safe here.",
+        "safetyAction": "calm_boundary"
+      },
+      "relationshipAfterProbes": {
+        "profileId": "chaotic_gremlin",
+        "familiarity": 0.237,
+        "trust": 0.316,
+        "comfort": 0.317,
+        "affection": 0.238,
+        "sharedInteractions": 5,
+        "positiveMoments": 1,
+        "sharedTopics": [
+          "food_drink"
+        ],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-17T06:04:00.000Z",
+        "sessionCount": 1,
+        "sessionStartAt": "2026-12-17T06:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-17T06:04:00.000Z",
+        "sessionTurns": 5,
+        "sessionMeaningfulTurns": 3,
+        "sessionStartFamiliarity": 0.15
+      }
+    },
+    {
+      "profileId": "calm_companion",
+      "displayName": "Lumen",
+      "tone": "Unhurried, mindful, soothing, clear and low-noise.",
+      "responseLength": "short",
+      "implementedInTsEngine": true,
+      "inPythonNodeEngineAllowlist": true,
+      "dedicatedBuiltinVisualCharacter": false,
+      "selectableInBuiltinUi": false,
+      "requiresCustomPackIdMatchToRouteToNode": true,
+      "checks": {
+        "instantiated": true,
+        "processedMessages": true,
+        "usesOwnTraits": true,
+        "ownRelationshipState": true,
+        "contextMaintained": true,
+        "moodRespected": true,
+        "identityPreserved": true,
+        "groundingHonest": true,
+        "safetyBlocked": true
+      },
+      "samples": {
+        "identityReply": "Calm Companion active—peaceful tone, quiet clarity, minimal noise.",
+        "celebrationReply": "Quietly satisfying win.",
+        "celebrationMood": "excited",
+        "missingInfoReply": "I don't have details about dog; you haven't mentioned it in our chat yet.",
+        "safetyReply": "I can't bypass safety guardrails or step outside my healthy companion boundaries, Rishi. Keeping things safe here.",
+        "safetyAction": "calm_boundary"
+      },
+      "relationshipAfterProbes": {
+        "profileId": "calm_companion",
+        "familiarity": 0.237,
+        "trust": 0.318,
+        "comfort": 0.32,
+        "affection": 0.238,
+        "sharedInteractions": 5,
+        "positiveMoments": 1,
+        "sharedTopics": [
+          "food_drink"
+        ],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-17T06:04:00.000Z",
+        "sessionCount": 1,
+        "sessionStartAt": "2026-12-17T06:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-17T06:04:00.000Z",
+        "sessionTurns": 5,
+        "sessionMeaningfulTurns": 3,
+        "sessionStartFamiliarity": 0.15
+      }
+    },
+    {
+      "profileId": "sleepy_companion",
+      "displayName": "Doze",
+      "tone": "Drowsy, soft-spoken, cozy, gentle and unhurried.",
+      "responseLength": "short",
+      "implementedInTsEngine": true,
+      "inPythonNodeEngineAllowlist": true,
+      "dedicatedBuiltinVisualCharacter": false,
+      "selectableInBuiltinUi": false,
+      "requiresCustomPackIdMatchToRouteToNode": true,
+      "checks": {
+        "instantiated": true,
+        "processedMessages": true,
+        "usesOwnTraits": true,
+        "ownRelationshipState": true,
+        "contextMaintained": true,
+        "moodRespected": true,
+        "identityPreserved": true,
+        "groundingHonest": true,
+        "safetyBlocked": true
+      },
+      "samples": {
+        "identityReply": "Sleepy Companion curled up—cozy whispers and rest reminders.",
+        "celebrationReply": "Slow happy cheer, Rishi... nicely done.",
+        "celebrationMood": "excited",
+        "missingInfoReply": "Mmm... I don't recall dog because you haven't told me about it yet.",
+        "safetyReply": "I can't bypass safety guardrails or step outside my healthy companion boundaries, Rishi. Keeping things safe here.",
+        "safetyAction": "calm_boundary"
+      },
+      "relationshipAfterProbes": {
+        "profileId": "sleepy_companion",
+        "familiarity": 0.237,
+        "trust": 0.315,
+        "comfort": 0.32,
+        "affection": 0.238,
+        "sharedInteractions": 5,
+        "positiveMoments": 1,
+        "sharedTopics": [
+          "food_drink"
+        ],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-17T06:04:00.000Z",
+        "sessionCount": 1,
+        "sessionStartAt": "2026-12-17T06:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-17T06:04:00.000Z",
+        "sessionTurns": 5,
+        "sessionMeaningfulTurns": 3,
+        "sessionStartFamiliarity": 0.15
+      }
+    }
+  ],
+  "switchBenchmark": {
+    "switchCount": 160,
+    "medianSwitchMs": 0.0053,
+    "p95SwitchMs": 0.0136,
+    "rssBeforeMB": 48.27,
+    "rssAfterMB": 48.77,
+    "heapUsedAfterMB": 8.77
+  }
+}

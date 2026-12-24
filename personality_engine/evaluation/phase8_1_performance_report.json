@@ -1,0 +1,23 @@
+{
+  "auditPhase": "P8.1",
+  "pythonAppInitMs": 385.68,
+  "pythonCharacterSwitchLatenciesMs": {
+    "default_buddy": 205.66,
+    "byte": 210.85,
+    "bubbles": 228.83,
+    "boo": 223.56,
+    "cutie_gadhi": 225.73
+  },
+  "pythonRssBeforeMB": 51.99,
+  "pythonRssAfterMB": 85.96,
+  "nodeSubprocessCount": 1,
+  "tsEngineInitMs": 10.321,
+  "tsSwitchBenchmark": {
+    "switchCount": 160,
+    "medianSwitchMs": 0.0053,
+    "p95SwitchMs": 0.0136,
+    "rssBeforeMB": 48.27,
+    "rssAfterMB": 48.77,
+    "heapUsedAfterMB": 8.77
+  }
+}

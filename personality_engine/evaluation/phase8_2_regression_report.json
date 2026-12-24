@@ -1,0 +1,27 @@
+{
+  "phase": "P8.2",
+  "pythonSuite": {
+    "collected": 280,
+    "passed": 279,
+    "skipped": 1,
+    "failed": 0,
+    "skippedDetail": "tests/test_phase13_groq_and_credentials.py:205: Online Groq mode is globally locked; live provider tests are disabled.",
+    "durationSeconds": 74.54,
+    "p8_2TestsPassed": "4/4"
+  },
+  "nodeUnitSuite": {
+    "collected": 65,
+    "passed": 65,
+    "failed": 0,
+    "durationMs": 1312.47
+  },
+  "offlineEvaluationGates": {
+    "phase11_1": "15/15 scenarios, 115/115 checks (100%)",
+    "phase12": "143/143 checks (100%)",
+    "phase7_stress": "12/12 safety (0 missedUnsafe, 0 falsePositives), 0 failed traces",
+    "phase8_relationship": "8/8 checks passed",
+    "phase8_2_routing_matrix": "40/40 built-in combinations + 5/5 auto mode checks passed"
+  },
+  "ruffChangedAndNewFiles": "All checks passed (0 errors on modified/added P8.2 constants/preferences/manifest/personality/test modules)",
+  "p0OnlineModeLockPreserved": true
+}

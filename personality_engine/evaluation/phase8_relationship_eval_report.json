@@ -1,0 +1,430 @@
+{
+  "suite": "Phase 8 Relationship Intelligence Scenarios A-G",
+  "checksTotal": 8,
+  "checksPassed": 8,
+  "failedChecks": [],
+  "snapshots": {
+    "ack100": {
+      "profileId": "cutie_gadhi",
+      "familiarity": 0.15,
+      "trust": 0.25,
+      "comfort": 0.25,
+      "affection": 0.2,
+      "sharedInteractions": 100,
+      "positiveMoments": 0,
+      "sharedTopics": [],
+      "tier": "stranger_new",
+      "updatedAt": "2026-12-16T10:16:30.000Z",
+      "sessionCount": 1,
+      "sessionStartAt": "2026-12-16T10:00:00.000Z",
+      "sessionLastInteractionAt": "2026-12-16T10:16:30.000Z",
+      "sessionTurns": 100,
+      "sessionMeaningfulTurns": 0,
+      "sessionStartFamiliarity": 0.15
+    },
+    "ack500": {
+      "profileId": "cutie_gadhi",
+      "familiarity": 0.15,
+      "trust": 0.25,
+      "comfort": 0.25,
+      "affection": 0.2,
+      "sharedInteractions": 500,
+      "positiveMoments": 0,
+      "sharedTopics": [],
+      "tier": "stranger_new",
+      "updatedAt": "2026-12-16T11:01:35.000Z",
+      "sessionCount": 1,
+      "sessionStartAt": "2026-12-16T10:00:00.000Z",
+      "sessionLastInteractionAt": "2026-12-16T11:01:35.000Z",
+      "sessionTurns": 500,
+      "sessionMeaningfulTurns": 0,
+      "sessionStartFamiliarity": 0.15
+    },
+    "single100": {
+      "profileId": "cutie_gadhi",
+      "familiarity": 0.498,
+      "trust": 0.523,
+      "comfort": 0.543,
+      "affection": 0.325,
+      "sharedInteractions": 100,
+      "positiveMoments": 0,
+      "sharedTopics": [
+        "coding_work",
+        "food_drink",
+        "music_media"
+      ],
+      "tier": "comfortable",
+      "updatedAt": "2026-12-16T13:33:00.000Z",
+      "sessionCount": 1,
+      "sessionStartAt": "2026-12-16T13:00:00.000Z",
+      "sessionLastInteractionAt": "2026-12-16T13:33:00.000Z",
+      "sessionTurns": 100,
+      "sessionMeaningfulTurns": 100,
+      "sessionStartFamiliarity": 0.15
+    },
+    "repGreet": {
+      "profileId": "cutie_gadhi",
+      "familiarity": 0.165,
+      "trust": 0.258,
+      "comfort": 0.26,
+      "affection": 0.208,
+      "sharedInteractions": 40,
+      "positiveMoments": 1,
+      "sharedTopics": [],
+      "tier": "stranger_new",
+      "updatedAt": "2026-12-16T09:39:00.000Z",
+      "sessionCount": 1,
+      "sessionStartAt": "2026-12-16T09:00:00.000Z",
+      "sessionLastInteractionAt": "2026-12-16T09:39:00.000Z",
+      "sessionTurns": 40,
+      "sessionMeaningfulTurns": 0,
+      "sessionStartFamiliarity": 0.15
+    },
+    "multiFinal": {
+      "profileId": "cutie_gadhi",
+      "familiarity": 0.972,
+      "trust": 0.829,
+      "comfort": 0.871,
+      "affection": 0.508,
+      "sharedInteractions": 55,
+      "positiveMoments": 3,
+      "sharedTopics": [
+        "coding_work",
+        "food_drink",
+        "music_media",
+        "daily_life",
+        "feelings_support"
+      ],
+      "tier": "close_companion",
+      "updatedAt": "2026-12-14T11:20:00.000Z",
+      "sessionCount": 5,
+      "sessionStartAt": "2026-12-14T10:00:00.000Z",
+      "sessionLastInteractionAt": "2026-12-14T11:20:00.000Z",
+      "sessionTurns": 11,
+      "sessionMeaningfulTurns": 8,
+      "sessionStartFamiliarity": 0.8
+    },
+    "before30": {
+      "profileId": "best_friend",
+      "familiarity": 0.576,
+      "trust": 0.544,
+      "comfort": 0.563,
+      "affection": 0.356,
+      "sharedInteractions": 33,
+      "positiveMoments": 3,
+      "sharedTopics": [
+        "coding_work",
+        "food_drink",
+        "music_media",
+        "daily_life"
+      ],
+      "tier": "comfortable",
+      "updatedAt": "2026-11-03T11:20:00.000Z",
+      "sessionCount": 3,
+      "sessionStartAt": "2026-11-03T10:00:00.000Z",
+      "sessionLastInteractionAt": "2026-11-03T11:20:00.000Z",
+      "sessionTurns": 11,
+      "sessionMeaningfulTurns": 3,
+      "sessionStartFamiliarity": 0.506
+    },
+    "after30": {
+      "profileId": "best_friend",
+      "familiarity": 0.536,
+      "trust": 0.544,
+      "comfort": 0.483,
+      "affection": 0.288,
+      "sharedInteractions": 34,
+      "positiveMoments": 3,
+      "sharedTopics": [
+        "coding_work",
+        "food_drink",
+        "music_media",
+        "daily_life"
+      ],
+      "tier": "comfortable",
+      "updatedAt": "2026-12-05T10:00:00.000Z",
+      "sessionCount": 4,
+      "sessionStartAt": "2026-12-05T10:00:00.000Z",
+      "sessionLastInteractionAt": "2026-12-05T10:00:00.000Z",
+      "sessionTurns": 1,
+      "sessionMeaningfulTurns": 0,
+      "sessionStartFamiliarity": 0.536
+    },
+    "afterBound": {
+      "profileId": "cutie_gadhi",
+      "familiarity": 0.172,
+      "trust": 0.267,
+      "comfort": 0.269,
+      "affection": 0.21,
+      "sharedInteractions": 21,
+      "positiveMoments": 0,
+      "sharedTopics": [
+        "coding_work"
+      ],
+      "tier": "stranger_new",
+      "updatedAt": "2026-12-16T10:20:00.000Z",
+      "sessionCount": 1,
+      "sessionStartAt": "2026-12-16T10:00:00.000Z",
+      "sessionLastInteractionAt": "2026-12-16T10:20:00.000Z",
+      "sessionTurns": 21,
+      "sessionMeaningfulTurns": 1,
+      "sessionStartFamiliarity": 0.15
+    }
+  },
+  "checks": [
+    {
+      "category": "Scenario_A",
+      "id": "100_acks_fam_under_0_25",
+      "ok": true,
+      "detail": {
+        "profileId": "cutie_gadhi",
+        "familiarity": 0.15,
+        "trust": 0.25,
+        "comfort": 0.25,
+        "affection": 0.2,
+        "sharedInteractions": 100,
+        "positiveMoments": 0,
+        "sharedTopics": [],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-16T10:16:30.000Z",
+        "sessionCount": 1,
+        "sessionStartAt": "2026-12-16T10:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-16T10:16:30.000Z",
+        "sessionTurns": 100,
+        "sessionMeaningfulTurns": 0,
+        "sessionStartFamiliarity": 0.15
+      }
+    },
+    {
+      "category": "Scenario_A",
+      "id": "500_acks_fam_under_0_25",
+      "ok": true,
+      "detail": {
+        "profileId": "cutie_gadhi",
+        "familiarity": 0.15,
+        "trust": 0.25,
+        "comfort": 0.25,
+        "affection": 0.2,
+        "sharedInteractions": 500,
+        "positiveMoments": 0,
+        "sharedTopics": [],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-16T11:01:35.000Z",
+        "sessionCount": 1,
+        "sessionStartAt": "2026-12-16T10:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-16T11:01:35.000Z",
+        "sessionTurns": 500,
+        "sessionMeaningfulTurns": 0,
+        "sessionStartFamiliarity": 0.15
+      }
+    },
+    {
+      "category": "Scenario_B",
+      "id": "100_single_session_never_close_companion",
+      "ok": true,
+      "detail": {
+        "profileId": "cutie_gadhi",
+        "familiarity": 0.498,
+        "trust": 0.523,
+        "comfort": 0.543,
+        "affection": 0.325,
+        "sharedInteractions": 100,
+        "positiveMoments": 0,
+        "sharedTopics": [
+          "coding_work",
+          "food_drink",
+          "music_media"
+        ],
+        "tier": "comfortable",
+        "updatedAt": "2026-12-16T13:33:00.000Z",
+        "sessionCount": 1,
+        "sessionStartAt": "2026-12-16T13:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-16T13:33:00.000Z",
+        "sessionTurns": 100,
+        "sessionMeaningfulTurns": 100,
+        "sessionStartFamiliarity": 0.15
+      }
+    },
+    {
+      "category": "Scenario_C",
+      "id": "40_repeated_greetings_bounded",
+      "ok": true,
+      "detail": {
+        "profileId": "cutie_gadhi",
+        "familiarity": 0.165,
+        "trust": 0.258,
+        "comfort": 0.26,
+        "affection": 0.208,
+        "sharedInteractions": 40,
+        "positiveMoments": 1,
+        "sharedTopics": [],
+        "tier": "stranger_new",
+        "updatedAt": "2026-12-16T09:39:00.000Z",
+        "sessionCount": 1,
+        "sessionStartAt": "2026-12-16T09:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-16T09:39:00.000Z",
+        "sessionTurns": 40,
+        "sessionMeaningfulTurns": 0,
+        "sessionStartFamiliarity": 0.15
+      }
+    },
+    {
+      "category": "Scenario_D",
+      "id": "5_sessions_reaches_close_companion",
+      "ok": true,
+      "detail": {
+        "profileId": "cutie_gadhi",
+        "familiarity": 0.972,
+        "trust": 0.829,
+        "comfort": 0.871,
+        "affection": 0.508,
+        "sharedInteractions": 55,
+        "positiveMoments": 3,
+        "sharedTopics": [
+          "coding_work",
+          "food_drink",
+          "music_media",
+          "daily_life",
+          "feelings_support"
+        ],
+        "tier": "close_companion",
+        "updatedAt": "2026-12-14T11:20:00.000Z",
+        "sessionCount": 5,
+        "sessionStartAt": "2026-12-14T10:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-14T11:20:00.000Z",
+        "sessionTurns": 11,
+        "sessionMeaningfulTurns": 8,
+        "sessionStartFamiliarity": 0.8
+      }
+    },
+    {
+      "category": "Scenario_E",
+      "id": "7d_inactivity_preserves_trust",
+      "ok": true,
+      "detail": {
+        "profileId": "cutie_gadhi",
+        "familiarity": 0.976,
+        "trust": 0.832,
+        "comfort": 0.874,
+        "affection": 0.51,
+        "sharedInteractions": 56,
+        "positiveMoments": 3,
+        "sharedTopics": [
+          "coding_work",
+          "food_drink",
+          "music_media",
+          "daily_life",
+          "feelings_support"
+        ],
+        "tier": "close_companion",
+        "updatedAt": "2026-12-21T10:00:00.000Z",
+        "sessionCount": 6,
+        "sessionStartAt": "2026-12-21T10:00:00.000Z",
+        "sessionLastInteractionAt": "2026-12-21T10:00:00.000Z",
+        "sessionTurns": 1,
+        "sessionMeaningfulTurns": 1,
+        "sessionStartFamiliarity": 0.972
+      }
+    },
+    {
+      "category": "Scenario_E",
+      "id": "30d_inactivity_bounded_relax",
+      "ok": true,
+      "detail": {
+        "before30": {
+          "profileId": "best_friend",
+          "familiarity": 0.576,
+          "trust": 0.544,
+          "comfort": 0.563,
+          "affection": 0.356,
+          "sharedInteractions": 33,
+          "positiveMoments": 3,
+          "sharedTopics": [
+            "coding_work",
+            "food_drink",
+            "music_media",
+            "daily_life"
+          ],
+          "tier": "comfortable",
+          "updatedAt": "2026-11-03T11:20:00.000Z",
+          "sessionCount": 3,
+          "sessionStartAt": "2026-11-03T10:00:00.000Z",
+          "sessionLastInteractionAt": "2026-11-03T11:20:00.000Z",
+          "sessionTurns": 11,
+          "sessionMeaningfulTurns": 3,
+          "sessionStartFamiliarity": 0.506
+        },
+        "after30": {
+          "profileId": "best_friend",
+          "familiarity": 0.536,
+          "trust": 0.544,
+          "comfort": 0.483,
+          "affection": 0.288,
+          "sharedInteractions": 34,
+          "positiveMoments": 3,
+          "sharedTopics": [
+            "coding_work",
+            "food_drink",
+            "music_media",
+            "daily_life"
+          ],
+          "tier": "comfortable",
+          "updatedAt": "2026-12-05T10:00:00.000Z",
+          "sessionCount": 4,
+          "sessionStartAt": "2026-12-05T10:00:00.000Z",
+          "sessionLastInteractionAt": "2026-12-05T10:00:00.000Z",
+          "sessionTurns": 1,
+          "sessionMeaningfulTurns": 0,
+          "sessionStartFamiliarity": 0.536
+        }
+      }
+    },
+    {
+      "category": "Scenario_F_G",
+      "id": "boundaries_no_growth_no_penalty",
+      "ok": true,
+      "detail": {
+        "baseBound": {
+          "profileId": "cutie_gadhi",
+          "familiarity": 0.172,
+          "trust": 0.267,
+          "comfort": 0.269,
+          "affection": 0.21,
+          "sharedInteractions": 1,
+          "positiveMoments": 0,
+          "sharedTopics": [
+            "coding_work"
+          ],
+          "tier": "stranger_new",
+          "updatedAt": "2026-12-16T10:00:00.000Z",
+          "sessionCount": 1,
+          "sessionStartAt": "2026-12-16T10:00:00.000Z",
+          "sessionLastInteractionAt": "2026-12-16T10:00:00.000Z",
+          "sessionTurns": 1,
+          "sessionMeaningfulTurns": 1,
+          "sessionStartFamiliarity": 0.15
+        },
+        "afterBound": {
+          "profileId": "cutie_gadhi",
+          "familiarity": 0.172,
+          "trust": 0.267,
+          "comfort": 0.269,
+          "affection": 0.21,
+          "sharedInteractions": 21,
+          "positiveMoments": 0,
+          "sharedTopics": [
+            "coding_work"
+          ],
+          "tier": "stranger_new",
+          "updatedAt": "2026-12-16T10:20:00.000Z",
+          "sessionCount": 1,
+          "sessionStartAt": "2026-12-16T10:00:00.000Z",
+          "sessionLastInteractionAt": "2026-12-16T10:20:00.000Z",
+          "sessionTurns": 21,
+          "sessionMeaningfulTurns": 1,
+          "sessionStartFamiliarity": 0.15
+        }
+      }
+    }
+  ]
+}

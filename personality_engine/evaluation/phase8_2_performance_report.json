@@ -1,0 +1,14 @@
+{
+  "appStartupMs": 380.2,
+  "nodeColdInitMs": 138.55,
+  "warmResponseMedianMs": 15.6,
+  "warmResponseP95Ms": 25.06,
+  "characterSwitchMedianMs": 227.09,
+  "personalitySwitchMedianMs": 10.78,
+  "pythonRssStartMB": 52.05,
+  "pythonRssAfterMatrixAnd200TurnsMB": 78.52,
+  "rssBefore200TurnsMB": 83.06,
+  "rssAfter200TurnsMB": 83.34,
+  "rssGrowth200TurnsMB": 0.28,
+  "nodeSubprocessCount": 1
+}

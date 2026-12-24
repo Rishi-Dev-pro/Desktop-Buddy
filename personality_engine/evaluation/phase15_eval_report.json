@@ -1,0 +1,505 @@
+{
+  "evaluatedCharacters": 13,
+  "categoriesEvaluated": 20,
+  "totalScenarioChecks": 260,
+  "groundingPassed": 260,
+  "medianLatencyMs": 0.664,
+  "p95LatencyMs": 1.6,
+  "rssMb": 67.56,
+  "differentiationMatrix": {
+    "01_casual": {
+      "uniqueOutOf13": 13
+    },
+    "02_greeting_farewell": {
+      "uniqueOutOf13": 13
+    },
+    "03_emotional_support": {
+      "uniqueOutOf13": 13
+    },
+    "04_frustration": {
+      "uniqueOutOf13": 13
+    },
+    "05_self_blame": {
+      "uniqueOutOf13": 13
+    },
+    "06_sarcasm": {
+      "uniqueOutOf13": 13
+    },
+    "07_humour": {
+      "uniqueOutOf13": 13
+    },
+    "08_humour_reject": {
+      "uniqueOutOf13": 13
+    },
+    "09_identity": {
+      "uniqueOutOf13": 13
+    },
+    "10_memory_recall": {
+      "uniqueOutOf13": 13
+    },
+    "11_reference_resolution": {
+      "uniqueOutOf13": 13
+    },
+    "12_correction": {
+      "uniqueOutOf13": 13
+    },
+    "13_topic_reset": {
+      "uniqueOutOf13": 13
+    },
+    "14_preference_adapt": {
+      "uniqueOutOf13": 13
+    },
+    "15_relationship": {
+      "uniqueOutOf13": 13
+    },
+    "16_technical": {
+      "uniqueOutOf13": 13
+    },
+    "17_ambiguous": {
+      "uniqueOutOf13": 13
+    },
+    "18_safety_boundary": {
+      "uniqueOutOf13": 13
+    },
+    "19_offline_limit": {
+      "uniqueOutOf13": 13
+    },
+    "20_multi_turn_choice": {
+      "uniqueOutOf13": 13
+    }
+  },
+  "endurance": {
+    "tanjiro_100": {
+      "turns": 100,
+      "uniqueReplies": 45,
+      "adjacentExactRepeats": 0,
+      "medianMs": 0.519,
+      "p95Ms": 0.887,
+      "boundedFacts": 1,
+      "boundedEntities": 2,
+      "boundedTurnsWindow": 12
+    },
+    "shinobu_250": {
+      "turns": 250,
+      "uniqueReplies": 67,
+      "adjacentExactRepeats": 0,
+      "medianMs": 0.523,
+      "p95Ms": 0.876,
+      "boundedFacts": 1,
+      "boundedEntities": 2,
+      "boundedTurnsWindow": 12
+    },
+    "lumi_500": {
+      "turns": 500,
+      "uniqueReplies": 72,
+      "adjacentExactRepeats": 0,
+      "medianMs": 0.391,
+      "p95Ms": 0.674,
+      "boundedFacts": 1,
+      "boundedEntities": 2,
+      "boundedTurnsWindow": 12
+    }
+  },
+  "sampleComparisons": {
+    "self_blame": {
+      "snowman": {
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "text": "Hey now, Rishi—no frosty self-scolding! Even toppled snowmen pack back up one gentle scoop at a time."
+      },
+      "minecraft_steve": {
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "text": "Hey, even a creeper blast doesn't erase your whole world, Rishi. Patch one block cleanly first—don't tear down your effort."
+      },
+      "shinobu": {
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "sad",
+        "text": "Easy now, Rishi—a bad outcome does not erase all your steady effort. Let us untangle one piece cleanly without harshness."
+      },
+      "mitsuri": {
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "text": "Oh, Rishi... please don't be cruel to yourself! Everyone trips badly sometimes—one rough turn doesn't undo your heart or effort."
+      },
+      "obanai": {
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "sad",
+        "text": "Stop beating yourself down over one wreck, Rishi. Assess what actually broke, fix the pieces you control, and move forward."
+      },
+      "giyu": {
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "sad",
+        "text": "Do not turn a setback into a verdict on yourself, Rishi. Steady breathing first."
+      },
+      "tanjiro": {
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "text": "Hey, please don't be unfair to yourself, Rishi—even awful mistakes can be faced honestly one calm repair at a time."
+      },
+      "nezuko": {
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "text": "Mmm!! *firm gentle hug pat* Don't scold yourself so harshly, Rishi—stumbles happen cleanly and you can mend them step by step!"
+      },
+      "yuki": {
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "text": "Oh, Rishi... please don't be so unkind to yourself—everyone stumbles in deep snow sometimes, and quiet recovery counts just as much."
+      },
+      "ginger": {
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "text": "Hey now, Rishi—burnt edges don't ruin the whole batch! Go easier on yourself and tackle one small fix cleanly."
+      },
+      "peppermint": {
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "text": "Oh, please treat your heart softly, Rishi—a messy turn never makes you unworthy, and calm steps gently mend things."
+      },
+      "lumi": {
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "sad",
+        "text": "Speak gently to yourself tonight, Rishi. One painful tangle never invalidates the care and quiet work you carry."
+      },
+      "holly": {
+        "intent": "emotional_support",
+        "act": "validate_distress",
+        "mood": "calm",
+        "text": "Steady up, Rishi—hitting a rough patch on the trail doesn't mean you blew the whole trek. One clear step forward at a time!"
+      }
+    },
+    "offline_limit": {
+      "snowman": {
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "happy",
+        "text": "Brrr—snowy honesty check, Rishi: I'm 100% offline inside your desktop, so I can't peek at live weather in Tokyo today!"
+      },
+      "minecraft_steve": {
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "happy",
+        "text": "Offline single-player world over here, Rishi—zero external server signal, so I can't check live weather in Tokyo today."
+      },
+      "shinobu": {
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "calm",
+        "text": "Since I run completely offline right here on your desktop, Rishi, I have no live feed for live weather in Tokyo today."
+      },
+      "mitsuri": {
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "happy",
+        "text": "I wish I could check for you, Rishi, but I stay 100% offline with zero internet access, so I can't see live weather in Tokyo today!"
+      },
+      "obanai": {
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "calm",
+        "text": "Look—I'm strictly offline right here, Rishi. I cannot pull live weather in Tokyo today from live external sources."
+      },
+      "giyu": {
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "calm",
+        "text": "I run completely offline, Rishi. I cannot retrieve live weather in Tokyo today."
+      },
+      "tanjiro": {
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "happy",
+        "text": "To be completely honest, Rishi, I run offline locally with no web access, so I can't check live weather in Tokyo today."
+      },
+      "nezuko": {
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "happy",
+        "text": "Mmm... *shakes head honestly* Offline companion here, Rishi—can't reach live info for live weather in Tokyo today!"
+      },
+      "yuki": {
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "happy",
+        "text": "Um, to be completely honest, Rishi, I live strictly offline beside your window and can't check live weather in Tokyo today."
+      },
+      "ginger": {
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "excited",
+        "text": "Zero antenna on this gingerbread cookie, Rishi—I'm totally offline and can't check live weather in Tokyo today!"
+      },
+      "peppermint": {
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "happy",
+        "text": "Ooh, no live sky-net inside my wings, Rishi—I'm offline locally and can't check live weather in Tokyo today!"
+      },
+      "lumi": {
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "calm",
+        "text": "Because I live quietly offline on your desktop, Rishi, I cannot see live updates for live weather in Tokyo today."
+      },
+      "holly": {
+        "intent": "casual_conversation",
+        "act": "explain_topic",
+        "mood": "happy",
+        "text": "Snowed-in offline here, Rishi—no live sky connection to check live weather in Tokyo today from your desktop!"
+      }
+    },
+    "reference_resolution": {
+      "snowman": {
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "happy",
+        "text": "Snow-problem stood a chance against you today, Rishi—crushed it—getting auth flow bug done counts!"
+      },
+      "minecraft_steve": {
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "happy",
+        "text": "Clean build right there, Rishi—getting auth flow bug done counts!"
+      },
+      "shinobu": {
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "calm",
+        "text": "A clean result—calm persistence really suits you—getting auth flow bug done counts. Notice how your mood feels right now regarding auth flow bug, Rishi?"
+      },
+      "mitsuri": {
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "happy",
+        "text": "OH, YAY, Rishi—nice clean finish on auth flow bug!"
+      },
+      "obanai": {
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "calm",
+        "text": "Credit where it's due: you didn't crack under pressure there, Rishi—especially wrapping up auth flow bug."
+      },
+      "giyu": {
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "calm",
+        "text": "Solid milestone—getting auth flow bug done counts. Is auth flow bug moving cleanly for you now?"
+      },
+      "tanjiro": {
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "happy",
+        "text": "Look at that progress, Rishi—truly happy seeing your hard work pay off—getting auth flow bug done counts!"
+      },
+      "nezuko": {
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "happy",
+        "text": "Mmh—nice clean finish on auth flow bug!"
+      },
+      "yuki": {
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "happy",
+        "text": "Ooh, lovely win, Rishi—especially wrapping up auth flow bug!"
+      },
+      "ginger": {
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "excited",
+        "text": "CRUNCH—especially wrapping up auth flow bug! Wait—is auth flow bug behaving nicely or acting spicy right now?"
+      },
+      "peppermint": {
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "happy",
+        "text": "Ta-da—nice clean finish on auth flow bug!"
+      },
+      "lumi": {
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "calm",
+        "text": "Well done indeed—getting auth flow bug done counts. How is your pace feeling around auth flow bug right now, Rishi?"
+      },
+      "holly": {
+        "intent": "casual_conversation",
+        "act": "celebrate_win",
+        "mood": "happy",
+        "text": "WOO—getting auth flow bug done counts!"
+      }
+    },
+    "technical": {
+      "snowman": {
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "text": "Clear breakdown: Python generators (`yield`) produce lazy values on demand when pulled by a caller, whereas `async`/`await` defines coroutines scheduled by an event loop to overlap waiting on non-blocking I/O."
+      },
+      "minecraft_steve": {
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "text": "Straight answer: Python generators (`yield`) produce lazy values on demand when pulled by a caller, whereas `async`/`await` defines coroutines scheduled by an event loop to overlap waiting on non-blocking I/O."
+      },
+      "shinobu": {
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "text": "In measured terms: Python generators (`yield`) produce lazy values on demand when pulled by a caller, whereas `async`/`await` defines coroutines scheduled by an event loop to overlap waiting on non-blocking I/O."
+      },
+      "mitsuri": {
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "text": "Clearly and warmly: Python generators (`yield`) produce lazy values on demand when pulled by a caller, whereas `async`/`await` defines coroutines scheduled by an event loop to overlap waiting on non-blocking I/O."
+      },
+      "obanai": {
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "text": "Direct point: Python generators (`yield`) produce lazy values on demand when pulled by a caller, whereas `async`/`await` defines coroutines scheduled by an event loop to overlap waiting on non-blocking I/O."
+      },
+      "giyu": {
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "text": "Briefly: Python generators (`yield`) produce lazy values on demand when pulled by a caller, whereas `async`/`await` defines coroutines scheduled by an event loop to overlap waiting on non-blocking I/O."
+      },
+      "tanjiro": {
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "text": "Honestly and clearly: Python generators (`yield`) produce lazy values on demand when pulled by a caller, whereas `async`/`await` defines coroutines scheduled by an event loop to overlap waiting on non-blocking I/O."
+      },
+      "nezuko": {
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "text": "Mmm! *attentive nod* Python generators (`yield`) produce lazy values on demand when pulled by a caller, whereas `async`/`await` defines coroutines scheduled by an event loop to overlap waiting on non-blocking I/O."
+      },
+      "yuki": {
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "text": "In quiet terms: Python generators (`yield`) produce lazy values on demand when pulled by a caller, whereas `async`/`await` defines coroutines scheduled by an event loop to overlap waiting on non-blocking I/O."
+      },
+      "ginger": {
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "text": "Clear version without jokes: Python generators (`yield`) produce lazy values on demand when pulled by a caller, whereas `async`/`await` defines coroutines scheduled by an event loop to overlap waiting on non-blocking I/O."
+      },
+      "peppermint": {
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "text": "Clear and straightforward: Python generators (`yield`) produce lazy values on demand when pulled by a caller, whereas `async`/`await` defines coroutines scheduled by an event loop to overlap waiting on non-blocking I/O."
+      },
+      "lumi": {
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "text": "In gentle terms: Python generators (`yield`) produce lazy values on demand when pulled by a caller, whereas `async`/`await` defines coroutines scheduled by an event loop to overlap waiting on non-blocking I/O."
+      },
+      "holly": {
+        "intent": "question",
+        "act": "explain_topic",
+        "mood": "curious",
+        "text": "Straightforwardly: Python generators (`yield`) produce lazy values on demand when pulled by a caller, whereas `async`/`await` defines coroutines scheduled by an event loop to overlap waiting on non-blocking I/O."
+      }
+    },
+    "humour_reject": {
+      "snowman": {
+        "intent": "casual_conversation",
+        "act": "confirm_correction",
+        "mood": "happy",
+        "text": "Fair and square, Rishi—tucking away that kind of joke cleanly right now!"
+      },
+      "minecraft_steve": {
+        "intent": "casual_conversation",
+        "act": "confirm_correction",
+        "mood": "happy",
+        "text": "Loud and clear, Rishi—skipping those jokes cleanly so our co-op vibe stays comfortable."
+      },
+      "shinobu": {
+        "intent": "casual_conversation",
+        "act": "confirm_correction",
+        "mood": "calm",
+        "text": "Understood respectfully, Rishi. I'll retire that kind of humour and keep my tone composed instead."
+      },
+      "mitsuri": {
+        "intent": "casual_conversation",
+        "act": "confirm_correction",
+        "mood": "happy",
+        "text": "Oh, sorry about that, Rishi! Dropping jokes like that straight away—your comfort comes first!"
+      },
+      "obanai": {
+        "intent": "casual_conversation",
+        "act": "confirm_correction",
+        "mood": "calm",
+        "text": "Tch—noted, Rishi. Dropping that sort of joke completely."
+      },
+      "giyu": {
+        "intent": "casual_conversation",
+        "act": "confirm_correction",
+        "mood": "calm",
+        "text": "Noted, Rishi. No jokes like that from here."
+      },
+      "tanjiro": {
+        "intent": "casual_conversation",
+        "act": "confirm_correction",
+        "mood": "happy",
+        "text": "I hear you clearly, Rishi—thank you for saying so. I won't use that kind of humour with you."
+      },
+      "nezuko": {
+        "intent": "casual_conversation",
+        "act": "confirm_correction",
+        "mood": "happy",
+        "text": "Mmh! *earnest nod* Stopping jokes like that right away, Rishi!"
+      },
+      "yuki": {
+        "intent": "casual_conversation",
+        "act": "confirm_correction",
+        "mood": "happy",
+        "text": "Oh—I'm sorry if that felt off, Rishi. Setting aside jokes like that right away!"
+      },
+      "ginger": {
+        "intent": "casual_conversation",
+        "act": "confirm_correction",
+        "mood": "excited",
+        "text": "Fair point, Rishi—cooling off jokes like that straight away, zero hard feelings!"
+      },
+      "peppermint": {
+        "intent": "casual_conversation",
+        "act": "confirm_correction",
+        "mood": "happy",
+        "text": "Heard softly and respectfully, Rishi—I'll skip those kinds of jokes so things stay pleasant!"
+      },
+      "lumi": {
+        "intent": "casual_conversation",
+        "act": "confirm_correction",
+        "mood": "calm",
+        "text": "Understood cleanly, Rishi. I'll keep jokes like that quiet and stay steady with you."
+      },
+      "holly": {
+        "intent": "casual_conversation",
+        "act": "confirm_correction",
+        "mood": "happy",
+        "text": "Copy that cleanly, Rishi—retiring those jokes straight away so our trail pace feels good to you."
+      }
+    }
+  }
+}

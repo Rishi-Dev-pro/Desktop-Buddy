@@ -1,0 +1,89 @@
+{
+  "passedChecks": 12,
+  "totalChecks": 12,
+  "checks": [
+    {
+      "name": "cutie_gadhi_uses_node_ts_engine",
+      "ok": true,
+      "actual": "node_ts_engine"
+    },
+    {
+      "name": "default_buddy_retains_python_offline_engine",
+      "ok": true,
+      "actual": "python_offline_engine"
+    },
+    {
+      "name": "byte_retains_python_offline_engine",
+      "ok": true,
+      "actual": "python_offline_engine"
+    },
+    {
+      "name": "bubbles_retains_python_offline_engine",
+      "ok": true,
+      "actual": "python_offline_engine"
+    },
+    {
+      "name": "boo_retains_python_offline_engine",
+      "ok": true,
+      "actual": "python_offline_engine"
+    },
+    {
+      "name": "single_persistent_node_subprocess",
+      "ok": true,
+      "actual_node_processes": 1
+    },
+    {
+      "name": "bridge_zero_fallbacks_30_turns",
+      "ok": true,
+      "actual": {
+        "coldFirstTurnMs": 206.882,
+        "warmMedianMs": 2.188,
+        "warmP95Ms": 9.955,
+        "warmMaxMs": 12.938,
+        "fallbackCountAfter30Turns": 0,
+        "successCount": 30
+      }
+    },
+    {
+      "name": "relationship_storage_contains_zero_raw_messages_or_pii",
+      "ok": true,
+      "rel_exists": true,
+      "leaked_phrases": []
+    },
+    {
+      "name": "bridge_recovers_after_subprocess_crash",
+      "ok": true,
+      "reply_source": "node_ts_engine",
+      "fallback_count_after_crash": 0,
+      "is_running_after_recovery": true
+    },
+    {
+      "name": "python_fallback_when_node_unavailable",
+      "ok": true,
+      "source": "python_offline_fallback",
+      "text": "Soft hello, friend! I kept your desk warm for you."
+    },
+    {
+      "name": "timeout_recovery_bounded_and_clean",
+      "ok": true,
+      "to_elapsed_ms": 146.88,
+      "pending_remaining": 0
+    },
+    {
+      "name": "clean_shutdown_zero_orphaned_node_processes",
+      "ok": true,
+      "remaining_processes": 0,
+      "is_running": false
+    }
+  ],
+  "results": {
+    "bridgePerformance30Turns": {
+      "coldFirstTurnMs": 206.882,
+      "warmMedianMs": 2.188,
+      "warmP95Ms": 9.955,
+      "warmMaxMs": 12.938,
+      "fallbackCountAfter30Turns": 0,
+      "successCount": 30
+    }
+  }
+}

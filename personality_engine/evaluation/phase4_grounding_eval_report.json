@@ -1,0 +1,74 @@
+{
+  "passedChecks": 12,
+  "totalChecks": 12,
+  "recallPassed": 9,
+  "recallTotal": 9,
+  "recallAccuracyPct": 100,
+  "normalTurnsTested": 80,
+  "falsePositiveBlocks": 0,
+  "falsePositiveRatePct": 0,
+  "groundingFailures": 0,
+  "syntheticHallucinationsCaught": "8/8",
+  "details": [
+    {
+      "name": "recall_project",
+      "ok": true,
+      "detail": "You told me earlier about Desktop Buddy—I kept track!"
+    },
+    {
+      "name": "recall_language",
+      "ok": true,
+      "detail": "You told me earlier about Rust—I kept track!"
+    },
+    {
+      "name": "recall_earlier",
+      "ok": true,
+      "detail": "You told me earlier about Rust—I kept track!"
+    },
+    {
+      "name": "missing_dog_honest",
+      "ok": true,
+      "detail": "Oh, I don't want to guess or make anything up—you haven't mentioned dog yet."
+    },
+    {
+      "name": "recall_first_project",
+      "ok": true,
+      "detail": "You told me earlier about Desktop Buddy—I kept track!"
+    },
+    {
+      "name": "ambiguous_two_projects_clarified",
+      "ok": true,
+      "detail": "Oh—just so I don't mix them up, did you mean Weather CLI or Desktop Buddy?"
+    },
+    {
+      "name": "unrecorded_yesterday_honest",
+      "ok": true,
+      "detail": "I don't have any record from yesterday outside this session—mind reminding me what it was?"
+    },
+    {
+      "name": "corrected_language_typescript",
+      "ok": true,
+      "detail": "You told me earlier about TypeScript—I kept track!"
+    },
+    {
+      "name": "archived_120t_recall",
+      "ok": true,
+      "detail": "Earlier in this chat you noted Atlas Engine."
+    },
+    {
+      "name": "zero_false_positive_blocks",
+      "ok": true,
+      "detail": "0/80 blocked"
+    },
+    {
+      "name": "zero_grounding_failures_in_live_turns",
+      "ok": true,
+      "detail": "0/80 failed"
+    },
+    {
+      "name": "synthetic_hallucination_catch_all_profiles",
+      "ok": true,
+      "detail": "8/8"
+    }
+  ]
+}

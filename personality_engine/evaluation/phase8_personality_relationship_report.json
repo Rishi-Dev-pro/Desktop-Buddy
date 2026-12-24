@@ -1,0 +1,79 @@
+{
+  "profilesEvaluated": 8,
+  "distinctSampleReplies": 8,
+  "cutieVsTsundereAffectionDelta": 0.037,
+  "profileSummaries": [
+    {
+      "profileId": "cutie_gadhi",
+      "familiarity": 0.972,
+      "trust": 0.829,
+      "comfort": 0.871,
+      "affection": 0.508,
+      "tier": "close_companion",
+      "sampleReply": "Aww, stooop... wait, you're the sweetest one here, friend! I'm right here beside you."
+    },
+    {
+      "profileId": "affectionate",
+      "familiarity": 0.972,
+      "trust": 0.83,
+      "comfort": 0.882,
+      "affection": 0.524,
+      "tier": "close_companion",
+      "sampleReply": "Right back at you, friend—thank you for being so sweet. Rooting for you warmly."
+    },
+    {
+      "profileId": "best_friend",
+      "familiarity": 0.972,
+      "trust": 0.829,
+      "comfort": 0.861,
+      "affection": 0.49,
+      "tier": "close_companion",
+      "sampleReply": "Haha appreciate that, friend! You're pretty awesome yourself. Always good teaming up with you."
+    },
+    {
+      "profileId": "playful_teaser",
+      "familiarity": 0.972,
+      "trust": 0.829,
+      "comfort": 0.834,
+      "affection": 0.474,
+      "tier": "close_companion",
+      "sampleReply": "Oho? Flattery works suspiciously well on me—keep talking, friend! Actually proud of you though."
+    },
+    {
+      "profileId": "tsundere",
+      "familiarity": 0.972,
+      "trust": 0.817,
+      "comfort": 0.834,
+      "affection": 0.471,
+      "tier": "close_companion",
+      "sampleReply": "W-what?! Saying stuff like that out of nowhere is totally unfair, friend! ...Just don't forget to look after yourself."
+    },
+    {
+      "profileId": "chaotic_gremlin",
+      "familiarity": 0.972,
+      "trust": 0.829,
+      "comfort": 0.834,
+      "affection": 0.49,
+      "tier": "close_companion",
+      "sampleReply": "WAIT REALLY?! *spins in three tiny celebratory circles* Thanks, friend!! Go cause tiny productive chaos!"
+    },
+    {
+      "profileId": "calm_companion",
+      "familiarity": 0.972,
+      "trust": 0.832,
+      "comfort": 0.867,
+      "affection": 0.49,
+      "tier": "close_companion",
+      "sampleReply": "Thank you kindly, friend. Peaceful moments like this mean a lot."
+    },
+    {
+      "profileId": "sleepy_companion",
+      "familiarity": 0.972,
+      "trust": 0.817,
+      "comfort": 0.867,
+      "affection": 0.507,
+      "tier": "close_companion",
+      "sampleReply": "Mmm... thank you, friend... turning all warm and sleepy-pink. Blanket time soon?"
+    }
+  ]
+}

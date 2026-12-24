@@ -260,16 +260,26 @@ def test_run_application_restores_visibility_if_saved_false_and_handles_invalid_
 def test_close_buddy_when_hidden_quits_cleanly(tmp_path: Path) -> None:
     """Closing a hidden buddy via ApplicationContext.close_buddy quits the event loop."""
     context = initialize_application(argv=["desktop-buddy"], app_data_dir=tmp_path)
+    close_timer = QTimer(context.qt_app)
+    close_timer.setSingleShot(True)
+    close_timer.timeout.connect(context.close_buddy)
+    failsafe_timer = QTimer(context.qt_app)
+    failsafe_timer.setSingleShot(True)
+    failsafe_timer.timeout.connect(lambda: context.qt_app.exit(99))
     try:
         context.show_buddy()
         context.hide_buddy()
         assert context.buddy_window.isVisible() is False
 
-        QTimer.singleShot(20, context.close_buddy)
-        QTimer.singleShot(500, lambda: context.qt_app.exit(99))
+        close_timer.start(20)
+        failsafe_timer.start(500)
         exit_code = context.qt_app.exec()
         assert exit_code == 0
     finally:
+        close_timer.stop()
+        close_timer.deleteLater()
+        failsafe_timer.stop()
+        failsafe_timer.deleteLater()
         context.main_window.close()
         shutdown_logging()
 
@@ -418,12 +428,17 @@ def test_first_launch_onboarding_transitions_into_configured_floating_buddy(tmp_
         assert context.buddy_window.toolTip() == "Mochi Jr"
         assert context.buddy_window.always_on_top is False
         assert context.current_animation_state() == "idle"
-        assert context.animation_controller.player.timer_active is True
+        active_timer = (
+            context.animation_controller.rig_player.timer_active
+            if context.animation_controller.is_layered_rig_active()
+            else context.animation_controller.player.timer_active
+        )
+        assert active_timer is True
 
         saved = SettingsManager(app_data_dir=tmp_path).load()
         assert saved["onboarding_completed"] is True
         assert saved["user_name"] == "Jordan"
-        assert saved["character_id"] == "default_buddy"
+        assert saved["character_id"] == "snowman"
         assert saved["character_display_name"] == "Mochi Jr"
         assert saved["start_with_windows"] is True
         assert saved["always_on_top"] is False

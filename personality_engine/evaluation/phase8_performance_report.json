@@ -1,0 +1,10 @@
+{
+  "turnsExecuted": 1000,
+  "totalMs": 621.81,
+  "medianLatencyMs": 0.226,
+  "p95LatencyMs": 3.786,
+  "rssMB": 57.42,
+  "heapUsedMB": 16.18,
+  "finalBenchFamiliarity": 0.494,
+  "finalBenchTier": "comfortable"
+}

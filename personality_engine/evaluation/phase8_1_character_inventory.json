@@ -1,0 +1,324 @@
+{
+  "auditPhase": "P8.1",
+  "defaultCharacterId": "default_buddy",
+  "builtinCharacterOrder": [
+    "default_buddy",
+    "byte",
+    "bubbles",
+    "boo",
+    "cutie_gadhi"
+  ],
+  "builtinCharacterCount": 5,
+  "tsPersonalityProfileCount": 8,
+  "nodeEngineAllowlistIds": [
+    "affectionate",
+    "best_friend",
+    "calm_companion",
+    "chaotic_gremlin",
+    "cutie_gadhi",
+    "playful_teaser",
+    "sleepy_companion",
+    "tsundere"
+  ],
+  "builtinCharacters": [
+    {
+      "characterId": "default_buddy",
+      "displayName": "Mochi",
+      "isBuiltin": true,
+      "artStyle": "pastel_vector_2d",
+      "assetVersion": "0.1.0",
+      "defaultScale": 1.0,
+      "manifestFile": "assets/characters/default_buddy/character.json",
+      "manifestPersonalityProfileField": null,
+      "pythonLoadedProfileId": "default_buddy",
+      "pythonToneSummary": "Warm, cozy, gently teasing without pushing, supportive in small wins and tired moments.",
+      "inNodeEngineProfileIds": false,
+      "expectedRuntimeEngine": "python_offline_engine",
+      "supportedStates": [
+        "idle",
+        "happy",
+        "sad",
+        "thinking",
+        "sleeping",
+        "excited",
+        "talking"
+      ],
+      "animationStatesDefined": [
+        "excited",
+        "happy",
+        "idle",
+        "sad",
+        "sleeping",
+        "talking",
+        "thinking"
+      ],
+      "stateFallbacks": {
+        "hugging": "excited",
+        "listening": "thinking",
+        "watching": "thinking",
+        "typing": "thinking",
+        "walking": "happy"
+      },
+      "totalFrameFiles": 28,
+      "missingMandatoryStates": [],
+      "hasPreviewImage": false
+    },
+    {
+      "characterId": "byte",
+      "displayName": "Byte",
+      "isBuiltin": true,
+      "artStyle": "retro_bot_2d",
+      "assetVersion": "0.1.0",
+      "defaultScale": 1.0,
+      "manifestFile": "assets/characters/byte/character.json",
+      "manifestPersonalityProfileField": null,
+      "pythonLoadedProfileId": "byte",
+      "pythonToneSummary": "Short, crisp, playfully nerdy robot who loves clean workflows, timers, and completed tasks.",
+      "inNodeEngineProfileIds": false,
+      "expectedRuntimeEngine": "python_offline_engine",
+      "supportedStates": [
+        "idle",
+        "happy",
+        "sad",
+        "thinking",
+        "sleeping",
+        "excited",
+        "talking",
+        "watching"
+      ],
+      "animationStatesDefined": [
+        "excited",
+        "happy",
+        "idle",
+        "sad",
+        "sleeping",
+        "talking",
+        "thinking",
+        "watching"
+      ],
+      "stateFallbacks": {
+        "hugging": "excited",
+        "listening": "watching",
+        "typing": "watching",
+        "walking": "happy"
+      },
+      "totalFrameFiles": 32,
+      "missingMandatoryStates": [],
+      "hasPreviewImage": false
+    },
+    {
+      "characterId": "bubbles",
+      "displayName": "Bubbles",
+      "isBuiltin": true,
+      "artStyle": "glossy_slime_2d",
+      "assetVersion": "0.1.0",
+      "defaultScale": 0.95,
+      "manifestFile": "assets/characters/bubbles/character.json",
+      "manifestPersonalityProfileField": null,
+      "pythonLoadedProfileId": "bubbles",
+      "pythonToneSummary": "Super bouncy, bubbly, upbeat slime companion who turns every tiny win into confetti.",
+      "inNodeEngineProfileIds": false,
+      "expectedRuntimeEngine": "python_offline_engine",
+      "supportedStates": [
+        "idle",
+        "happy",
+        "sad",
+        "thinking",
+        "sleeping",
+        "excited",
+        "talking",
+        "hugging"
+      ],
+      "animationStatesDefined": [
+        "excited",
+        "happy",
+        "hugging",
+        "idle",
+        "sad",
+        "sleeping",
+        "talking",
+        "thinking"
+      ],
+      "stateFallbacks": {
+        "listening": "thinking",
+        "watching": "thinking",
+        "typing": "thinking",
+        "walking": "happy"
+      },
+      "totalFrameFiles": 32,
+      "missingMandatoryStates": [],
+      "hasPreviewImage": false
+    },
+    {
+      "characterId": "boo",
+      "displayName": "Boo",
+      "isBuiltin": true,
+      "artStyle": "pastel_ghost_2d",
+      "assetVersion": "0.1.0",
+      "defaultScale": 0.95,
+      "manifestFile": "assets/characters/boo/character.json",
+      "manifestPersonalityProfileField": null,
+      "pythonLoadedProfileId": "boo",
+      "pythonToneSummary": "Soft-spoken, peaceful moonlight ghost offering gentle encouragement with zero pressure.",
+      "inNodeEngineProfileIds": false,
+      "expectedRuntimeEngine": "python_offline_engine",
+      "supportedStates": [
+        "idle",
+        "happy",
+        "sad",
+        "thinking",
+        "sleeping",
+        "excited",
+        "talking",
+        "listening"
+      ],
+      "animationStatesDefined": [
+        "excited",
+        "happy",
+        "idle",
+        "listening",
+        "sad",
+        "sleeping",
+        "talking",
+        "thinking"
+      ],
+      "stateFallbacks": {
+        "hugging": "happy",
+        "watching": "listening",
+        "typing": "listening",
+        "walking": "idle"
+      },
+      "totalFrameFiles": 32,
+      "missingMandatoryStates": [],
+      "hasPreviewImage": false
+    },
+    {
+      "characterId": "cutie_gadhi",
+      "displayName": "cutie gadhi",
+      "isBuiltin": true,
+      "artStyle": "crocheted_plush_sprite",
+      "assetVersion": "0.1.0",
+      "defaultScale": 1.0,
+      "manifestFile": "assets/characters/cutie_gadhi/character.json",
+      "manifestPersonalityProfileField": "cutie_gadhi",
+      "pythonLoadedProfileId": "cutie_gadhi",
+      "pythonToneSummary": "Gentle, affectionate handmade pink octopus who is a tiny bit shy, playfully curious, endlessly caring, and softly expressive beside you.",
+      "inNodeEngineProfileIds": true,
+      "expectedRuntimeEngine": "node_ts_engine",
+      "supportedStates": [
+        "idle",
+        "happy",
+        "excited",
+        "sad",
+        "thinking",
+        "sleeping",
+        "talking",
+        "typing",
+        "watching",
+        "listening",
+        "hugging",
+        "walking"
+      ],
+      "animationStatesDefined": [
+        "excited",
+        "happy",
+        "hugging",
+        "idle",
+        "listening",
+        "sad",
+        "sleeping",
+        "talking",
+        "thinking",
+        "typing",
+        "walking",
+        "watching"
+      ],
+      "stateFallbacks": {},
+      "totalFrameFiles": 50,
+      "missingMandatoryStates": [],
+      "hasPreviewImage": true
+    }
+  ],
+  "tsProfileToDesktopMapping": [
+    {
+      "tsProfileId": "affectionate",
+      "hasBuiltinVisualCharacter": false,
+      "visualCharacterId": null,
+      "inNodeEngineAllowlist": true,
+      "hasDedicatedPythonFallbackProfile": false,
+      "selectableViaBuiltinLibraryUI": false,
+      "selectableViaOnboardingUI": false,
+      "selectableViaSettingsUI": false
+    },
+    {
+      "tsProfileId": "best_friend",
+      "hasBuiltinVisualCharacter": false,
+      "visualCharacterId": null,
+      "inNodeEngineAllowlist": true,
+      "hasDedicatedPythonFallbackProfile": false,
+      "selectableViaBuiltinLibraryUI": false,
+      "selectableViaOnboardingUI": false,
+      "selectableViaSettingsUI": false
+    },
+    {
+      "tsProfileId": "calm_companion",
+      "hasBuiltinVisualCharacter": false,
+      "visualCharacterId": null,
+      "inNodeEngineAllowlist": true,
+      "hasDedicatedPythonFallbackProfile": false,
+      "selectableViaBuiltinLibraryUI": false,
+      "selectableViaOnboardingUI": false,
+      "selectableViaSettingsUI": false
+    },
+    {
+      "tsProfileId": "chaotic_gremlin",
+      "hasBuiltinVisualCharacter": false,
+      "visualCharacterId": null,
+      "inNodeEngineAllowlist": true,
+      "hasDedicatedPythonFallbackProfile": false,
+      "selectableViaBuiltinLibraryUI": false,
+      "selectableViaOnboardingUI": false,
+      "selectableViaSettingsUI": false
+    },
+    {
+      "tsProfileId": "cutie_gadhi",
+      "hasBuiltinVisualCharacter": true,
+      "visualCharacterId": "cutie_gadhi",
+      "inNodeEngineAllowlist": true,
+      "hasDedicatedPythonFallbackProfile": true,
+      "selectableViaBuiltinLibraryUI": true,
+      "selectableViaOnboardingUI": true,
+      "selectableViaSettingsUI": false
+    },
+    {
+      "tsProfileId": "playful_teaser",
+      "hasBuiltinVisualCharacter": false,
+      "visualCharacterId": null,
+      "inNodeEngineAllowlist": true,
+      "hasDedicatedPythonFallbackProfile": false,
+      "selectableViaBuiltinLibraryUI": false,
+      "selectableViaOnboardingUI": false,
+      "selectableViaSettingsUI": false
+    },
+    {
+      "tsProfileId": "sleepy_companion",
+      "hasBuiltinVisualCharacter": false,
+      "visualCharacterId": null,
+      "inNodeEngineAllowlist": true,
+      "hasDedicatedPythonFallbackProfile": false,
+      "selectableViaBuiltinLibraryUI": false,
+      "selectableViaOnboardingUI": false,
+      "selectableViaSettingsUI": false
+    },
+    {
+      "tsProfileId": "tsundere",
+      "hasBuiltinVisualCharacter": false,
+      "visualCharacterId": null,
+      "inNodeEngineAllowlist": true,
+      "hasDedicatedPythonFallbackProfile": false,
+      "selectableViaBuiltinLibraryUI": false,
+      "selectableViaOnboardingUI": false,
+      "selectableViaSettingsUI": false
+    }
+  ]
+}

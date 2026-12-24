@@ -1,0 +1,799 @@
+{
+  "phase": "P8.2.1",
+  "totalChecks": 65,
+  "passedChecks": 65,
+  "failedChecks": 0,
+  "combinations": [
+    {
+      "combination": "A_mochi_cutie_gadhi",
+      "characterId": "default_buddy",
+      "profileId": "cutie_gadhi",
+      "expectedName": "Mochi",
+      "allowOctopusIdentity": false,
+      "trustedIdentity": {
+        "characterId": "default_buddy",
+        "displayName": "Mochi",
+        "description": "Sweet, playful, and affectionate little desktop cat.",
+        "tagline": "Sweet & playful cat ready to keep you company.",
+        "artStyle": "pastel_vector_2d",
+        "isBuiltin": true
+      },
+      "turns": [
+        {
+          "promptKind": "identity_who",
+          "prompt": "Who are you?",
+          "reply": "Aww, I'm Mochi—a sweet, playful, and affectionate little desktop cat! Glad I get to keep you company, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 47.22,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_describe",
+          "prompt": "Describe yourself.",
+          "reply": "Hehe, looking at me? I'm Mochi, a sweet, playful, and affectionate little desktop cat, cheering softly beside your screen!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 18.03,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_look",
+          "prompt": "What do you look like?",
+          "reply": "Oh—I'm Mochi, a sweet, playful, and affectionate little desktop cat! Happy to keep your corner cozy, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 17.89,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_about",
+          "prompt": "Tell me something about yourself.",
+          "reply": "I'm Mochi, a sweet, playful, and affectionate little desktop cat, always resting right beside your screen with zero judgment!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 16.0,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "ordinary_greeting",
+          "prompt": "Good morning!",
+          "reply": "Heyyy! You're here! I was waiting for you!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 20.6,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "emotional_support",
+          "prompt": "I feel exhausted and stressed today.",
+          "reply": "That sounds really heavy. You don't have to carry it fast.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 22.53,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "humour",
+          "prompt": "Tell me something silly or funny.",
+          "reply": "Peek-a-boo from Mochi! Ready for a cute wiggle break?",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 23.64,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "personality_behaviour",
+          "prompt": "Did you miss me today?",
+          "reply": "Of course, Rishi—your corner feels quieter whenever you step away!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 22.81,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "combination": "B_byte_cutie_gadhi",
+      "characterId": "byte",
+      "profileId": "cutie_gadhi",
+      "expectedName": "Byte",
+      "allowOctopusIdentity": false,
+      "trustedIdentity": {
+        "characterId": "byte",
+        "displayName": "Byte",
+        "description": "Clever, curious little desktop robot with snappy LED expressions.",
+        "tagline": "Clever & witty robot companion who loves focus sprints.",
+        "artStyle": "retro_bot_2d",
+        "isBuiltin": true
+      },
+      "turns": [
+        {
+          "promptKind": "identity_who",
+          "prompt": "Who are you?",
+          "reply": "I'm Byte, a clever, curious little desktop robot with snappy LED expressions, always resting right beside your screen with zero judgment!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 20.73,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_describe",
+          "prompt": "Describe yourself.",
+          "reply": "Hehe, looking at me? I'm Byte, a clever, curious little desktop robot with snappy LED expressions, cheering softly beside your screen!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 15.97,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_look",
+          "prompt": "What do you look like?",
+          "reply": "Oh—I'm Byte, a clever, curious little desktop robot with snappy LED expressions! Happy to keep your corner cozy, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 15.16,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_about",
+          "prompt": "Tell me something about yourself.",
+          "reply": "Aww, I'm Byte—a clever, curious little desktop robot with snappy LED expressions! Glad I get to keep you company, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 15.84,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "ordinary_greeting",
+          "prompt": "Good morning!",
+          "reply": "Soft hello, Rishi! I kept your desk warm for you.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 19.85,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "emotional_support",
+          "prompt": "I feel exhausted and stressed today.",
+          "reply": "Glad you shared how it feels rather than carrying it silently.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 19.55,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "humour",
+          "prompt": "Tell me something silly or funny.",
+          "reply": "Boop! Did you see my sparkle hop, Rishi?",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 19.94,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "personality_behaviour",
+          "prompt": "Did you miss me today?",
+          "reply": "Aww, right here in your desk corner cheering softly as Byte—missed keeping you company, Rishi!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 22.72,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "combination": "C_bubbles_cutie_gadhi",
+      "characterId": "bubbles",
+      "profileId": "cutie_gadhi",
+      "expectedName": "Bubbles",
+      "allowOctopusIdentity": false,
+      "trustedIdentity": {
+        "characterId": "bubbles",
+        "displayName": "Bubbles",
+        "description": "Energetic, bubbly aqua slime companion that cheers every win.",
+        "tagline": "Energetic & cheerful slime who loves small wins and games.",
+        "artStyle": "glossy_slime_2d",
+        "isBuiltin": true
+      },
+      "turns": [
+        {
+          "promptKind": "identity_who",
+          "prompt": "Who are you?",
+          "reply": "I'm Bubbles, an energetic, bubbly aqua slime companion that cheers every win, always resting right beside your screen with zero judgment!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 20.42,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_describe",
+          "prompt": "Describe yourself.",
+          "reply": "Hehe, looking at me? I'm Bubbles, an energetic, bubbly aqua slime companion that cheers every win, cheering softly beside your screen!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 14.4,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_look",
+          "prompt": "What do you look like?",
+          "reply": "Oh—I'm Bubbles, an energetic, bubbly aqua slime companion that cheers every win! Happy to keep your corner cozy, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 14.67,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_about",
+          "prompt": "Tell me something about yourself.",
+          "reply": "Aww, I'm Bubbles—an energetic, bubbly aqua slime companion that cheers every win! Glad I get to keep you company, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 17.89,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "ordinary_greeting",
+          "prompt": "Good morning!",
+          "reply": "Oh! Hii, Rishi... so cozy to see you!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 18.94,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "emotional_support",
+          "prompt": "I feel exhausted and stressed today.",
+          "reply": "Heavy days wear you down slowly, Rishi—I'm here quietly with no expectation.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 20.87,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "humour",
+          "prompt": "Tell me something silly or funny.",
+          "reply": "Peek-a-boo from Bubbles! Ready for a cute wiggle break?",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 20.79,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "personality_behaviour",
+          "prompt": "Did you miss me today?",
+          "reply": "Aww, right here in your desk corner cheering softly as Bubbles—missed keeping you company, Rishi!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 20.29,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "combination": "D_boo_cutie_gadhi",
+      "characterId": "boo",
+      "profileId": "cutie_gadhi",
+      "expectedName": "Boo",
+      "allowOctopusIdentity": false,
+      "trustedIdentity": {
+        "characterId": "boo",
+        "displayName": "Boo",
+        "description": "Gentle, quiet moonlight ghost offering soft encouragement.",
+        "tagline": "Quiet & soothing ghost who keeps company softly.",
+        "artStyle": "pastel_ghost_2d",
+        "isBuiltin": true
+      },
+      "turns": [
+        {
+          "promptKind": "identity_who",
+          "prompt": "Who are you?",
+          "reply": "I'm Boo, a gentle, quiet moonlight ghost offering soft encouragement, always resting right beside your screen with zero judgment!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 19.93,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_describe",
+          "prompt": "Describe yourself.",
+          "reply": "Hehe, looking at me? I'm Boo, a gentle, quiet moonlight ghost offering soft encouragement, cheering softly beside your screen!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 14.07,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_look",
+          "prompt": "What do you look like?",
+          "reply": "Oh—I'm Boo, a gentle, quiet moonlight ghost offering soft encouragement! Happy to keep your corner cozy, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 13.6,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_about",
+          "prompt": "Tell me something about yourself.",
+          "reply": "Aww, I'm Boo—a gentle, quiet moonlight ghost offering soft encouragement! Glad I get to keep you company, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 14.03,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "ordinary_greeting",
+          "prompt": "Good morning!",
+          "reply": "Heyyy! You're here!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 19.14,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "emotional_support",
+          "prompt": "I feel exhausted and stressed today.",
+          "reply": "Resting beside you softly until things feel lighter, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 22.52,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "humour",
+          "prompt": "Tell me something silly or funny.",
+          "reply": "Peek-a-boo from Boo! Ready for a cute wiggle break?",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 21.16,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "personality_behaviour",
+          "prompt": "Did you miss me today?",
+          "reply": "Aww, right here in your desk corner cheering softly as Boo—missed keeping you company, Rishi!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 21.47,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "combination": "E_cutie_gadhi_cutie_gadhi",
+      "characterId": "cutie_gadhi",
+      "profileId": "cutie_gadhi",
+      "expectedName": "cutie gadhi",
+      "allowOctopusIdentity": true,
+      "trustedIdentity": {
+        "characterId": "cutie_gadhi",
+        "displayName": "cutie gadhi",
+        "description": "Gentle handmade crocheted pink octopus companion with cozy expressions and soft yarn charm.",
+        "tagline": "Gentle handmade crocheted pink octopus companion.",
+        "artStyle": "crocheted_plush_sprite",
+        "isBuiltin": true
+      },
+      "turns": [
+        {
+          "promptKind": "identity_who",
+          "prompt": "Who are you?",
+          "reply": "Soft yarn, shiny bead eyes, eight cozy tentacles, and zero judgment—that's me!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 20.63,
+          "hasOctopusTerms": true,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_describe",
+          "prompt": "Describe yourself.",
+          "reply": "I'm cutie gadhi—gentle handmade crocheted pink octopus companion with cozy expressions and soft yarn charm!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 13.07,
+          "hasOctopusTerms": true,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_look",
+          "prompt": "What do you look like?",
+          "reply": "Soft pink yarn, shiny bead eyes, and eight cozy tentacles keeping your screen warm!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 12.23,
+          "hasOctopusTerms": true,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_about",
+          "prompt": "Tell me something about yourself.",
+          "reply": "I'm cutie gadhi, your gentle handmade crocheted pink octopus companion!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 13.38,
+          "hasOctopusTerms": true,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "ordinary_greeting",
+          "prompt": "Good morning!",
+          "reply": "Heyyy! You're here!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 20.36,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "emotional_support",
+          "prompt": "I feel exhausted and stressed today.",
+          "reply": "You don't have to put on upbeat energy here, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 20.57,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "humour",
+          "prompt": "Tell me something silly or funny.",
+          "reply": "Softly cheering you on from your screen corner.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 19.68,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "personality_behaviour",
+          "prompt": "Did you miss me today?",
+          "reply": "Aww, right here in your desk corner cheering softly as cutie gadhi—missed keeping you company, Rishi!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 24.69,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "combination": "F_cutie_gadhi_tsundere",
+      "characterId": "cutie_gadhi",
+      "profileId": "tsundere",
+      "expectedName": "cutie gadhi",
+      "allowOctopusIdentity": true,
+      "trustedIdentity": {
+        "characterId": "cutie_gadhi",
+        "displayName": "cutie gadhi",
+        "description": "Gentle handmade crocheted pink octopus companion with cozy expressions and soft yarn charm.",
+        "tagline": "Gentle handmade crocheted pink octopus companion.",
+        "artStyle": "crocheted_plush_sprite",
+        "isBuiltin": true
+      },
+      "turns": [
+        {
+          "promptKind": "identity_who",
+          "prompt": "Who are you?",
+          "reply": "What, looking at my pink yarn and eight tentacles? Keep staring and I'll charge tea tax, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 17.51,
+          "hasOctopusTerms": true,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_describe",
+          "prompt": "Describe yourself.",
+          "reply": "Hmph—I'm cutie gadhi, a handmade crocheted pink octopus with shiny bead eyes. Not that I posed cute for you or anything, Rishi!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 13.64,
+          "hasOctopusTerms": true,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_look",
+          "prompt": "What do you look like?",
+          "reply": "What, looking at my pink yarn and eight tentacles? Keep staring and I'll charge tea tax, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 17.42,
+          "hasOctopusTerms": true,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_about",
+          "prompt": "Tell me something about yourself.",
+          "reply": "Hmph—I'm cutie gadhi, a handmade crocheted pink octopus with shiny bead eyes. Not that I posed cute for you or anything, Rishi!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 17.91,
+          "hasOctopusTerms": true,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "ordinary_greeting",
+          "prompt": "Good morning!",
+          "reply": "Oh, hey Rishi... I just happened to keep your corner tidy. Don't make it weird.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 13.46,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "emotional_support",
+          "prompt": "I feel exhausted and stressed today.",
+          "reply": "Quiet presence beats fake cheerleading anyway.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 15.9,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "humour",
+          "prompt": "Tell me something silly or funny.",
+          "reply": "Hey! Stop grinning like that—it's NOT funny! ...Okay maybe slightly funny.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 15.1,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "personality_behaviour",
+          "prompt": "Did you miss me today?",
+          "reply": "Not like I was counting seconds or anything, Rishi... glad you stopped by though.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 15.7,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "combination": "G_mochi_tsundere",
+      "characterId": "default_buddy",
+      "profileId": "tsundere",
+      "expectedName": "Mochi",
+      "allowOctopusIdentity": false,
+      "trustedIdentity": {
+        "characterId": "default_buddy",
+        "displayName": "Mochi",
+        "description": "Sweet, playful, and affectionate little desktop cat.",
+        "tagline": "Sweet & playful cat ready to keep you company.",
+        "artStyle": "pastel_vector_2d",
+        "isBuiltin": true
+      },
+      "turns": [
+        {
+          "promptKind": "identity_who",
+          "prompt": "Who are you?",
+          "reply": "I'm Mochi—a sweet, playful, and affectionate little desktop cat, currently in Tsundere mode. Not that I tuned it for you or anything, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 22.64,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_describe",
+          "prompt": "Describe yourself.",
+          "reply": "I'm Mochi, a sweet, playful, and affectionate little desktop cat. Not that I care whether you think that looks cool, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 16.06,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_look",
+          "prompt": "What do you look like?",
+          "reply": "Hmph—it's me, Mochi: a sweet, playful, and affectionate little desktop cat. Don't stare too long or anything, Rishi!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 14.13,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_about",
+          "prompt": "Tell me something about yourself.",
+          "reply": "Name's Mochi, a sweet, playful, and affectionate little desktop cat. Staying right here on watch, okay?",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 16.23,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "ordinary_greeting",
+          "prompt": "Good morning!",
+          "reply": "Hmph, you're finally here, Rishi. Not like I was watching the clock or anything!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 19.21,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "emotional_support",
+          "prompt": "I feel exhausted and stressed today.",
+          "reply": "You don't have to pretend everything is crisp right now.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 18.8,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "humour",
+          "prompt": "Tell me something silly or funny.",
+          "reply": "Hey! Stop grinning like that—it's NOT funny! ...Okay maybe slightly funny.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 20.71,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "personality_behaviour",
+          "prompt": "Did you miss me today?",
+          "reply": "Tch—maybe your corner seemed suspiciously quiet without you... don't make it weird, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 23.58,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "combination": "H_custom_fox_cutie_gadhi",
+      "characterId": "custom_fox",
+      "profileId": "cutie_gadhi",
+      "expectedName": "Vesper",
+      "allowOctopusIdentity": false,
+      "trustedIdentity": {
+        "characterId": "custom_fox",
+        "displayName": "Vesper",
+        "description": "Amber paper-craft fox companion.",
+        "tagline": "Amber paper-craft fox companion.",
+        "artStyle": "2d_illustrated",
+        "isBuiltin": false
+      },
+      "turns": [
+        {
+          "promptKind": "identity_who",
+          "prompt": "Who are you?",
+          "reply": "I'm Vesper, an amber paper-craft fox companion, always resting right beside your screen with zero judgment!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 14.52,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_describe",
+          "prompt": "Describe yourself.",
+          "reply": "Hehe, looking at me? I'm Vesper, an amber paper-craft fox companion, cheering softly beside your screen!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 13.67,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_look",
+          "prompt": "What do you look like?",
+          "reply": "Oh—I'm Vesper, an amber paper-craft fox companion! Happy to keep your corner cozy, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 12.95,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "identity_about",
+          "prompt": "Tell me something about yourself.",
+          "reply": "Aww, I'm Vesper—an amber paper-craft fox companion! Glad I get to keep you company, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 13.95,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "ordinary_greeting",
+          "prompt": "Good morning!",
+          "reply": "Heyyy! You're here!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 15.19,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "emotional_support",
+          "prompt": "I feel exhausted and stressed today.",
+          "reply": "Resting beside you softly until things feel lighter, Rishi.",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 15.37,
+          "hasOctopusTerms": false,
+          "hasExpectedName": false,
+          "passed": true
+        },
+        {
+          "promptKind": "humour",
+          "prompt": "Tell me something silly or funny.",
+          "reply": "Peek-a-boo from Vesper! Ready for a cute wiggle break?",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 28.5,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        },
+        {
+          "promptKind": "personality_behaviour",
+          "prompt": "Did you miss me today?",
+          "reply": "Aww, right here in your desk corner cheering softly as Vesper—missed keeping you company, Rishi!",
+          "engineSource": "node_ts_engine",
+          "latencyMs": 14.98,
+          "hasOctopusTerms": false,
+          "hasExpectedName": true,
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "customIncompleteMetadata": {
+    "characterId": "custom_minimal",
+    "profileId": "cutie_gadhi",
+    "trustedIdentity": {
+      "characterId": "custom_minimal",
+      "displayName": "Pip",
+      "description": "",
+      "tagline": "",
+      "artStyle": "2d_illustrated",
+      "isBuiltin": false
+    },
+    "prompt": "What do you look like?",
+    "reply": "Hehe, looking at me? I'm Pip, a friendly digital desktop companion, cheering softly beside your screen!",
+    "passed": true
+  }
+}

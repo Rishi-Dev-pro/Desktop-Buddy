@@ -1,0 +1,9 @@
+{
+  "celebrationMood": "curious",
+  "gentleNegativeStepMood": "calm",
+  "isolatedTsundereMood": "calm",
+  "technicalAttentiveMood": "curious",
+  "restoredCutieMoodAfterSwitch": "calm",
+  "decayedMoodAfter40m": "calm",
+  "isolatedAcrossProfiles": true
+}

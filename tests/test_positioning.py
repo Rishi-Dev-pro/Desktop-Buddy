@@ -127,7 +127,7 @@ def test_drag_clamping_allows_seamless_seam_crossing_and_blocks_offscreen() -> N
     assert (seam_x, seam_y) == (-80, 200)
 
     # Dragging above top of all monitors clamps y back to 0.
-    top_x, top_y = clamp_drag_position(-80, -50, size, screens)
+    _top_x, top_y = clamp_drag_position(-80, -50, size, screens)
     assert top_y == 0
 
     # Dragging past leftmost monitor clamps to -1920.

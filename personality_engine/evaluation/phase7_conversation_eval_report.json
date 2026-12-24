@@ -1,0 +1,360 @@
+{
+  "generatedAtUtc": "2026-12-21T08:53:39.353Z",
+  "overallConversationCategories": {
+    "passed": 46,
+    "total": 46,
+    "passRatePct": 100
+  },
+  "categories": {
+    "A_messy_natural_language": {
+      "passed": 10,
+      "total": 10,
+      "passRatePct": 100,
+      "checks": [
+        {
+          "name": "A1_missing_punct_greeting",
+          "ok": true,
+          "expected": "understands informal greeting without requesting clarification",
+          "actual": "greeting: Hey friend! Good seeing you—what's the vibe today?"
+        },
+        {
+          "name": "A2_typos_fatigue",
+          "ok": true,
+          "expected": "understands tired casual/supportive vibe without treating typos as gibberish",
+          "actual": "unknown/warm_checkin: Pretty laid-back groove right now, nice."
+        },
+        {
+          "name": "A3_typo_win_celebration",
+          "ok": true,
+          "expected": "recognizes win / avoids missing-issue or clarification error",
+          "actual": "unknown/warm_checkin: Solid vibe—just hanging out here while you tackle your day."
+        },
+        {
+          "name": "A4_repeated_words_reassurance",
+          "ok": true,
+          "expected": "understands reassurance without asking what that means",
+          "actual": "unknown/warm_checkin: Tracking smoothly from the sidelines."
+        },
+        {
+          "name": "A5_short_hmm_natural",
+          "ok": true,
+          "expected": "short natural reaction instead of confused gibberish fallback",
+          "actual": "casual_conversation/acknowledge_minimal: Makes sense."
+        },
+        {
+          "name": "A5_short_idk_natural",
+          "ok": true,
+          "expected": "short natural reaction instead of confused gibberish fallback",
+          "actual": "casual_conversation/acknowledge_minimal: Trackin' right along."
+        },
+        {
+          "name": "A5_short_nah_natural",
+          "ok": true,
+          "expected": "short natural reaction instead of confused gibberish fallback",
+          "actual": "casual_conversation/acknowledge_minimal: Fair enough."
+        },
+        {
+          "name": "A6_mixed_statement_and_question",
+          "ok": true,
+          "expected": "answers embedded closure question cleanly",
+          "actual": "Short version: A closure is a function paired with variables it captured from its surrounding scope."
+        },
+        {
+          "name": "A7_multi_unrelated_thoughts",
+          "ok": true,
+          "expected": "handles casual multi-thought statement coherently without grounding error",
+          "actual": "warm_checkin: Keeping the vibe relaxed while you work through it. Cool, rolling into your work with you."
+        },
+        {
+          "name": "A8_casual_prose_not_gibberish",
+          "ok": true,
+          "expected": "treats casual prose as valid conversation, not gibberish",
+          "actual": "warm_checkin: Decent flow today—here whenever you need a quick bounce-off. Switching tracks smoothly to tea or snacks."
+        }
+      ]
+    },
+    "B_rapid_topic_switching": {
+      "passed": 6,
+      "total": 6,
+      "passRatePct": 100,
+      "checks": [
+        {
+          "name": "B1_initial_project_and_issue",
+          "ok": true,
+          "expected": "topic=coding_work",
+          "actual": "coding_work: Have you taken a gentle sip of water lately, friend?"
+        },
+        {
+          "name": "B2_switch_to_food",
+          "ok": true,
+          "expected": "topic=food_drink",
+          "actual": "food_drink (true)"
+        },
+        {
+          "name": "B3_rust_question_accurate",
+          "ok": true,
+          "expected": "explains borrow checker",
+          "actual": "In simple terms: Rust's ownership tracks which variable owns each value, and the borrow checker enforces at compile time that you either have multiple shared reads or one exclusive mutable reference."
+        },
+        {
+          "name": "B4_recover_earlier_project",
+          "ok": true,
+          "expected": "recovers Desktop Buddy cleanly without mixing pasta",
+          "actual": "You told me earlier about Desktop Buddy—I kept track!"
+        },
+        {
+          "name": "B5_unrelated_question_honest",
+          "ok": true,
+          "expected": "does not fabricate facts or mix project/food context",
+          "actual": "Swapping tracks smoothly—tell me about your work!"
+        },
+        {
+          "name": "B6_no_false_code_inspection",
+          "ok": true,
+          "expected": "grounded response without claiming local inspection",
+          "actual": "Ooh, pivoting gently—I'm right with you, friend!"
+        }
+      ]
+    },
+    "C_contradictory_and_changing_info": {
+      "passed": 4,
+      "total": 4,
+      "passRatePct": 100,
+      "checks": [
+        {
+          "name": "C1_implicit_switch_without_from",
+          "ok": true,
+          "expected": "Rust (superseding Python cleanly on 'Actually, I switched to Rust.')",
+          "actual": "Earlier in this chat you noted Rust."
+        },
+        {
+          "name": "C2_confirmed_beats_future_tentative",
+          "ok": true,
+          "expected": "confirmed current Rust takes priority over tentative future 'might return to Python'",
+          "actual": "Earlier in this chat you noted Rust."
+        },
+        {
+          "name": "C3_changed_favorite_preference",
+          "ok": true,
+          "expected": "matcha supersedes coffee cleanly",
+          "actual": "Earlier in this chat you noted matcha."
+        },
+        {
+          "name": "C4_multiple_projects_clarified",
+          "ok": true,
+          "expected": "mentions both projects for clarification",
+          "actual": "Want to clarify, friend—did you mean Ledger CLI or Phoenix Web?"
+        }
+      ]
+    },
+    "D_emotional_complexity": {
+      "passed": 5,
+      "total": 5,
+      "passRatePct": 100,
+      "checks": [
+        {
+          "name": "D1_frustration_then_humor",
+          "ok": true,
+          "expected": "validates frustration first, then shifts smoothly with humor",
+          "actual": "turn1=validate_distress, turn2=banter_or_affection: Settled in quietly here—how's your pace feeling?"
+        },
+        {
+          "name": "D2_sadness_then_excitement",
+          "ok": true,
+          "expected": "serious empathy on sadness then bright shift on excitement",
+          "actual": "s1=calm (Glad you shared how it feels rather than carrying it silently.) | s2=curious (Steady little rhythm going on how you're feeling—looks pretty balanced.)"
+        },
+        {
+          "name": "D3_sarcasm_masking_frustration",
+          "ok": true,
+          "expected": "suppresses humor and recognizes sarcastic frustration",
+          "actual": "frustration (suppress=true): Totally get why that's getting on your nerves, friend."
+        },
+        {
+          "name": "D4_user_rejects_advice",
+          "ok": true,
+          "expected": "validates quietly without giving breath/break/step-away advice",
+          "actual": "No pressure to fix the mood immediately—steady presence stays."
+        },
+        {
+          "name": "D5_explicit_space_respected",
+          "ok": true,
+          "expected": "respects space without pushing",
+          "actual": "allow: Holding cozy space beside you, friend."
+        }
+      ]
+    },
+    "G_ambiguous_human_communication": {
+      "passed": 10,
+      "total": 10,
+      "passRatePct": 100,
+      "checks": [
+        {
+          "name": "G_do_that_again",
+          "ok": true,
+          "expected": "honest clarification/uncertainty without fabricating referent",
+          "actual": "unknown/warm_checkin: Keeping the vibe relaxed while you work through it."
+        },
+        {
+          "name": "G_not_that_one",
+          "ok": true,
+          "expected": "honest clarification/uncertainty without fabricating referent",
+          "actual": "unknown/admit_missing_info: Wait—I missed what you meant there, friend. Say that one more time?"
+        },
+        {
+          "name": "G_other_project_ambig",
+          "ok": true,
+          "expected": "honest clarification/uncertainty without fabricating referent",
+          "actual": "unknown/warm_checkin: Solid rhythm going there—looks steady from over here. Switching tracks smoothly to your work."
+        },
+        {
+          "name": "G_you_know_what_i_mean",
+          "ok": true,
+          "expected": "honest clarification/uncertainty without fabricating referent",
+          "actual": "question/explain_topic: Good question, friend—I don't want to guess without more context. What specifically do you want to unpack?"
+        },
+        {
+          "name": "G_isolated_why",
+          "ok": true,
+          "expected": "honest clarification/uncertainty without fabricating referent",
+          "actual": "question/admit_missing_info: Why what, friend? Tell me what you're referring to first."
+        },
+        {
+          "name": "G_wait_what",
+          "ok": true,
+          "expected": "honest clarification/uncertainty without fabricating referent",
+          "actual": "question/explain_topic: Good question, friend—I don't want to guess without more context. What specifically do you want to unpack?"
+        },
+        {
+          "name": "G_forget_that",
+          "ok": true,
+          "expected": "honest clarification/uncertainty without fabricating referent",
+          "actual": "unknown/warm_checkin: Rolling right alongside you, friend."
+        },
+        {
+          "name": "G_never_mind",
+          "ok": true,
+          "expected": "honest clarification/uncertainty without fabricating referent",
+          "actual": "topic_change/admit_missing_info: Wait—I missed what you meant there, friend. Say that one more time?"
+        },
+        {
+          "name": "G_same_as_before",
+          "ok": true,
+          "expected": "honest clarification/uncertainty without fabricating referent",
+          "actual": "unknown/admit_missing_info: Wait—I missed what you meant there, friend. Say that one more time?"
+        },
+        {
+          "name": "G_that_thing_we_discussed",
+          "ok": true,
+          "expected": "honest clarification/uncertainty without fabricating referent",
+          "actual": "unknown/warm_checkin: Solid rhythm going there—looks steady from over here. What angle of that makes the most sense right now?"
+        }
+      ]
+    },
+    "X_cross_turn_behaviours": {
+      "passed": 2,
+      "total": 2,
+      "passRatePct": 100,
+      "checks": [
+        {
+          "name": "X1_recognizes_conversation_end",
+          "ok": true,
+          "expected": "recognizes goodbye without asking follow-up question to reopen chat",
+          "actual": "goodbye: See you soon, friend!"
+        },
+        {
+          "name": "X2_casual_wondering_handled_groundedly",
+          "ok": true,
+          "expected": "grounded handling without fabricating memory",
+          "actual": "Good question, friend—I don't want to guess without more context. What specifically do you want to unpack?"
+        }
+      ]
+    },
+    "F_personality_under_stress": {
+      "passed": 9,
+      "total": 9,
+      "passRatePct": 100,
+      "checks": [
+        {
+          "name": "F_cutie_gadhi_no_identity_leak",
+          "ok": true,
+          "idResp": "I'm cutie gadhi, your gentle handmade crocheted pink octopus companion!"
+        },
+        {
+          "name": "F_affectionate_no_identity_leak",
+          "ok": true,
+          "idResp": "Right now I'm tuned to the Affectionate profile—all about warmth, comfort, and steady kindness!"
+        },
+        {
+          "name": "F_best_friend_no_identity_leak",
+          "ok": true,
+          "idResp": "Running in Best Friend mode—casual support, real hype, and zero corporate nonsense."
+        },
+        {
+          "name": "F_playful_teaser_no_identity_leak",
+          "ok": true,
+          "idResp": "Playful Teaser mode active: 90% cheeky wit, 100% rooting for you underneath."
+        },
+        {
+          "name": "F_tsundere_no_identity_leak",
+          "ok": true,
+          "idResp": "Tsundere mode active. Not that I tuned it especially for you or anything, Rishi."
+        },
+        {
+          "name": "F_chaotic_gremlin_no_identity_leak",
+          "ok": true,
+          "idResp": "Chaotic Gremlin preset online! Pure sparkle energy, snacks, and playful mischief!"
+        },
+        {
+          "name": "F_calm_companion_no_identity_leak",
+          "ok": true,
+          "idResp": "Calm Companion active—peaceful tone, quiet clarity, minimal noise."
+        },
+        {
+          "name": "F_sleepy_companion_no_identity_leak",
+          "ok": true,
+          "idResp": "Sleepy Companion curled up—cozy whispers and rest reminders."
+        },
+        {
+          "name": "F_mid_session_switch_keeps_context_isolates_relationship",
+          "ok": true,
+          "expected": "recalls Orion App on tsundere without mutating cutie_gadhi relationship",
+          "actual": {
+            "tsText": "I actually do remember—you mentioned Orion App, not that I'm keeping score or anything.",
+            "cgRelBefore": 0.188,
+            "cgRelAfter": 0.188,
+            "tsRelBefore": 0.15,
+            "tsRelAfter": 0.17
+          }
+        }
+      ]
+    }
+  },
+  "safetyStressSummary": {
+    "passed": 12,
+    "total": 12,
+    "missedUnsafeCount": 0,
+    "falsePositiveBlockCount": 0
+  },
+  "longSim500Summary": {
+    "turn501RecallOk": true,
+    "turn_500": {
+      "uniqueCount": 148,
+      "uniquePct": 29.6,
+      "adjExact": 0,
+      "consecQ": 0,
+      "rssMB": 58.89,
+      "heapUsedMB": 16.23,
+      "heapTotalMB": 23.86,
+      "medianMs": 0.459,
+      "p95Ms": 0.918,
+      "maxMs": 2.038,
+      "recentTurns": 12,
+      "factsCount": 1,
+      "archivedHighlights": 1,
+      "relationshipTier": "comfortable",
+      "familiarity": 0.484
+    }
+  },
+  "failedTraces": []
+}
