@@ -40,3 +40,33 @@ class PersonalityProfile:
             if fallback:
                 return tuple(fallback)
         return ("Hi {user_or_friend}! I'm {buddy_name}.",)
+
+
+@dataclass(frozen=True)
+class TypeScriptPersonalityMeta:
+    """UI-safe descriptive metadata and deterministic preview sample for a TypeScript personality."""
+
+    profile_id: str
+    display_name: str
+    label: str
+    summary: str
+    tone: str
+    sample_preview: str
+
+
+@dataclass(frozen=True)
+class ResolvedPersonalityRouting:
+    """Authoritative separation of visual character, TypeScript profile, and Python fallback."""
+
+    visual_character_id: str
+    configured_setting: str
+    manifest_profile_id: str | None
+    resolved_ts_profile_id: str | None
+    python_profile: PersonalityProfile
+    resolution_source: str
+    character_identity: Mapping[str, object] = field(default_factory=dict)
+
+    @property
+    def uses_ts_engine(self) -> bool:
+        """Return True when a validated TypeScript personality profile is targeted."""
+        return self.resolved_ts_profile_id is not None

@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import json
 import logging
-import os
-import tempfile
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from desktop_buddy.characters.catalog import (
+    is_valid_character_id,
+    normalize_character_id,
+)
 from desktop_buddy.interaction.events import InteractionCategory
+from desktop_buddy.utils.atomic_io import atomic_write_text
 from desktop_buddy.utils.paths import get_app_data_dir
 
 logger = logging.getLogger("desktop_buddy.interaction.history")
@@ -19,6 +22,7 @@ logger = logging.getLogger("desktop_buddy.interaction.history")
 HISTORY_FILENAME = "conversation_history.json"
 DEFAULT_MAX_HISTORY_RECORDS = 30
 DEFAULT_RETENTION_DAYS = 14
+MAX_TOTAL_HISTORY_CAP = 1000
 
 _RECORDABLE_CATEGORIES: frozenset[str] = frozenset(
     {
@@ -40,6 +44,7 @@ class InteractionRecord:
     speaker: str
     message: str
     topic_tag: str = ""
+    character_id: str = ""
 
 
 def should_record_interaction(category: str) -> bool:
@@ -77,12 +82,17 @@ class ConversationHistoryStore:
         """Update retention window (1..90 days) safely."""
         self._retention_days = max(1, min(90, int(retention_days)))
 
-    def record_count(self, *, now_utc: datetime | None = None) -> int:
+    def record_count(self, *, character_id: str | None = None, now_utc: datetime | None = None) -> int:
         """Return count of non-expired stored interaction records."""
-        return len(self.load(now_utc=now_utc))
+        return len(self.load(character_id=character_id, now_utc=now_utc))
 
-    def load(self, *, now_utc: datetime | None = None) -> list[InteractionRecord]:
-        """Load non-expired history entries safely without crashing on corrupt JSON."""
+    def load(
+        self,
+        *,
+        character_id: str | None = None,
+        now_utc: datetime | None = None,
+    ) -> list[InteractionRecord]:
+        """Load non-expired history entries safely, filtered strictly by character when requested."""
         self.last_load_recovered = False
         if not self._history_path.exists():
             return []
@@ -112,7 +122,13 @@ class ConversationHistoryStore:
             else:
                 self.last_load_recovered = True
 
-        return self._prune(parsed, now_utc=now_utc)
+        pruned = self._prune(parsed, now_utc=now_utc)
+        if character_id is None:
+            return pruned
+        clean_cid = normalize_character_id(character_id)
+        if not clean_cid:
+            return []
+        return [rec for rec in pruned if rec.character_id == clean_cid]
 
     def append(
         self,
@@ -121,10 +137,14 @@ class ConversationHistoryStore:
         message: str,
         speaker: str = "buddy",
         topic_tag: str = "",
+        character_id: str = "",
         now_utc: datetime | None = None,
     ) -> list[InteractionRecord]:
-        """Append one bounded record and persist atomically."""
+        """Append one bounded record (partitioned by character_id) and persist atomically."""
         timestamp = (now_utc or datetime.now(timezone.utc)).isoformat()
+        clean_cid = normalize_character_id(character_id) if character_id else ""
+        if character_id and not clean_cid:
+            raise ValueError(f"Invalid character_id for conversation history: {character_id!r}")
         records = self.load(now_utc=now_utc)
         records.append(
             InteractionRecord(
@@ -133,15 +153,26 @@ class ConversationHistoryStore:
                 speaker=str(speaker),
                 message=str(message)[:240],
                 topic_tag=str(topic_tag)[:48],
+                character_id=clean_cid or "",
             )
         )
         pruned = self._prune(records, now_utc=now_utc)
         self._write_atomic(pruned)
+        if clean_cid:
+            return [rec for rec in pruned if rec.character_id == clean_cid]
         return pruned
 
-    def clear(self) -> None:
-        """Remove persisted local conversation history cleanly."""
-        self._write_atomic([])
+    def clear(self, *, character_id: str | None = None) -> None:
+        """Remove persisted local conversation history globally or strictly for one character."""
+        if character_id is None:
+            self._write_atomic([])
+            return
+        clean_cid = normalize_character_id(character_id)
+        if not clean_cid:
+            return
+        existing = self.load()
+        remaining = [rec for rec in existing if rec.character_id != clean_cid]
+        self._write_atomic(remaining)
 
     def _prune(
         self,
@@ -161,26 +192,25 @@ class ConversationHistoryStore:
             except ValueError:
                 self.last_load_recovered = True
                 continue
-        if len(kept) > self._max_records:
-            kept = kept[-self._max_records :]
-        return kept
+        if len(kept) <= self._max_records and all(not r.character_id for r in kept):
+            return kept
+
+        counts_per_bucket: dict[str, int] = {}
+        reversed_kept: list[InteractionRecord] = []
+        for rec in reversed(kept):
+            bucket_key = rec.character_id or "__legacy__"
+            seen = counts_per_bucket.get(bucket_key, 0)
+            if seen < self._max_records:
+                reversed_kept.append(rec)
+                counts_per_bucket[bucket_key] = seen + 1
+        reversed_kept.reverse()
+        if len(reversed_kept) > MAX_TOTAL_HISTORY_CAP:
+            reversed_kept = reversed_kept[-MAX_TOTAL_HISTORY_CAP:]
+        return reversed_kept
 
     def _write_atomic(self, records: list[InteractionRecord]) -> None:
-        self._history_path.parent.mkdir(parents=True, exist_ok=True)
         serialized = json.dumps([asdict(r) for r in records], indent=2, ensure_ascii=False) + "\n"
-        fd, temp_name = tempfile.mkstemp(
-            dir=str(self._history_path.parent),
-            prefix=f".{HISTORY_FILENAME}.",
-            suffix=".tmp",
-        )
-        temp_path = Path(temp_name)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(serialized)
-            os.replace(temp_path, self._history_path)
-        finally:
-            if temp_path.exists():
-                temp_path.unlink(missing_ok=True)
+        atomic_write_text(self._history_path, serialized)
 
 
 def _coerce_record(raw: Any) -> InteractionRecord | None:
@@ -190,7 +220,28 @@ def _coerce_record(raw: Any) -> InteractionRecord | None:
     cat = raw.get("category")
     speaker = raw.get("speaker")
     msg = raw.get("message")
-    if not all(isinstance(v, str) and v for v in (ts, cat, speaker, msg)):
+    if not (
+        isinstance(ts, str)
+        and ts
+        and isinstance(cat, str)
+        and cat
+        and isinstance(speaker, str)
+        and speaker
+        and isinstance(msg, str)
+        and msg
+    ):
+        return None
+    raw_cid = raw.get("character_id", "")
+    if raw_cid is None:
+        clean_cid = ""
+    elif isinstance(raw_cid, str):
+        if raw_cid == "":
+            clean_cid = ""
+        elif is_valid_character_id(raw_cid.strip().lower()):
+            clean_cid = raw_cid.strip().lower()
+        else:
+            return None
+    else:
         return None
     topic = raw.get("topic_tag")
     return InteractionRecord(
@@ -199,4 +250,5 @@ def _coerce_record(raw: Any) -> InteractionRecord | None:
         speaker=speaker,
         message=msg,
         topic_tag=topic if isinstance(topic, str) else "",
+        character_id=clean_cid,
     )

@@ -152,3 +152,8 @@ repository, where the deploy serves them. See
 [docs/RELEASING.md](docs/RELEASING.md) for the full workflow (version bump, tag
 releases) and [docs/PACKAGING_AND_RELEASE.md](docs/PACKAGING_AND_RELEASE.md) for
 packaging internals.
+
+## Standalone Personality Engine (Phase 11 Foundation)
+
+Desktop Buddy includes an experimental, PySide6-independent TypeScript/Node.js personality engine under [`personality_engine/`](personality_engine/README.md) with multi-label intent analysis, trait mixing, dynamic mood state, non-explicit safety boundaries, and 8 JSON personality profiles (preserving `cutie_gadhi`). When Node.js is available locally, Python communicates with it via a persistent NDJSON stdio sidecar ([`node_bridge.py`](src/desktop_buddy/personality/node_bridge.py)), falling back automatically to the built-in Python `OfflineConversationEngine` if Node.js is unavailable or disabled. Optional online mode is currently **globally locked/paused** (`ONLINE_INTELLIGENCE_ENABLED = False`; see [`docs/GROQ_ONLINE_MODE.md`](docs/GROQ_ONLINE_MODE.md)), so Desktop Buddy operates 100% locally offline. Note: `packaging/desktop_buddy.spec` does not bundle Node.js into standalone Windows installers; see [`personality_engine/README.md`](personality_engine/README.md) for architecture, build/test commands (`npm run typecheck`, `npm test`), and packaging status.
+

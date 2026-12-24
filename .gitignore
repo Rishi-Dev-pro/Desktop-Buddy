@@ -60,3 +60,7 @@ Desktop.ini
 
 # Freebuff local workspace metadata
 .freebuff/
+
+# Standalone TypeScript personality engine build/dev deps & backups
+personality_engine/node_modules/
+logs/backups/

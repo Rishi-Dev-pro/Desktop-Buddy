@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -41,6 +41,11 @@ class ConversationReply:
     preferred_animation: str
     intent_tag: str
     visual_feedback: str = ""
+    engine_mood: str = ""
+    engine_source: str = ""
+    relationship_tier: str = ""
+    fallback_reason: str = ""
+    response_metadata: Mapping[str, Any] | None = None
 
 
 def time_of_day_bucket(now_local: datetime | None = None) -> str:

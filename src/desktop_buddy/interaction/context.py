@@ -7,16 +7,29 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from typing import TYPE_CHECKING, Any
 
-from desktop_buddy.core.constants import DEFAULT_BUDDY_DISPLAY_NAME, DEFAULT_INTERACTION_PREFERENCE
+from desktop_buddy.characters.catalog import normalize_character_id
+from desktop_buddy.core.constants import (
+    DEFAULT_BUDDY_DISPLAY_NAME,
+    DEFAULT_CHARACTER_ID,
+    DEFAULT_INTERACTION_PREFERENCE,
+)
 from desktop_buddy.interaction.events import (
     InteractionCategory,
     InteractionEvent,
     normalize_interaction_category,
 )
-from desktop_buddy.interaction.mood import CompanionMood, MoodEngine
-from desktop_buddy.interaction.tracker import BusyModeManager, BusyStatus, UnansweredTracker
+from desktop_buddy.interaction.mood import CompanionMood, MoodEngine, MoodSnapshot
+from desktop_buddy.interaction.tracker import (
+    BusyModeManager,
+    BusyStatus,
+    UnansweredTracker,
+)
 from desktop_buddy.onboarding.profile import normalize_interaction_preference
+
+if TYPE_CHECKING:
+    from desktop_buddy.personality.models import PersonalityProfile
 
 
 @dataclass(frozen=True)
@@ -113,6 +126,7 @@ class InteractionContextManager:
         self._user_name = user_name.strip()
         self._buddy_display_name = buddy_display_name.strip() or DEFAULT_BUDDY_DISPLAY_NAME
         self._preference = normalize_interaction_preference(interaction_preference)
+        self._active_character_id: str = DEFAULT_CHARACTER_ID
 
         self._recent_messages: deque[str] = deque(maxlen=12)
         self._recent_categories: deque[str] = deque(maxlen=12)
@@ -271,6 +285,81 @@ class InteractionContextManager:
         """Record timestamp of an emitted wake-up greeting bubble."""
         self._last_return_greeting_at = self._monotonic()
 
+    @property
+    def active_character_id(self) -> str:
+        """Return currently active validated character_id for session & history partitioning."""
+        return self._active_character_id
+
+    def set_active_character_id(self, character_id: str) -> str:
+        """Update tracked character_id used to partition history & interaction buffers."""
+        clean = normalize_character_id(character_id)
+        if clean:
+            self._active_character_id = clean
+        return self._active_character_id
+
+    def export_character_session_state(self) -> dict[str, Any]:
+        """Export transient Python runtime buffers for the active character cleanly."""
+        return {
+            "recent_messages": list(self._recent_messages),
+            "recent_categories": list(self._recent_categories),
+            "last_category_at": dict(self._last_category_at),
+            "suppressed_until": dict(self._suppressed_until),
+            "unsolicited_timestamps": list(self._unsolicited_timestamps),
+            "last_return_greeting_at": self._last_return_greeting_at,
+            "mood_state": self._mood_engine.export_state(),
+        }
+
+    def restore_character_session_state(
+        self,
+        snapshot: dict[str, Any] | None,
+        *,
+        character_id: str,
+        profile: PersonalityProfile | None = None,
+    ) -> MoodSnapshot:
+        """Restore isolated per-character runtime buffers & mood without cross-character leakage."""
+        clean = self.set_active_character_id(character_id)
+        self._active_bubble_category = None
+        self._active_bubble_expires_at = 0.0
+        self._unanswered_tracker.reset()
+        self._recent_messages.clear()
+        self._recent_categories.clear()
+        self._last_category_at.clear()
+        self._suppressed_until.clear()
+        self._unsolicited_timestamps.clear()
+        self._last_return_greeting_at = None
+
+        if isinstance(snapshot, dict):
+            self._recent_messages.extend(str(m) for m in snapshot.get("recent_messages", ()) if isinstance(m, str))
+            self._recent_categories.extend(str(c) for c in snapshot.get("recent_categories", ()) if isinstance(c, str))
+            raw_last_cat = snapshot.get("last_category_at")
+            if isinstance(raw_last_cat, dict):
+                self._last_category_at.update(
+                    {str(k): float(v) for k, v in raw_last_cat.items() if isinstance(v, (int, float))}
+                )
+            raw_supp = snapshot.get("suppressed_until")
+            if isinstance(raw_supp, dict):
+                self._suppressed_until.update(
+                    {str(k): float(v) for k, v in raw_supp.items() if isinstance(v, (int, float))}
+                )
+            raw_unsol = snapshot.get("unsolicited_timestamps")
+            if isinstance(raw_unsol, list):
+                self._unsolicited_timestamps.extend(float(v) for v in raw_unsol if isinstance(v, (int, float)))
+            last_rg = snapshot.get("last_return_greeting_at")
+            if isinstance(last_rg, (int, float)):
+                self._last_return_greeting_at = float(last_rg)
+            mood_snap_raw = snapshot.get("mood_state")
+            mood_snap = self._mood_engine.restore_state(
+                mood_snap_raw if isinstance(mood_snap_raw, dict) else None,
+                character_id=clean,
+                profile=profile,
+            )
+        else:
+            mood_snap = self._mood_engine.set_character(clean, profile)
+
+        if self.is_busy_mode_active():
+            return self._mood_engine.apply_busy_or_calm_state(reason="busy_mode")
+        return mood_snap
+
     def clear_active_bubble(self) -> None:
         """Clear active speaking indicator without applying dismissal suppression."""
         self._active_bubble_category = None
@@ -382,13 +471,13 @@ class InteractionContextManager:
     def is_in_quiet_hours(self) -> bool:
         try:
             return bool(self._is_quiet_hours())
-        except Exception:
+        except (RuntimeError, TypeError, ValueError, OSError):
             return False
 
     def is_focus_active(self) -> bool:
         try:
             return bool(self._is_focus_active())
-        except Exception:
+        except (RuntimeError, TypeError, ValueError, OSError):
             return False
 
     def is_protected_for_unanswered(self) -> bool:

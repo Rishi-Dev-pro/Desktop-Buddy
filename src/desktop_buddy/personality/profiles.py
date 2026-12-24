@@ -2,14 +2,32 @@
 
 from __future__ import annotations
 
+import json
+import logging
+import re
 from collections.abc import Mapping
+from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 
-from desktop_buddy.core.constants import DEFAULT_BUDDY_DISPLAY_NAME, DEFAULT_CHARACTER_ID
-from desktop_buddy.personality.models import ConversationChoice, PersonalityProfile
+from desktop_buddy.core.constants import (
+    DEFAULT_BUDDY_DISPLAY_NAME,
+    DEFAULT_CHARACTER_ID,
+    DEFAULT_PERSONALITY_PROFILE,
+    PERSONALITY_PROFILE_OPTIONS,
+)
+from desktop_buddy.personality.models import (
+    ConversationChoice,
+    PersonalityProfile,
+    ResolvedPersonalityRouting,
+    TypeScriptPersonalityMeta,
+)
+from desktop_buddy.personality.node_bridge import NODE_ENGINE_PROFILE_IDS
+from desktop_buddy.utils.paths import get_resource_path
 
 if TYPE_CHECKING:
     from desktop_buddy.characters.models import CharacterManifest
+
+logger = logging.getLogger("desktop_buddy.personality.profiles")
 
 MOCHI_CONVERSATION_CHOICES: tuple[ConversationChoice, ...] = (
     ConversationChoice(
@@ -1231,4 +1249,359 @@ def load_personality_profile(
         proactive_frequency_multiplier=float(
             inline.get("proactive_frequency_multiplier", base.proactive_frequency_multiplier)
         ),
+    )
+
+
+_FALLBACK_TS_PERSONALITY_META: dict[str, TypeScriptPersonalityMeta] = {
+    "cutie_gadhi": TypeScriptPersonalityMeta(
+        profile_id="cutie_gadhi",
+        display_name="cutie gadhi",
+        label="Cutie Gadhi — Warm & Gentle",
+        summary="Warm, softly affectionate, a tiny bit shy on compliments, playfully curious, and comforting.",
+        tone="Warm, softly affectionate, playfully curious, gentle charm.",
+        sample_preview="Heyyy! You're here! I was waiting for you!",
+    ),
+    "affectionate": TypeScriptPersonalityMeta(
+        profile_id="affectionate",
+        display_name="Sunny",
+        label="Sunny — Affectionate",
+        summary="Deeply warm, gentle, doting companion focused on encouragement and emotional comfort.",
+        tone="Tender, reassuring, attentive, warmly encouraging.",
+        sample_preview="Warm hello, {user_name}! So genuinely glad to see you.",
+    ),
+    "best_friend": TypeScriptPersonalityMeta(
+        profile_id="best_friend",
+        display_name="Buddy",
+        label="Buddy — Best Friend",
+        summary="Easygoing, loyal best friend who hypes your wins, listens honestly, and keeps chatter natural.",
+        tone="Casual, grounded, supportive, friendly banter.",
+        sample_preview="Hey {user_name}! Good seeing you—what's the vibe today?",
+    ),
+    "playful_teaser": TypeScriptPersonalityMeta(
+        profile_id="playful_teaser",
+        display_name="Spark",
+        label="Spark — Playful Teaser",
+        summary="Cheeky, quick-witted teaser who jokes lightly while staying friendly and supportive underneath.",
+        tone="Witty, teasing, lighthearted banter with genuine warmth.",
+        sample_preview="Look who finally showed up—missed my sparkling commentary, {user_name}?",
+    ),
+    "tsundere": TypeScriptPersonalityMeta(
+        profile_id="tsundere",
+        display_name="Tsun",
+        label="Tsun — Tsundere",
+        summary="Prickly, flustered companion who acts unbothered while clearly caring a lot.",
+        tone="Defensive pride masking genuine warmth, easily flustered by affection.",
+        sample_preview="Hmph, you're finally here, {user_name}. Not like I was watching the clock or anything!",
+    ),
+    "chaotic_gremlin": TypeScriptPersonalityMeta(
+        profile_id="chaotic_gremlin",
+        display_name="Gremlin",
+        label="Gremlin — Chaotic Gremlin",
+        summary="Hyperactive, mischievous tiny snack gremlin bursting with quirky enthusiasm.",
+        tone="Wildly energetic, silly, mischievous, fast-paced yet benevolent.",
+        sample_preview="GREMLIN REPORTING IN!! Hey {user_name}, did you bring snacks or chaotic quests today?!",
+    ),
+    "calm_companion": TypeScriptPersonalityMeta(
+        profile_id="calm_companion",
+        display_name="Lumen",
+        label="Lumen — Calm Companion",
+        summary="Serene, grounded desk companion offering steady focus and peaceful company.",
+        tone="Unhurried, mindful, soothing, clear and low-noise.",
+        sample_preview="Quiet hello, {user_name}. Glad to sit beside you today.",
+    ),
+    "sleepy_companion": TypeScriptPersonalityMeta(
+        profile_id="sleepy_companion",
+        display_name="Doze",
+        label="Doze — Sleepy Companion",
+        summary="Drowsy, blanket-loving cozy companion who yawns softly and nudges you toward rest.",
+        tone="Drowsy, soft-spoken, cozy, gentle and unhurried.",
+        sample_preview="Mmm... cozy hello, {user_name}. Still half wrapped in blanket mode...",
+    ),
+}
+
+
+@lru_cache(maxsize=1)
+def _load_ts_personality_metadata_map() -> dict[str, TypeScriptPersonalityMeta]:
+    """Read TypeScript profile JSON metadata without spawning Node or mutating state."""
+    loaded: dict[str, TypeScriptPersonalityMeta] = dict(_FALLBACK_TS_PERSONALITY_META)
+    personalities_dir = get_resource_path("personality_engine", "personalities")
+    if not personalities_dir.is_dir():
+        return loaded
+
+    for pid, fallback in _FALLBACK_TS_PERSONALITY_META.items():
+        json_path = personalities_dir / f"{pid}.json"
+        if not json_path.is_file():
+            continue
+        try:
+            raw = json.loads(json_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if not isinstance(raw, dict):
+            continue
+        greetings = (raw.get("responses") or {}).get("greeting") if isinstance(raw.get("responses"), dict) else None
+        sample = (
+            str(greetings[0]).strip()
+            if isinstance(greetings, list) and greetings and isinstance(greetings[0], str)
+            else fallback.sample_preview
+        )
+        loaded[pid] = TypeScriptPersonalityMeta(
+            profile_id=pid,
+            display_name=str(raw.get("displayName") or fallback.display_name).strip(),
+            label=fallback.label,
+            summary=str(raw.get("identity") or fallback.summary).strip(),
+            tone=str(raw.get("tone") or fallback.tone).strip(),
+            sample_preview=sample,
+        )
+    return loaded
+
+
+def list_ts_personality_metadata() -> tuple[TypeScriptPersonalityMeta, ...]:
+    """Return all eight built-in TypeScript personality descriptors in canonical order."""
+    mapping = _load_ts_personality_metadata_map()
+    ordered = [pid for pid in PERSONALITY_PROFILE_OPTIONS if pid != "auto" and pid in mapping]
+    return tuple(mapping[pid] for pid in ordered)
+
+
+def get_ts_personality_metadata(profile_id: str | None) -> TypeScriptPersonalityMeta | None:
+    """Return metadata for a validated TypeScript personality ID, or None if invalid/auto."""
+    if not isinstance(profile_id, str):
+        return None
+    normalized = profile_id.strip().lower().replace("-", "_").replace(" ", "_")
+    return _load_ts_personality_metadata_map().get(normalized)
+
+
+def format_personality_preview_sample(
+    profile_id: str | None,
+    *,
+    character_id: str = DEFAULT_CHARACTER_ID,
+    manifest: CharacterManifest | None = None,
+    user_name: str = "",
+) -> str:
+    """Return a deterministic, side-effect-free sample reply preview for UI display."""
+    routing = resolve_personality_routing(
+        character_id,
+        configured_personality_profile=profile_id,
+        manifest=manifest,
+    )
+    clean_user = str(user_name or "").strip() or "friend"
+    if routing.resolved_ts_profile_id is not None:
+        meta = get_ts_personality_metadata(routing.resolved_ts_profile_id)
+        if meta is not None:
+            return meta.sample_preview.replace("{user_name}", clean_user)
+    py_prof = routing.python_profile
+    greeting_lines = py_prof.responses_by_category.get("greeting") or ("Hi {user_or_friend}!",)
+    return (
+        greeting_lines[0]
+        .replace("{user_or_friend}", clean_user)
+        .replace("{user_name}", clean_user)
+        .replace("{buddy_name}", py_prof.default_display_name)
+    )
+
+
+def normalize_personality_profile_setting(raw: Any) -> str:
+    """Normalize persisted ``personality_profile`` setting to a validated option or ``auto``."""
+    if not isinstance(raw, str):
+        return DEFAULT_PERSONALITY_PROFILE
+    cleaned = raw.strip().lower().replace("-", "_").replace(" ", "_")
+    return cleaned if cleaned in PERSONALITY_PROFILE_OPTIONS else DEFAULT_PERSONALITY_PROFILE
+
+
+_IDENTITY_SANITIZE_RE = re.compile(r"[\r\n\t\x00-\x1f\x7f*`]")
+
+
+def _clean_identity_str(raw: Any, *, max_len: int) -> str:
+    if not isinstance(raw, str):
+        return ""
+    cleaned = _IDENTITY_SANITIZE_RE.sub(" ", raw).strip()
+    return " ".join(cleaned.split())[:max_len]
+
+
+def build_trusted_character_identity(
+    character_id: str,
+    *,
+    display_name: str | None = None,
+    manifest: CharacterManifest | None = None,
+    fallback_display_name: str = DEFAULT_BUDDY_DISPLAY_NAME,
+) -> dict[str, Any]:
+    """Build sanitized character identity context strictly from verified manifest metadata."""
+    cleaned_id = _clean_identity_str(
+        manifest.character_id if manifest is not None else character_id,
+        max_len=48,
+    ) or DEFAULT_CHARACTER_ID
+    resolved_manifest = manifest
+    if resolved_manifest is None:
+        from desktop_buddy.characters.registry import (
+            BUILTIN_ORDER,
+            load_character_by_id,
+        )
+
+        if cleaned_id in BUILTIN_ORDER:
+            resolved_manifest = load_character_by_id(cleaned_id, is_builtin=True)
+
+    from desktop_buddy.characters.catalog import get_expansion_character_spec
+
+    exp_spec = get_expansion_character_spec(cleaned_id)
+    resolved_display = (
+        _clean_identity_str(display_name, max_len=48)
+        or _clean_identity_str(resolved_manifest.display_name if resolved_manifest is not None else "", max_len=48)
+        or _clean_identity_str(exp_spec.display_name if exp_spec is not None else "", max_len=48)
+        or fallback_display_name
+    )
+    description = _clean_identity_str(
+        resolved_manifest.description if resolved_manifest is not None else (exp_spec.description if exp_spec else ""),
+        max_len=180,
+    )
+    tagline = _clean_identity_str(
+        resolved_manifest.tagline if resolved_manifest is not None else (exp_spec.tagline if exp_spec else ""),
+        max_len=140,
+    )
+    art_style = _clean_identity_str(
+        resolved_manifest.art_style if resolved_manifest is not None else (exp_spec.art_style if exp_spec else ""),
+        max_len=48,
+    )
+    return {
+        "characterId": cleaned_id,
+        "displayName": resolved_display,
+        "description": description,
+        "tagline": tagline,
+        "artStyle": art_style,
+        "isBuiltin": (
+            bool(resolved_manifest.is_builtin)
+            if resolved_manifest is not None
+            else bool(exp_spec is not None)
+        ),
+        **(
+            {"behaviourMetadata": dict(resolved_manifest.behaviour_meta)}
+            if resolved_manifest is not None and isinstance(resolved_manifest.behaviour_meta, Mapping)
+            else {}
+        ),
+    }
+
+
+def resolve_personality_routing(
+    character_id: str,
+    *,
+    configured_personality_profile: str | None = DEFAULT_PERSONALITY_PROFILE,
+    display_name: str | None = None,
+    manifest: CharacterManifest | None = None,
+    python_profile_override: PersonalityProfile | None = None,
+) -> ResolvedPersonalityRouting:
+    """Centralized, testable priority resolution separating Visual Character, Personality, and Engine.
+
+    Priority order:
+    1. Explicit valid user setting ``personality_profile`` (not ``auto``).
+    2. Compatible custom manifest ``personality_profile_id`` / ``personality_profile`` when ``auto``.
+    3. Built-in character-to-profile mapping (``cutie_gadhi`` -> TS; ``default_buddy``/``byte``/``bubbles``/``boo`` -> Python).
+    4. Safe Python generic fallback when neither resolves to Node TypeScript.
+    """
+    cleaned_char = str(character_id or "").strip() or DEFAULT_CHARACTER_ID
+    configured = normalize_personality_profile_setting(configured_personality_profile)
+    py_profile = python_profile_override or load_personality_profile(
+        cleaned_char,
+        display_name=display_name,
+        manifest=manifest,
+    )
+    char_identity = build_trusted_character_identity(
+        cleaned_char,
+        display_name=display_name,
+        manifest=manifest,
+        fallback_display_name=py_profile.default_display_name,
+    )
+
+    manifest_raw = (
+        str(manifest.personality_profile_id).strip().lower().replace("-", "_").replace(" ", "_")
+        if manifest is not None and isinstance(manifest.personality_profile_id, str) and manifest.personality_profile_id.strip()
+        else None
+    )
+    manifest_ts_id = manifest_raw if manifest_raw in NODE_ENGINE_PROFILE_IDS else None
+    if manifest_raw is not None and manifest_ts_id is None and manifest_raw not in _PERSONALITY_REGISTRY:
+        logger.warning(
+            "Character '%s' requested unknown personality_profile '%s'; falling back safely.",
+            cleaned_char,
+            manifest_raw,
+        )
+
+    # 1. Explicit user setting always wins without modifying visual character_id.
+    if configured != DEFAULT_PERSONALITY_PROFILE and configured in NODE_ENGINE_PROFILE_IDS:
+        return ResolvedPersonalityRouting(
+            visual_character_id=cleaned_char,
+            configured_setting=configured,
+            manifest_profile_id=manifest_ts_id,
+            resolved_ts_profile_id=configured,
+            python_profile=py_profile,
+            resolution_source="explicit_setting",
+            character_identity=char_identity,
+        )
+
+    # 2. Custom manifest preference (or custom pack matching a TS profile ID directly) when setting is auto.
+    if manifest is not None and not manifest.is_builtin:
+        if manifest_ts_id is not None:
+            return ResolvedPersonalityRouting(
+                visual_character_id=cleaned_char,
+                configured_setting=configured,
+                manifest_profile_id=manifest_ts_id,
+                resolved_ts_profile_id=manifest_ts_id,
+                python_profile=py_profile,
+                resolution_source="custom_manifest",
+                character_identity=char_identity,
+            )
+        if cleaned_char.lower() in NODE_ENGINE_PROFILE_IDS:
+            return ResolvedPersonalityRouting(
+                visual_character_id=cleaned_char,
+                configured_setting=configured,
+                manifest_profile_id=manifest_ts_id,
+                resolved_ts_profile_id=cleaned_char.lower(),
+                python_profile=py_profile,
+                resolution_source="custom_manifest",
+                character_identity=char_identity,
+            )
+
+    # 3. Existing built-in default mapping & 13-character expansion base archetypes.
+    from desktop_buddy.characters.catalog import get_expansion_character_spec
+
+    exp_spec = get_expansion_character_spec(cleaned_char)
+    if exp_spec is not None:
+        resolved_exp_ts = manifest_ts_id or exp_spec.base_ts_profile_id
+        return ResolvedPersonalityRouting(
+            visual_character_id=cleaned_char,
+            configured_setting=configured,
+            manifest_profile_id=manifest_ts_id,
+            resolved_ts_profile_id=resolved_exp_ts if resolved_exp_ts in NODE_ENGINE_PROFILE_IDS else exp_spec.base_ts_profile_id,
+            python_profile=py_profile,
+            resolution_source="expansion_auto",
+            character_identity=char_identity,
+        )
+    if manifest is not None and manifest.is_builtin and manifest.schema_version >= 2 and manifest_ts_id is not None:
+        return ResolvedPersonalityRouting(
+            visual_character_id=cleaned_char,
+            configured_setting=configured,
+            manifest_profile_id=manifest_ts_id,
+            resolved_ts_profile_id=manifest_ts_id,
+            python_profile=py_profile,
+            resolution_source="builtin_manifest_auto",
+            character_identity=char_identity,
+        )
+
+    if cleaned_char.lower() == "cutie_gadhi" or (
+        manifest is None and cleaned_char.lower() in NODE_ENGINE_PROFILE_IDS
+    ):
+        return ResolvedPersonalityRouting(
+            visual_character_id=cleaned_char,
+            configured_setting=configured,
+            manifest_profile_id=manifest_ts_id,
+            resolved_ts_profile_id=cleaned_char.lower(),
+            python_profile=py_profile,
+            resolution_source="builtin_auto",
+            character_identity=char_identity,
+        )
+
+    # 4. Safe Python fallback for built-in non-TS defaults and generic custom packs.
+    return ResolvedPersonalityRouting(
+        visual_character_id=cleaned_char,
+        configured_setting=configured,
+        manifest_profile_id=manifest_ts_id,
+        resolved_ts_profile_id=None,
+        python_profile=py_profile,
+        resolution_source="python_auto_default",
+        character_identity=char_identity,
     )
