@@ -1,0 +1,1352 @@
+{
+  "schema_version": 2,
+  "character_id": "lumi",
+  "display_name": "Lumi",
+  "description": "Peaceful, gentle winter angel companion radiating quiet comfort and calm.",
+  "tagline": "Peaceful winter angel bringing serene focus and gentle rest cues.",
+  "author": "Desktop Buddy (Redesigned Chibi 2.5D Rig)",
+  "art_style": "nendoroid_anime_chibi_2_5d",
+  "asset_version": "2.0.0",
+  "canvas_width": 256,
+  "canvas_height": 256,
+  "default_scale": 1.0,
+  "default_animation": "idle",
+  "preview": "preview.png",
+  "character_category": "christmas",
+  "identity": {
+    "universe": "desktop_buddy_christmas",
+    "species_or_form": "winter_angel",
+    "visual_traits": [
+      "golden_halo",
+      "ivory_angel_wings",
+      "frost_silver_hair",
+      "holly_wreath"
+    ]
+  },
+  "personality": {
+    "base_profile_id": "calm_companion",
+    "fallback_python_profile_id": "boo"
+  },
+  "rig": {
+    "render_mode": "layered_2_5d",
+    "logical_width": 512,
+    "logical_height": 512,
+    "anchor_ground": [
+      256.0,
+      488.0
+    ],
+    "parts": {
+      "ground_shadow": {
+        "image": "parts/shadow.png",
+        "z": 2,
+        "parent": "ground",
+        "pivot": [
+          256.0,
+          488.0
+        ],
+        "sprite_pivot": [
+          63.0,
+          17.0
+        ],
+        "slot": "shadow"
+      },
+      "back_accessory": {
+        "image": "parts/back_accessory.png",
+        "z": 14,
+        "parent": "body",
+        "pivot": [
+          256.0,
+          305.0
+        ],
+        "sprite_pivot": [
+          158.0,
+          72.0
+        ],
+        "slot": "wings",
+        "swing_lag": 0.18
+      },
+      "body": {
+        "image": "parts/body.png",
+        "z": 30,
+        "parent": "root",
+        "pivot": [
+          256.0,
+          385.0
+        ],
+        "sprite_pivot": [
+          118.0,
+          145.0
+        ],
+        "slot": "body"
+      },
+      "arm_rest_left": {
+        "image": "parts/arm_rest_left.png",
+        "z": 31,
+        "parent": "body",
+        "pivot": [
+          208.0,
+          280.0
+        ],
+        "sprite_pivot": [
+          45.0,
+          7.0
+        ],
+        "slot": "arm_left"
+      },
+      "arm_rest_right": {
+        "image": "parts/arm_rest_right.png",
+        "z": 31,
+        "parent": "body",
+        "pivot": [
+          304.0,
+          280.0
+        ],
+        "sprite_pivot": [
+          -3.0,
+          7.0
+        ],
+        "slot": "arm_right"
+      },
+      "head": {
+        "image": "parts/head.png",
+        "z": 50,
+        "parent": "body",
+        "pivot": [
+          256.0,
+          256.0
+        ],
+        "sprite_pivot": [
+          157.0,
+          197.0
+        ],
+        "slot": "head"
+      },
+      "halo": {
+        "image": "parts/halo.png",
+        "z": 86,
+        "parent": "head",
+        "pivot": [
+          256.0,
+          74.0
+        ],
+        "sprite_pivot": [
+          58.0,
+          15.0
+        ],
+        "slot": "halo"
+      },
+      "face_expr": {
+        "image": "parts/face_neutral.png",
+        "variants": {
+          "neutral": "parts/face_neutral.png",
+          "happy": "parts/face_happy.png",
+          "sad": "parts/face_sad.png",
+          "shy": "parts/face_shy.png",
+          "surprised": "parts/face_surprised.png",
+          "sleepy": "parts/face_sleepy.png",
+          "blink": "parts/face_blink.png",
+          "laughing": "parts/face_laughing.png",
+          "curious": "parts/face_curious.png",
+          "petting": "parts/face_petting.png",
+          "playful": "parts/face_playful.png",
+          "typing": "parts/face_typing.png"
+        },
+        "default_variant": "neutral",
+        "z": 58,
+        "parent": "head",
+        "pivot": [
+          256.0,
+          256.0
+        ],
+        "sprite_pivot": [
+          62.0,
+          104.0
+        ],
+        "slot": "eyes"
+      },
+      "keyboard": {
+        "image": "parts/keyboard.png",
+        "z": 60,
+        "parent": "root",
+        "pivot": [
+          256.0,
+          374.0
+        ],
+        "sprite_pivot": [
+          93.0,
+          28.0
+        ],
+        "slot": "prop_keyboard",
+        "visible": false
+      },
+      "typing_hand_left": {
+        "image": "parts/typing_hand_left.png",
+        "z": 66,
+        "parent": "typing_arm_left",
+        "pivot": [
+          216.0,
+          344.0
+        ],
+        "sprite_pivot": [
+          9.0,
+          9.0
+        ],
+        "slot": "typing_hand_left",
+        "visible": false
+      },
+      "typing_hand_right": {
+        "image": "parts/typing_hand_right.png",
+        "z": 66,
+        "parent": "typing_arm_right",
+        "pivot": [
+          296.0,
+          344.0
+        ],
+        "sprite_pivot": [
+          27.0,
+          9.0
+        ],
+        "slot": "typing_hand_right",
+        "visible": false
+      },
+      "typing_arm_left": {
+        "image": "parts/typing_arm_left.png",
+        "z": 63,
+        "parent": "body",
+        "pivot": [
+          208.0,
+          280.0
+        ],
+        "sprite_pivot": [
+          30.0,
+          11.0
+        ],
+        "slot": "typing_arm_left",
+        "visible": false
+      },
+      "typing_arm_right": {
+        "image": "parts/typing_arm_right.png",
+        "z": 63,
+        "parent": "body",
+        "pivot": [
+          304.0,
+          280.0
+        ],
+        "sprite_pivot": [
+          18.0,
+          11.0
+        ],
+        "slot": "typing_arm_right",
+        "visible": false
+      },
+      "typing_hand_left_press": {
+        "image": "parts/typing_hand_left_press.png",
+        "z": 67,
+        "parent": "typing_arm_left",
+        "pivot": [
+          216.0,
+          344.0
+        ],
+        "sprite_pivot": [
+          9.0,
+          8.0
+        ],
+        "slot": "typing_hand_left_press",
+        "visible": false
+      },
+      "typing_hand_left_reach": {
+        "image": "parts/typing_hand_left_reach.png",
+        "z": 67,
+        "parent": "typing_arm_left",
+        "pivot": [
+          216.0,
+          344.0
+        ],
+        "sprite_pivot": [
+          23.0,
+          8.0
+        ],
+        "slot": "typing_hand_left_reach",
+        "visible": false
+      },
+      "typing_hand_right_press": {
+        "image": "parts/typing_hand_right_press.png",
+        "z": 67,
+        "parent": "typing_arm_right",
+        "pivot": [
+          296.0,
+          344.0
+        ],
+        "sprite_pivot": [
+          31.0,
+          8.0
+        ],
+        "slot": "typing_hand_right_press",
+        "visible": false
+      },
+      "typing_hand_right_reach": {
+        "image": "parts/typing_hand_right_reach.png",
+        "z": 67,
+        "parent": "typing_arm_right",
+        "pivot": [
+          296.0,
+          344.0
+        ],
+        "sprite_pivot": [
+          41.0,
+          8.0
+        ],
+        "slot": "typing_hand_right_reach",
+        "visible": false
+      }
+    }
+  },
+  "seasonal_appearance": {
+    "christmas": {
+      "display_label": "Christmas Holiday Accessory",
+      "particle_preset": "snowflakes",
+      "attachments": {
+        "christmas_hat": {
+          "image": "parts/christmas_hat.png",
+          "parent": "head",
+          "z": 85,
+          "pivot": [
+            256.0,
+            256.0
+          ],
+          "sprite_pivot": [
+            94.0,
+            197.0
+          ],
+          "swing_lag": 0.0
+        }
+      }
+    }
+  },
+  "animation_profile": {
+    "preset": "composed_grace",
+    "blink_interval_ms": [
+      3200,
+      5600
+    ],
+    "blink_duration_ms": 180,
+    "breath_period_ms": 2900,
+    "idle_amplitude": 0.88,
+    "bounce_scale": 0.55,
+    "motion_smoothing_ms": 175,
+    "idle_continuous": false,
+    "idle_pulse_interval_ms": 5000,
+    "clips": {
+      "idle": {
+        "duration_ms": 2900,
+        "loop": true,
+        "priority": 0,
+        "interruptible": true,
+        "next_state": null,
+        "easing": "ease_in_out",
+        "expression": "calm",
+        "continuous": false,
+        "tracks": {
+          "body.ty": [
+            0.0,
+            -2.464,
+            0.0,
+            -1.584,
+            0.0
+          ],
+          "body.sy": [
+            1.0,
+            1.0246,
+            1.0,
+            1.0158,
+            1.0
+          ],
+          "body.sx": [
+            1.0,
+            0.9877,
+            1.0,
+            0.9921,
+            1.0
+          ],
+          "head.rot": [
+            0.0,
+            2.21,
+            0.0,
+            -1.878,
+            0.0
+          ],
+          "head.ty": [
+            0.0,
+            -1.144,
+            0.0,
+            -0.704,
+            0.0
+          ],
+          "ground_shadow.sx": [
+            1.0,
+            0.9806,
+            1.0,
+            0.9877,
+            1.0
+          ],
+          "arm_rest_left.rot": [
+            0.0,
+            2.85,
+            0.0,
+            -1.853,
+            0.0
+          ],
+          "arm_rest_right.rot": [
+            0.0,
+            -2.85,
+            0.0,
+            1.853,
+            0.0
+          ],
+          "root.ty": [
+            0.0,
+            -3.2,
+            0.0,
+            -2.0,
+            0.0
+          ],
+          "halo.ty": [
+            0.0,
+            -4.0,
+            -1.0,
+            -3.0,
+            0.0
+          ],
+          "back_accessory.sx": [
+            1.0,
+            1.032,
+            1.0,
+            1.022,
+            1.0
+          ]
+        }
+      },
+      "typing": {
+        "duration_ms": 2360,
+        "loop": true,
+        "priority": 10,
+        "interruptible": true,
+        "next_state": null,
+        "easing": "ease_in_out",
+        "expression": "typing",
+        "continuous": true,
+        "tracks": {
+          "body.sy": [
+            0.992,
+            0.984,
+            0.982,
+            0.988,
+            0.982,
+            0.98,
+            0.984,
+            0.99,
+            0.992
+          ],
+          "body.sx": [
+            1.006,
+            1.012,
+            1.014,
+            1.008,
+            1.014,
+            1.016,
+            1.012,
+            1.008,
+            1.006
+          ],
+          "body.ty": [
+            0.8,
+            1.6,
+            1.8399999999999999,
+            1.2000000000000002,
+            1.8399999999999999,
+            2.0,
+            1.6,
+            1.04,
+            0.8
+          ],
+          "body.rot": [
+            0.0,
+            -1.3,
+            -1.6,
+            1.3,
+            1.6,
+            -1.0,
+            1.2,
+            0.0,
+            0.0
+          ],
+          "head.ty": [
+            0.8999999999999999,
+            1.5,
+            1.7249999999999999,
+            1.275,
+            1.7249999999999999,
+            1.7999999999999998,
+            1.6500000000000001,
+            1.125,
+            0.8999999999999999
+          ],
+          "head.rot": [
+            0.0,
+            -2.0,
+            -2.3,
+            2.0,
+            2.3,
+            -1.4,
+            1.4,
+            0.0,
+            0.0
+          ],
+          "arm_rest_left.opacity": [
+            0.0
+          ],
+          "arm_rest_right.opacity": [
+            0.0
+          ],
+          "keyboard.opacity": [
+            1.0
+          ],
+          "keyboard.ty": [
+            0.0,
+            0.8,
+            1.1,
+            0.7,
+            1.1,
+            1.4,
+            1.3,
+            0.3,
+            0.0
+          ],
+          "keyboard.rot": [
+            0.0,
+            -1.2,
+            -1.4,
+            1.2,
+            1.4,
+            -0.8,
+            0.8,
+            0.0,
+            0.0
+          ],
+          "typing_arm_left.opacity": [
+            1.0
+          ],
+          "typing_arm_left.rot": [
+            0.0,
+            -7.5,
+            -8.625,
+            3.375,
+            2.625,
+            8.25,
+            -8.25,
+            0.0,
+            0.0
+          ],
+          "typing_arm_left.ty": [
+            -1.5,
+            2.5,
+            3.2,
+            -2.5,
+            -2.0,
+            1.8,
+            3.0,
+            -0.5,
+            -1.5
+          ],
+          "typing_arm_right.opacity": [
+            1.0
+          ],
+          "typing_arm_right.rot": [
+            0.0,
+            -3.375,
+            -2.625,
+            7.5,
+            8.625,
+            7.125,
+            -6.375,
+            0.0,
+            0.0
+          ],
+          "typing_arm_right.ty": [
+            -1.5,
+            -2.5,
+            -2.0,
+            2.5,
+            3.2,
+            2.2,
+            2.8,
+            -0.5,
+            -1.5
+          ],
+          "typing_hand_left.opacity": [
+            1.0,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "typing_hand_left_press.opacity": [
+            0.0,
+            1.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          "typing_hand_left_reach.opacity": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "typing_hand_left.ty": [
+            -2.5,
+            -3.5,
+            -3.5,
+            -2.5,
+            -2.0,
+            -2.5,
+            -2.5,
+            -2.2,
+            -2.5
+          ],
+          "typing_hand_left_press.ty": [
+            0.0,
+            5.289999999999999,
+            6.4399999999999995,
+            0.0,
+            0.0,
+            0.0,
+            6.21,
+            0.0,
+            0.0
+          ],
+          "typing_hand_left_reach.ty": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            4.14,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "typing_hand_right.opacity": [
+            1.0,
+            1.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "typing_hand_right_press.opacity": [
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "typing_hand_right_reach.opacity": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          "typing_hand_right.ty": [
+            -2.5,
+            -2.5,
+            -2.0,
+            -3.5,
+            -3.5,
+            -2.5,
+            -2.5,
+            -2.2,
+            -2.5
+          ],
+          "typing_hand_right_press.ty": [
+            0.0,
+            0.0,
+            0.0,
+            5.289999999999999,
+            6.4399999999999995,
+            5.75,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "typing_hand_right_reach.ty": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            4.83,
+            0.0,
+            0.0
+          ],
+          "halo.ty": [
+            0.0,
+            -2.2,
+            -2.6,
+            -1.8,
+            -2.4,
+            -2.8,
+            -2.0,
+            -1.0,
+            0.0
+          ],
+          "back_accessory.sx": [
+            1.0,
+            1.02,
+            1.015,
+            1.02,
+            1.015,
+            1.025,
+            1.015,
+            1.01,
+            1.0
+          ]
+        }
+      },
+      "thinking": {
+        "duration_ms": 1880,
+        "loop": true,
+        "priority": 12,
+        "interruptible": true,
+        "next_state": null,
+        "easing": "ease_in_out",
+        "expression": "thinking",
+        "continuous": true,
+        "tracks": {
+          "body.rot": [
+            0.0,
+            1.4,
+            1.4,
+            0.0
+          ],
+          "head.rot": [
+            0.0,
+            5.2,
+            5.0,
+            0.0
+          ],
+          "head.ty": [
+            0.0,
+            -0.9,
+            -0.8,
+            0.0
+          ],
+          "halo.ty": [
+            0.0,
+            -2.8,
+            -2.4,
+            0.0
+          ]
+        }
+      },
+      "laughing": {
+        "duration_ms": 1420,
+        "loop": false,
+        "priority": 22,
+        "interruptible": true,
+        "next_state": "idle",
+        "easing": "ease_in_out",
+        "expression": "laughing",
+        "continuous": true,
+        "tracks": {
+          "root.ty": [
+            0.0,
+            -4.2,
+            -1.0,
+            -3.5,
+            0.0
+          ],
+          "body.rot": [
+            0.0,
+            -1.6,
+            1.6,
+            -1.2,
+            0.0
+          ],
+          "head.rot": [
+            0.0,
+            -3.8,
+            3.4,
+            -2.6,
+            0.0
+          ],
+          "halo.ty": [
+            0.0,
+            -3.2,
+            -1.0,
+            -2.8,
+            0.0
+          ],
+          "back_accessory.sx": [
+            1.0,
+            1.035,
+            0.98,
+            1.03,
+            1.0
+          ]
+        }
+      },
+      "petting": {
+        "duration_ms": 1560,
+        "loop": false,
+        "priority": 24,
+        "interruptible": true,
+        "next_state": "idle",
+        "easing": "ease_in_out",
+        "expression": "petting",
+        "continuous": true,
+        "tracks": {
+          "root.ty": [
+            0.0,
+            -1.8,
+            0.0
+          ],
+          "body.rot": [
+            0.0,
+            1.6,
+            1.4,
+            0.0
+          ],
+          "head.rot": [
+            0.0,
+            4.8,
+            4.0,
+            0.0
+          ],
+          "head.ty": [
+            0.0,
+            1.6,
+            1.2,
+            0.0
+          ],
+          "halo.ty": [
+            0.0,
+            -2.4,
+            -1.8,
+            0.0
+          ]
+        }
+      },
+      "hugging": {
+        "duration_ms": 1800,
+        "loop": false,
+        "priority": 30,
+        "interruptible": false,
+        "next_state": "idle",
+        "easing": "ease_in_out",
+        "expression": "happy",
+        "continuous": true,
+        "tracks": {
+          "root.ty": [
+            0.0,
+            -2.8,
+            -2.2,
+            0.0
+          ],
+          "root.sx": [
+            1.0,
+            1.024,
+            1.02,
+            1.0
+          ],
+          "root.sy": [
+            1.0,
+            0.986,
+            0.988,
+            1.0
+          ],
+          "body.rot": [
+            0.0,
+            2.2,
+            1.8,
+            0.0
+          ],
+          "head.rot": [
+            0.0,
+            4.5,
+            4.0,
+            0.0
+          ],
+          "halo.ty": [
+            0.0,
+            -2.5,
+            -2.0,
+            0.0
+          ]
+        }
+      },
+      "playing": {
+        "duration_ms": 1440,
+        "loop": false,
+        "priority": 24,
+        "interruptible": true,
+        "next_state": "idle",
+        "easing": "ease_in_out",
+        "expression": "playful",
+        "continuous": true,
+        "tracks": {
+          "root.ty": [
+            0.0,
+            -4.8,
+            -0.8,
+            -4.0,
+            0.0
+          ],
+          "body.rot": [
+            0.0,
+            -2.2,
+            2.2,
+            -1.5,
+            0.0
+          ],
+          "head.rot": [
+            0.0,
+            -5.2,
+            4.8,
+            -3.5,
+            0.0
+          ],
+          "back_accessory.sx": [
+            1.0,
+            1.04,
+            0.98,
+            1.035,
+            1.0
+          ],
+          "halo.ty": [
+            0.0,
+            -3.0,
+            0.0,
+            -2.5,
+            0.0
+          ]
+        }
+      },
+      "waving": {
+        "duration_ms": 1440,
+        "loop": false,
+        "priority": 22,
+        "interruptible": true,
+        "next_state": "idle",
+        "easing": "ease_in_out",
+        "expression": "happy",
+        "continuous": true,
+        "tracks": {
+          "root.ty": [
+            0.0,
+            -3.0,
+            -2.0,
+            0.0
+          ],
+          "body.rot": [
+            0.0,
+            -2.6,
+            1.4,
+            -2.0,
+            0.0
+          ],
+          "head.rot": [
+            0.0,
+            -4.8,
+            2.6,
+            -3.6,
+            0.0
+          ],
+          "halo.ty": [
+            0.0,
+            -2.4,
+            -1.5,
+            0.0
+          ]
+        }
+      },
+      "listening": {
+        "duration_ms": 1700,
+        "loop": true,
+        "priority": 14,
+        "interruptible": true,
+        "next_state": null,
+        "easing": "ease_in_out",
+        "expression": "listening",
+        "continuous": true,
+        "tracks": {
+          "body.ty": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "head.rot": [
+            0.0,
+            3.4,
+            2.8,
+            0.0
+          ],
+          "head.ty": [
+            0.0,
+            1.4,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "halo.ty": [
+            0.0,
+            -2.0,
+            0.0
+          ]
+        }
+      },
+      "sleeping": {
+        "duration_ms": 2950,
+        "loop": true,
+        "priority": 8,
+        "interruptible": true,
+        "next_state": null,
+        "easing": "ease_in_out",
+        "expression": "sleepy",
+        "continuous": false,
+        "tracks": {
+          "body.ty": [
+            0.0,
+            1.8,
+            1.8
+          ],
+          "body.sy": [
+            1.0,
+            0.988,
+            0.988
+          ],
+          "head.ty": [
+            0.0,
+            2.2,
+            2.2
+          ],
+          "head.rot": [
+            0.0,
+            4.2,
+            4.2
+          ],
+          "halo.ty": [
+            0.0,
+            1.2,
+            1.2
+          ]
+        }
+      },
+      "happy": {
+        "duration_ms": 1350,
+        "loop": false,
+        "priority": 20,
+        "interruptible": true,
+        "next_state": "idle",
+        "easing": "ease_in_out",
+        "expression": "happy",
+        "continuous": true,
+        "tracks": {
+          "root.ty": [
+            0.0,
+            -4.2,
+            0.0,
+            -2.8,
+            0.0
+          ],
+          "body.rot": [
+            0.0,
+            -1.8,
+            1.6,
+            0.0
+          ],
+          "head.rot": [
+            0.0,
+            -3.8,
+            3.4,
+            0.0
+          ],
+          "halo.ty": [
+            0.0,
+            -2.8,
+            0.0
+          ]
+        }
+      },
+      "sad": {
+        "duration_ms": 1860,
+        "loop": false,
+        "priority": 22,
+        "interruptible": true,
+        "next_state": "idle",
+        "easing": "ease_in_out",
+        "expression": "sad",
+        "continuous": true,
+        "tracks": {
+          "body.ty": [
+            0.0,
+            2.0,
+            1.8,
+            0.0
+          ],
+          "head.ty": [
+            0.0,
+            2.2,
+            2.0,
+            0.0
+          ],
+          "head.rot": [
+            0.0,
+            4.2,
+            3.8,
+            0.0
+          ],
+          "back_accessory.sy": [
+            1.0,
+            0.96,
+            0.96,
+            1.0
+          ]
+        }
+      },
+      "surprised": {
+        "duration_ms": 1120,
+        "loop": false,
+        "priority": 24,
+        "interruptible": true,
+        "next_state": "idle",
+        "easing": "ease_out_back",
+        "expression": "surprised",
+        "continuous": true,
+        "tracks": {
+          "root.ty": [
+            0.0,
+            -4.5,
+            0.0
+          ],
+          "root.sy": [
+            1.0,
+            1.024,
+            1.0
+          ],
+          "head.rot": [
+            0.0,
+            -2.4,
+            1.5,
+            0.0
+          ],
+          "halo.ty": [
+            0.0,
+            -4.2,
+            0.0
+          ]
+        }
+      },
+      "shy": {
+        "duration_ms": 1680,
+        "loop": false,
+        "priority": 22,
+        "interruptible": true,
+        "next_state": "idle",
+        "easing": "ease_in_out",
+        "expression": "shy",
+        "continuous": true,
+        "tracks": {
+          "root.sx": [
+            1.0,
+            0.988,
+            0.99,
+            1.0
+          ],
+          "body.rot": [
+            0.0,
+            -1.6,
+            -1.4,
+            0.0
+          ],
+          "head.rot": [
+            0.0,
+            -5.6,
+            -5.0,
+            0.0
+          ]
+        }
+      }
+    }
+  },
+  "supported_states": [
+    "idle",
+    "typing",
+    "thinking",
+    "laughing",
+    "petting",
+    "hugging",
+    "playing",
+    "waving",
+    "listening",
+    "sleeping",
+    "happy",
+    "sad",
+    "surprised",
+    "shy"
+  ],
+  "animations": {
+    "idle": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": true,
+      "priority": 0,
+      "next_state": null
+    },
+    "typing": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": true,
+      "priority": 10,
+      "next_state": null
+    },
+    "thinking": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": true,
+      "priority": 12,
+      "next_state": null
+    },
+    "laughing": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": false,
+      "priority": 22,
+      "next_state": "idle"
+    },
+    "petting": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": false,
+      "priority": 24,
+      "next_state": "idle"
+    },
+    "hugging": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": false,
+      "priority": 30,
+      "next_state": "idle"
+    },
+    "playing": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": false,
+      "priority": 24,
+      "next_state": "idle"
+    },
+    "waving": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": false,
+      "priority": 22,
+      "next_state": "idle"
+    },
+    "listening": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": true,
+      "priority": 14,
+      "next_state": null
+    },
+    "sleeping": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": true,
+      "priority": 8,
+      "next_state": null
+    },
+    "happy": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": false,
+      "priority": 20,
+      "next_state": "idle"
+    },
+    "sad": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": false,
+      "priority": 22,
+      "next_state": "idle"
+    },
+    "surprised": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": false,
+      "priority": 24,
+      "next_state": "idle"
+    },
+    "shy": {
+      "frames": [
+        "preview.png"
+      ],
+      "frame_duration_ms": 200,
+      "loop": false,
+      "priority": 22,
+      "next_state": "idle"
+    }
+  }
+}
