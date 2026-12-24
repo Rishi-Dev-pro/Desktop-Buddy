@@ -35,6 +35,31 @@ BUDDY_NAME_MAX_LENGTH: int = 32
 DEFAULT_BUDDY_DISPLAY_NAME: str = "Mochi"
 INTERACTION_PREFERENCES: tuple[str, ...] = ("quiet", "balanced", "very_interactive")
 DEFAULT_INTERACTION_PREFERENCE: str = "balanced"
+DEFAULT_PERSONALITY_PROFILE: str = "auto"
+PERSONALITY_PROFILE_OPTIONS: tuple[str, ...] = (
+    "auto",
+    "cutie_gadhi",
+    "affectionate",
+    "best_friend",
+    "playful_teaser",
+    "tsundere",
+    "chaotic_gremlin",
+    "calm_companion",
+    "sleepy_companion",
+)
+ONLINE_INTELLIGENCE_ENABLED: bool = False
+BUILTIN_ONBOARDING_DEFAULT_ORDER: tuple[str, ...] = ("default_buddy", "byte", "bubbles", "boo", "cutie_gadhi")
+EXPANSION_STARTER_ORDER: tuple[str, ...] = ("snowman", "shinobu", "lumi")
+SEASONAL_THEME_OPTIONS: tuple[str, ...] = ("none", "christmas")
+DEFAULT_SEASONAL_THEME: str = "none"
+CHARACTER_CATEGORIES: tuple[str, ...] = ("classic", "anime", "original", "christmas", "custom")
+DEFAULT_GROQ_MODEL: str = "llama-3.1-8b-instant"
+SUPPORTED_GROQ_MODELS: tuple[str, ...] = (
+    "llama-3.1-8b-instant",
+    "llama-3.3-70b-versatile",
+    "openai/gpt-oss-20b",
+    "openai/gpt-oss-120b",
+)
 
 ACTIVITY_AWARENESS_ENABLED_DEFAULT: bool = True
 ACTIVITY_POLL_INTERVAL_MS_DEFAULT: int = 2000
@@ -56,6 +81,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "user_name": "",
     "character_id": DEFAULT_CHARACTER_ID,
     "character_display_name": DEFAULT_BUDDY_DISPLAY_NAME,
+    "favourite_characters": [],
+    "personality_profile": DEFAULT_PERSONALITY_PROFILE,
     "start_with_windows": False,
     "interaction_preference": DEFAULT_INTERACTION_PREFERENCE,
     "buddy_size_scale": 1.0,
@@ -101,6 +128,16 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "default_busy_minutes": 15,
     "busy_mode_active": False,
     "busy_until_utc": None,
+    "active_seasonal_theme": DEFAULT_SEASONAL_THEME,
+    "seasonal_appearance_enabled": False,
+    "seasonal_snowfall_enabled": False,
+    "reduced_seasonal_effects": False,
+    "conversation_mode": "offline",
+    "online_consent_granted": False,
+    "groq_model": DEFAULT_GROQ_MODEL,
+    "online_timeout_ms": 8000,
+    "online_send_history": True,
+    "online_max_requests_per_minute": 15,
 }
 
 

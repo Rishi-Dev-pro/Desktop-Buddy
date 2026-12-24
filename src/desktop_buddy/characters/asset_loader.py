@@ -7,7 +7,12 @@ from pathlib import Path
 
 from PySide6.QtGui import QImage, QImageReader, QPixmap
 
-from desktop_buddy.animation.animation_definition import AnimationClip, AnimationDefinition
+from desktop_buddy.animation.animation_definition import (
+    AnimationClip,
+    AnimationDefinition,
+)
+from desktop_buddy.animation.rig_models import parse_rig_definition_from_manifest
+from desktop_buddy.animation.rig_renderer import RigAssetBundle
 from desktop_buddy.characters.models import CharacterManifest
 
 logger = logging.getLogger("desktop_buddy.characters.assets")
@@ -95,6 +100,8 @@ class CharacterAssetLoader:
         self._frame_cache: dict[Path, QPixmap] = {}
         self._gif_cache: dict[Path, tuple[QPixmap, ...]] = {}
         self._clip_cache: dict[tuple[str, str], AnimationClip] = {}
+        self._rig_cache: dict[str, RigAssetBundle] = {}
+        self._rig_roots: dict[str, Path] = {}
         self._character_paths: dict[str, set[Path]] = {}
         self.cache_hits: int = 0
         self.cache_misses: int = 0
@@ -256,8 +263,115 @@ class CharacterAssetLoader:
             return tuple(state for _, state in self._clip_cache)
         return tuple(state for cid, state in self._clip_cache if cid == character_id)
 
+    def load_part_pixmap(
+        self,
+        part_path: Path,
+        *,
+        min_dim: int = 8,
+        max_dim: int = 512,
+    ) -> QPixmap | None:
+        """Load and validate a rig layer or accessory PNG cleanly within dimension bounds."""
+        resolved = part_path.resolve()
+        if resolved in self._frame_cache:
+            self.cache_hits += 1
+            return self._frame_cache[resolved]
+
+        self.cache_misses += 1
+        if not resolved.is_file():
+            logger.warning("Missing character rig part file: %s", resolved)
+            return None
+
+        sniffed = sniff_image_format(resolved)
+        if sniffed is None:
+            logger.warning("Corrupt or unsupported rig image signature: %s", resolved)
+            return None
+
+        image = QImage(str(resolved))
+        if image.isNull():
+            logger.warning("Corrupt or unreadable character rig image: %s", resolved)
+            return None
+
+        if image.width() < min_dim or image.height() < min_dim or image.width() > max_dim or image.height() > max_dim:
+            logger.warning(
+                "Rig part dimensions %dx%d out of bounds [%d..%d] at %s.",
+                image.width(),
+                image.height(),
+                min_dim,
+                max_dim,
+                resolved,
+            )
+            return None
+
+        pixmap = QPixmap.fromImage(image)
+        if pixmap.isNull():
+            logger.warning("Failed to convert rig image to QPixmap: %s", resolved)
+            return None
+
+        self._frame_cache[resolved] = pixmap
+        return pixmap
+
+    def load_rig_bundle(self, manifest: CharacterManifest) -> RigAssetBundle | None:
+        """Lazily load and cache all 2.5D rig parts, variants, and seasonal attachments for ``manifest``."""
+        target_root = manifest.root_dir.resolve()
+        if manifest.character_id in self._rig_cache:
+            if self._rig_roots.get(manifest.character_id) == target_root:
+                self.cache_hits += 1
+                return self._rig_cache[manifest.character_id]
+            self.evict_character(manifest.character_id)
+
+        rig = parse_rig_definition_from_manifest(
+            manifest.character_id,
+            rig_meta=manifest.rig_meta,
+            seasonal_appearance_meta=manifest.seasonal_appearance_meta,
+            canvas_width=manifest.canvas_width,
+            canvas_height=manifest.canvas_height,
+        )
+        if rig is None:
+            return None
+
+        used_paths = self._character_paths.setdefault(manifest.character_id, set())
+        images_by_path: dict[Path, QPixmap] = {}
+
+        def _register_image(path: Path | None) -> None:
+            if path is None:
+                return
+            resolved = path.resolve()
+            if resolved in images_by_path:
+                return
+            pm = self.load_part_pixmap(resolved)
+            if pm is not None:
+                used_paths.add(resolved)
+                images_by_path[resolved] = pm
+
+        for part in rig.parts.values():
+            _register_image(part.image_path)
+            for vpath in part.variants.values():
+                _register_image(vpath)
+
+        for theme in rig.seasonal_themes.values():
+            for att in theme.attachments.values():
+                _register_image(att.image_path)
+
+        if not images_by_path:
+            logger.warning(
+                "Layered rig for '%s' yielded zero valid images; falling back cleanly.",
+                manifest.character_id,
+            )
+            return None
+
+        bundle = RigAssetBundle(
+            character_id=manifest.character_id,
+            rig=rig,
+            images_by_path=images_by_path,
+        )
+        self._rig_cache[manifest.character_id] = bundle
+        self._rig_roots[manifest.character_id] = target_root
+        return bundle
+
     def evict_character(self, character_id: str) -> None:
-        """Release cached clips and unreferenced pixmaps for ``character_id`` cleanly."""
+        """Release cached clips, rig bundles, and unreferenced pixmaps for ``character_id`` cleanly."""
+        self._rig_cache.pop(character_id, None)
+        self._rig_roots.pop(character_id, None)
         keys_to_drop = [key for key in self._clip_cache if key[0] == character_id]
         for key in keys_to_drop:
             del self._clip_cache[key]
@@ -272,7 +386,9 @@ class CharacterAssetLoader:
             self._gif_cache.pop(path, None)
 
     def clear_cache(self) -> None:
-        """Release all cached QPixmaps, GIF frames, and animation clips."""
+        """Release all cached QPixmaps, GIF frames, rig bundles, and animation clips."""
+        self._rig_cache.clear()
+        self._rig_roots.clear()
         self._clip_cache.clear()
         self._frame_cache.clear()
         self._gif_cache.clear()

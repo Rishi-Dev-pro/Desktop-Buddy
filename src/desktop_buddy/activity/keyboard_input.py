@@ -76,20 +76,20 @@ class _RawInputNativeFilter(QAbstractNativeEventFilter):
     def set_active(self, active: bool) -> None:
         self._active = bool(active)
 
-    def nativeEventFilter(self, event_type, message) -> tuple[bool, int]:  # noqa: N802
+    def nativeEventFilter(self, event_type, message) -> tuple[bool, int]:
         if not self._active or sys.platform != "win32" or message is None:
             return False, 0
 
         try:
             etype = bytes(event_type) if not isinstance(event_type, (bytes, bytearray)) else event_type
-        except Exception:
+        except (TypeError, ValueError):
             return False, 0
         if not etype.startswith(b"windows_"):
             return False, 0
 
         try:
             msg = ctypes.wintypes.MSG.from_address(int(message))
-        except Exception:
+        except (TypeError, ValueError, OverflowError, OSError):
             return False, 0
         if msg.message != _WM_INPUT:
             return False, 0

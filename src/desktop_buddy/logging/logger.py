@@ -55,11 +55,12 @@ def shutdown_logging() -> None:
         app_logger.removeHandler(handler)
         try:
             handler.flush()
-        except Exception:
+        except (OSError, ValueError):
+            # Logger handlers are being torn down during shutdown; avoid recursive logging.
             pass
         try:
             handler.close()
-        except Exception:
+        except (OSError, ValueError):
             pass
 
 

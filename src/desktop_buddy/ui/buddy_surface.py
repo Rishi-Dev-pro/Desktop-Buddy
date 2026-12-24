@@ -5,11 +5,27 @@ from __future__ import annotations
 import math
 import time
 
-from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QHideEvent, QPainter, QPainterPath, QPaintEvent, QPen, QPixmap
+from PySide6.QtCore import QPointF, QRect, QSize, Qt, QTimer
+from PySide6.QtGui import (
+    QColor,
+    QHideEvent,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+    QPen,
+    QPixmap,
+    QResizeEvent,
+    QShowEvent,
+)
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from desktop_buddy.animation.rig_models import RigFramePose
+from desktop_buddy.animation.rig_renderer import RigAssetBundle, RigRenderer
 from desktop_buddy.core.constants import BUDDY_DEFAULT_HEIGHT, BUDDY_DEFAULT_WIDTH
+from desktop_buddy.seasonal.effects import (
+    EnvironmentalEffectConfig,
+    SeasonalEffectsEngine,
+)
 
 
 def compute_centered_aspect_rect(container_size: QSize, content_size: QSize) -> QRect:
@@ -47,6 +63,8 @@ class BuddySurface(QWidget):
         self._current_pixmap: QPixmap | None = None
         self._scaled_cache_key: tuple[int, int, int, float] | None = None
         self._scaled_pixmap: QPixmap | None = None
+        self._rig_bundle: RigAssetBundle | None = None
+        self._rig_pose: RigFramePose | None = None
         self._repaint_count: int = 0
 
         # Lightweight single-timer interaction motion & accent overlay (idle = stopped)
@@ -57,6 +75,16 @@ class BuddySurface(QWidget):
         self._fx_timer = QTimer(self)
         self._fx_timer.setInterval(33)
         self._fx_timer.timeout.connect(self._on_fx_tick)
+
+        # Coordinated Phase 05 environmental effects (snowfall/sparkle; idle = stopped)
+        self._seasonal_effects = SeasonalEffectsEngine(
+            width=BUDDY_DEFAULT_WIDTH,
+            height=BUDDY_DEFAULT_HEIGHT,
+        )
+        self._seasonal_effects_paused: bool = False
+        self._env_fx_timer = QTimer(self)
+        self._env_fx_timer.setInterval(33)
+        self._env_fx_timer.timeout.connect(self._on_env_fx_tick)
 
     def sizeHint(self) -> QSize:
         """Return default surface dimensions."""
@@ -75,6 +103,26 @@ class BuddySurface(QWidget):
     def has_character_frame(self) -> bool:
         """Return True if a valid non-null character frame is active."""
         return self._current_pixmap is not None and not self._current_pixmap.isNull()
+
+    def has_layered_rig(self) -> bool:
+        """Return True when an active 2.5D layered rig bundle and pose are bound."""
+        return self._rig_bundle is not None and self._rig_pose is not None
+
+    def set_rig_bundle(self, bundle: RigAssetBundle | None) -> None:
+        """Bind or clear a 2.5D layered character rig bundle cleanly."""
+        if self._rig_bundle is bundle:
+            return
+        self._rig_bundle = bundle
+        if bundle is None:
+            self._rig_pose = None
+        self.update()
+
+    def set_rig_pose(self, pose: RigFramePose | None) -> None:
+        """Update the evaluated 2.5D rig pose and request repaint only when changed."""
+        if self._rig_pose is pose:
+            return
+        self._rig_pose = pose
+        self.update()
 
     def set_frame(self, pixmap: QPixmap | None) -> None:
         """Update the displayed character frame and schedule a repaint only when changed."""
@@ -96,7 +144,10 @@ class BuddySurface(QWidget):
         self.update()
 
     def render_rect(self) -> QRect:
-        """Return the centered destination rectangle for the active frame or fallback."""
+        """Return the centered destination rectangle for the active rig, frame, or fallback."""
+        if self.has_layered_rig() and self._rig_bundle is not None:
+            logical = QSize(self._rig_bundle.rig.logical_width, self._rig_bundle.rig.logical_height)
+            return compute_centered_aspect_rect(self.size(), logical)
         if self.has_character_frame() and self._current_pixmap is not None:
             return compute_centered_aspect_rect(self.size(), self._current_pixmap.size())
         return self.placeholder_rect()
@@ -312,10 +363,68 @@ class BuddySurface(QWidget):
             self._draw_tiny_star(painter, target.center().x() - target.width() * 0.28, target.bottom() - 24, 3.8, c1)
             self._draw_tiny_star(painter, target.center().x() + target.width() * 0.28, target.bottom() - 22, 3.8, c2)
 
+    @property
+    def seasonal_effects_engine(self) -> SeasonalEffectsEngine:
+        """Expose environmental effects engine cleanly for diagnostics and tests."""
+        return self._seasonal_effects
+
+    @property
+    def seasonal_effect_timer_active(self) -> bool:
+        """Return True iff the coordinated seasonal effect timer is running."""
+        return self._env_fx_timer.isActive()
+
+    def set_seasonal_effect_config(self, config: EnvironmentalEffectConfig) -> None:
+        """Apply environmental effect configuration cleanly and manage its coordinated timer."""
+        self._seasonal_effects.resize(self.width(), self.height())
+        self._seasonal_effects.configure(config)
+        self._sync_env_fx_timer()
+        self.update()
+
+    def set_seasonal_effects_paused(self, paused: bool) -> None:
+        """Pause or resume seasonal particles cleanly when window hides/pauses."""
+        self._seasonal_effects_paused = bool(paused)
+        self._sync_env_fx_timer()
+
+    def clear_seasonal_effects(self) -> None:
+        """Stop environmental effects and discard temporary particles immediately."""
+        self._env_fx_timer.stop()
+        self._seasonal_effects.clear()
+        self.update()
+
+    def _sync_env_fx_timer(self) -> None:
+        should_run = (
+            self._seasonal_effects.is_active()
+            and not self._seasonal_effects_paused
+            and self.isVisible()
+        )
+        if should_run:
+            if not self._env_fx_timer.isActive():
+                self._env_fx_timer.start()
+        else:
+            self._env_fx_timer.stop()
+
+    def _on_env_fx_tick(self) -> None:
+        if not self._seasonal_effects.is_active() or self._seasonal_effects_paused:
+            self._env_fx_timer.stop()
+            return
+        self._seasonal_effects.step(33.0)
+        self.update()
+
     def hideEvent(self, event: QHideEvent) -> None:
-        """Stop reaction overlay timer whenever surface is hidden."""
+        """Stop reaction & environmental effect timers whenever surface is hidden."""
         self.clear_feedback()
+        self._env_fx_timer.stop()
         super().hideEvent(event)
+
+    def showEvent(self, event: QShowEvent) -> None:
+        """Resume active seasonal effects if enabled when surface becomes visible."""
+        super().showEvent(event)
+        self._sync_env_fx_timer()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        """Keep bounded seasonal particle positions scaled proportionally on resize."""
+        super().resizeEvent(event)
+        self._seasonal_effects.resize(self.width(), self.height())
 
     def paintEvent(self, event: QPaintEvent) -> None:
         """Draw the active scaled character frame centered on a transparent canvas."""
@@ -331,6 +440,21 @@ class BuddySurface(QWidget):
         progress = self._current_fx_progress()
         dx, dy = self._compute_fx_offset(progress) if progress is not None else (0, 0)
 
+        if self.has_layered_rig() and self._rig_bundle is not None and self._rig_pose is not None:
+            target = self.render_rect()
+            RigRenderer.render(
+                painter,
+                target_rect=target,
+                bundle=self._rig_bundle,
+                pose=self._rig_pose,
+                offset_xy=(dx, dy),
+            )
+            if progress is not None:
+                self._paint_fx_particles(painter, target, progress)
+            if self._seasonal_effects.is_active():
+                self._seasonal_effects.paint(painter)
+            return
+
         if self.has_character_frame():
             target = self.render_rect()
             scaled = self._get_scaled_pixmap(target.size())
@@ -338,6 +462,10 @@ class BuddySurface(QWidget):
                 painter.drawPixmap(target.translated(dx, dy).topLeft(), scaled)
                 if progress is not None:
                     self._paint_fx_particles(painter, target, progress)
+                if self._seasonal_effects.is_active():
+                    self._seasonal_effects.paint(painter)
                 return
 
         self._paint_fallback(painter)
+        if self._seasonal_effects.is_active():
+            self._seasonal_effects.paint(painter)

@@ -26,13 +26,17 @@ from desktop_buddy.activity import (
 from desktop_buddy.animation.animation_controller import AnimationController
 from desktop_buddy.animation.animation_state import AnimationState
 from desktop_buddy.characters.asset_loader import CharacterAssetLoader
-from desktop_buddy.characters.registry import CharacterRegistry
+from desktop_buddy.characters.registry import (
+    CharacterRegistry,
+    library_collection_for,
+)
 from desktop_buddy.config import (
     AppDataOverview,
     BackupPreview,
     ResetResult,
     RestoreResult,
     SettingsManager,
+    clear_companion_memory_data,
     clear_tasks_data,
     create_backup_archive,
     inspect_app_data_overview,
@@ -52,6 +56,8 @@ from desktop_buddy.core.constants import (
     APP_VERSION,
     DEFAULT_BUDDY_DISPLAY_NAME,
     DEFAULT_CHARACTER_ID,
+    DEFAULT_PERSONALITY_PROFILE,
+    ONLINE_INTELLIGENCE_ENABLED,
 )
 from desktop_buddy.interaction import (
     ConversationHistoryStore,
@@ -61,6 +67,11 @@ from desktop_buddy.interaction import (
     InteractionEvent,
     InteractionReaction,
     InteractionSource,
+)
+from desktop_buddy.interaction.companion_memory import (
+    COMPANION_MEMORY_FILENAME,
+    CompanionMemoryItem,
+    CompanionMemoryStore,
 )
 from desktop_buddy.logging.logger import (
     configure_logging,
@@ -74,7 +85,12 @@ from desktop_buddy.onboarding.profile import (
     load_onboarding_profile,
 )
 from desktop_buddy.onboarding.window import OnboardingWindow
-from desktop_buddy.personality import load_personality_profile
+from desktop_buddy.personality import (
+    RELATIONSHIP_STATE_FILENAME,
+    NodeBridgeConfig,
+    NodePersonalityBridge,
+    resolve_personality_routing,
+)
 from desktop_buddy.ui.buddy_window import BuddyWindow
 from desktop_buddy.ui.character_library import BuddyCharacterLibrary
 from desktop_buddy.ui.chat_window import BuddyChatWindow
@@ -97,7 +113,9 @@ from desktop_buddy.utilities import (
 from desktop_buddy.utilities.break_reminder import is_in_quiet_hours
 from desktop_buddy.utils.paths import get_app_data_dir, get_app_icon_path
 from desktop_buddy.windows import (
+    CredentialResult,
     DesktopNotificationManager,
+    GroqCredentialStore,
     NotificationPayload,
     SingleInstanceGuard,
     SoundEffectPlayer,
@@ -157,6 +175,7 @@ class ApplicationContext:
     tray_controller: BuddyTrayController | None = None
     notification_manager: DesktopNotificationManager | None = None
     single_instance_guard: SingleInstanceGuard | None = None
+    credential_store: GroqCredentialStore | None = None
     companion_paused: bool = False
     last_startup_result: StartupOperationResult | None = None
     _tray_managed: bool = False
@@ -170,12 +189,17 @@ class ApplicationContext:
         """Return True when first-time onboarding has not yet been completed."""
         return not is_onboarding_completed(self.settings)
 
-    def create_onboarding_window(self, *, enable_transitions: bool = True) -> OnboardingWindow:
+    def create_onboarding_window(
+        self,
+        *,
+        enable_transitions: bool = True,
+        character_registry: CharacterRegistry | None = None,
+    ) -> OnboardingWindow:
         """Create and wire the 6-screen onboarding flow sharing our animation controller."""
         controller = OnboardingController(
             self.settings_manager,
             initial_settings=self.settings,
-            character_registry=self.character_registry,
+            character_registry=character_registry or self.character_registry,
         )
         window = OnboardingWindow(
             controller,
@@ -200,23 +224,44 @@ class ApplicationContext:
             custom_display_name=display_name,
         )
         self.buddy_window.set_display_name(display_name)
+        reduced_fx = _coerce_bool_setting(
+            updated_settings.get("reduced_visual_effects", False),
+            default=False,
+            key="reduced_visual_effects",
+            app_logger=self.logger,
+        )
+        seasonal_on = _coerce_bool_setting(
+            updated_settings.get("seasonal_appearance_enabled", False),
+            default=False,
+            key="seasonal_appearance_enabled",
+            app_logger=self.logger,
+        )
+        seasonal_theme = (
+            str(updated_settings.get("active_seasonal_theme", "none") or "none")
+            if seasonal_on
+            else "none"
+        )
+        self.animation_controller.configure_seasonal(
+            enabled=seasonal_on,
+            theme_id=seasonal_theme,
+            snowfall_enabled=bool(updated_settings.get("seasonal_snowfall_enabled", False)),
+            reduced_seasonal_effects=bool(updated_settings.get("reduced_seasonal_effects", False)),
+            reduced_visual_effects=reduced_fx,
+            smooth=False,
+        )
+        if self.character_library is not None:
+            self.character_library.set_seasonal_enabled(seasonal_on)
         always_on_top = _coerce_bool_setting(
             updated_settings.get("always_on_top", True),
             default=True,
             key="always_on_top",
             app_logger=self.logger,
         )
-        self.buddy_window.set_always_on_top(always_on_top)
-        if self.speech_bubble is not None:
-            self.speech_bubble.set_always_on_top(always_on_top)
+        self._apply_always_on_top_to_all(always_on_top)
         if self.interaction_menu is not None:
-            self.interaction_menu.set_always_on_top(always_on_top)
             self.interaction_menu.set_buddy_display_name(display_name)
         if self.utility_panel is not None:
-            self.utility_panel.set_always_on_top(always_on_top)
             self.utility_panel.set_buddy_display_name(display_name)
-        if self.character_library is not None:
-            self.character_library.set_always_on_top(always_on_top)
         if self.interaction_controller is not None:
             self.interaction_controller.update_user_preferences(
                 user_name=str(updated_settings.get("user_name", "")),
@@ -366,6 +411,33 @@ class ApplicationContext:
             self.logger.warning("Windows startup sync did not succeed: %s", result.error_message)
         return result
 
+    def _floating_popups(self) -> tuple[Any, ...]:
+        """Return currently wired floating popup windows in consistent order."""
+        return (
+            self.interaction_menu,
+            self.utility_panel,
+            self.character_library,
+            self.chat_window,
+        )
+
+    def _dismiss_floating_popups(self, *, exclude: Any = None, include_bubble: bool = False) -> None:
+        """Dismiss visible floating popups (and optionally bubble) cleanly."""
+        for popup in self._floating_popups():
+            if popup is not None and popup is not exclude and popup.isVisible():
+                popup.dismiss()
+        if include_bubble and self.speech_bubble is not None and self.speech_bubble.isVisible():
+            self.speech_bubble.hide_bubble(animated=False)
+
+    def _apply_always_on_top_to_all(self, always_on_top: bool) -> None:
+        """Propagate always_on_top uniformly to BuddyWindow and every floating popup."""
+        desired = bool(always_on_top)
+        self.buddy_window.set_always_on_top(desired)
+        if self.speech_bubble is not None:
+            self.speech_bubble.set_always_on_top(desired)
+        for popup in self._floating_popups():
+            if popup is not None:
+                popup.set_always_on_top(desired)
+
     def open_interaction_menu(self) -> None:
         """Open or toggle the compact companion interaction menu near BuddyWindow."""
         if self.interaction_menu is None or not self.buddy_window.isVisible():
@@ -374,12 +446,7 @@ class ApplicationContext:
         if self.interaction_menu.isVisible():
             self.interaction_menu.dismiss()
             return
-        if self.utility_panel is not None and self.utility_panel.isVisible():
-            self.utility_panel.dismiss()
-        if self.character_library is not None and self.character_library.isVisible():
-            self.character_library.dismiss()
-        if self.chat_window is not None and self.chat_window.isVisible():
-            self.chat_window.dismiss()
+        self._dismiss_floating_popups(exclude=self.interaction_menu)
         if self.interaction_controller is not None:
             self.interaction_controller.context.set_runtime_flags(menu_open=True)
         self.interaction_menu.open_for_anchor(self.buddy_window.geometry())
@@ -389,12 +456,7 @@ class ApplicationContext:
         if self.chat_window is None or not self.buddy_window.isVisible():
             return
         self._mark_direct_buddy_activity()
-        if self.interaction_menu is not None and self.interaction_menu.isVisible():
-            self.interaction_menu.dismiss()
-        if self.utility_panel is not None and self.utility_panel.isVisible():
-            self.utility_panel.dismiss()
-        if self.character_library is not None and self.character_library.isVisible():
-            self.character_library.dismiss()
+        self._dismiss_floating_popups(exclude=self.chat_window)
         if self.interaction_controller is not None:
             self.chat_window.set_mood(self.interaction_controller.current_mood.mood)
             self.chat_window.update_busy_status(self.interaction_controller.context.busy_status())
@@ -405,12 +467,7 @@ class ApplicationContext:
         if self.utility_panel is None or not self.buddy_window.isVisible():
             return
         self._mark_direct_buddy_activity()
-        if self.interaction_menu is not None and self.interaction_menu.isVisible():
-            self.interaction_menu.dismiss()
-        if self.character_library is not None and self.character_library.isVisible():
-            self.character_library.dismiss()
-        if self.chat_window is not None and self.chat_window.isVisible():
-            self.chat_window.dismiss()
+        self._dismiss_floating_popups(exclude=self.utility_panel)
         self.utility_panel.open_for_anchor(self.buddy_window.geometry(), tab_key=tab_key)
 
     def open_character_library(self) -> None:
@@ -418,12 +475,7 @@ class ApplicationContext:
         if self.character_library is None or not self.buddy_window.isVisible():
             return
         self._mark_direct_buddy_activity()
-        if self.interaction_menu is not None and self.interaction_menu.isVisible():
-            self.interaction_menu.dismiss()
-        if self.utility_panel is not None and self.utility_panel.isVisible():
-            self.utility_panel.dismiss()
-        if self.chat_window is not None and self.chat_window.isVisible():
-            self.chat_window.dismiss()
+        self._dismiss_floating_popups(exclude=self.character_library)
         self.character_library.open_for_anchor(self.buddy_window.geometry())
 
     def open_settings_dialog(self, tab_key: str = "general") -> None:
@@ -431,12 +483,7 @@ class ApplicationContext:
         if self.settings_window is None:
             return
         self._mark_direct_buddy_activity()
-        if self.interaction_menu is not None and self.interaction_menu.isVisible():
-            self.interaction_menu.dismiss()
-        if self.utility_panel is not None and self.utility_panel.isVisible():
-            self.utility_panel.dismiss()
-        if self.character_library is not None and self.character_library.isVisible():
-            self.character_library.dismiss()
+        self._dismiss_floating_popups(exclude=self.chat_window)
         self.settings_window.open_tab(tab_key)
 
     def switch_character(
@@ -492,13 +539,16 @@ class ApplicationContext:
         if self.utility_panel is not None:
             self.utility_panel.set_buddy_display_name(resolved_name)
 
-        new_profile = load_personality_profile(
+        configured_pp = str(self.settings.get("personality_profile", DEFAULT_PERSONALITY_PROFILE))
+        routing = resolve_personality_routing(
             new_manifest.character_id,
+            configured_personality_profile=configured_pp,
             display_name=resolved_name,
             manifest=new_manifest,
         )
+        new_profile = routing.python_profile
         if self.interaction_controller is not None:
-            self.interaction_controller.set_personality_profile(new_profile)
+            self.interaction_controller.set_personality_routing(routing, preserve_context=False)
             self.interaction_controller.update_user_preferences(buddy_display_name=resolved_name)
         if self.interaction_menu is not None:
             self.interaction_menu.set_conversation_choices(new_profile.conversation_choices)
@@ -514,6 +564,13 @@ class ApplicationContext:
             )
             if self.interaction_controller is not None:
                 self.chat_window.set_mood(self.interaction_controller.current_mood.mood)
+                hist = self.interaction_controller.history_store
+                if hist is not None and self.interaction_controller.context.conversation_history_enabled:
+                    self.chat_window.load_history_records(
+                        hist.load(character_id=new_manifest.character_id)
+                    )
+                else:
+                    self.chat_window.clear_bubbles_ui()
         if self.interaction_controller is not None and self.interaction_controller.context.is_busy_mode_active():
             self.buddy_window.setToolTip(f"{resolved_name} • Quietly waiting")
 
@@ -522,6 +579,7 @@ class ApplicationContext:
         self._sync_tray_visuals()
         if self.settings_window is not None:
             self.settings_window.sync_from_settings(self.settings)
+            self.settings_window.refresh_data_overview()
         if persist:
             updates = {
                 "character_id": new_manifest.character_id,
@@ -835,23 +893,32 @@ class ApplicationContext:
             self.buddy_window.setToolTip(f"{display_name} • Quietly waiting")
         reduced_fx = bool(validated.get("reduced_visual_effects", False))
         self.buddy_window.set_visual_effects_enabled(not reduced_fx)
+        seasonal_enabled = bool(validated.get("seasonal_appearance_enabled", False))
+        seasonal_theme = str(validated.get("active_seasonal_theme", "none") or "none") if seasonal_enabled else "none"
+        snowfall_enabled = bool(validated.get("seasonal_snowfall_enabled", False))
+        reduced_seasonal = bool(validated.get("reduced_seasonal_effects", False))
+        self.animation_controller.configure_seasonal(
+            enabled=seasonal_enabled,
+            theme_id=seasonal_theme,
+            snowfall_enabled=snowfall_enabled,
+            reduced_seasonal_effects=reduced_seasonal,
+            reduced_visual_effects=reduced_fx,
+            smooth=True,
+        )
+        if self.character_library is not None:
+            self.character_library.set_seasonal_enabled(seasonal_enabled)
+            self.character_library.set_favourites(validated.get("favourite_characters", []))
         always_on_top = bool(validated.get("always_on_top", True))
-        self.buddy_window.set_always_on_top(always_on_top)
+        self._apply_always_on_top_to_all(always_on_top)
         if self.speech_bubble is not None:
-            self.speech_bubble.set_always_on_top(always_on_top)
             self.speech_bubble.set_animations_enabled(not reduced_fx)
             if not bool(validated.get("speech_bubbles_enabled", True)) and self.speech_bubble.isVisible():
                 self.speech_bubble.hide_bubble(animated=False)
         if self.interaction_menu is not None:
-            self.interaction_menu.set_always_on_top(always_on_top)
             self.interaction_menu.set_buddy_display_name(display_name)
         if self.utility_panel is not None:
-            self.utility_panel.set_always_on_top(always_on_top)
             self.utility_panel.set_buddy_display_name(display_name)
-        if self.character_library is not None:
-            self.character_library.set_always_on_top(always_on_top)
         if self.chat_window is not None:
-            self.chat_window.set_always_on_top(always_on_top)
             self.chat_window.set_animations_enabled(not reduced_fx)
             self.chat_window.set_character(
                 character_id=str(validated.get("character_id", DEFAULT_CHARACTER_ID)),
@@ -871,6 +938,20 @@ class ApplicationContext:
 
         # Interaction & Privacy
         if self.interaction_controller is not None:
+            active_manifest = self.animation_controller.manifest
+            active_char_id = (
+                active_manifest.character_id
+                if active_manifest is not None
+                else str(validated.get("character_id", DEFAULT_CHARACTER_ID))
+            )
+            desired_routing = resolve_personality_routing(
+                active_char_id,
+                configured_personality_profile=str(validated.get("personality_profile", DEFAULT_PERSONALITY_PROFILE)),
+                display_name=display_name,
+                manifest=active_manifest,
+            )
+            if desired_routing != self.interaction_controller.personality_routing:
+                self.interaction_controller.set_personality_routing(desired_routing, preserve_context=True)
             self.interaction_controller.context.set_interaction_preferences(
                 proactive_enabled=bool(validated["proactive_interactions_enabled"]),
                 cooldown_scale=float(validated["interaction_cooldown_scale"]),
@@ -885,6 +966,7 @@ class ApplicationContext:
                 idle_sleep_enabled=bool(validated["idle_sleep_enabled"]),
                 typing_reaction_enabled=bool(validated["typing_reaction_enabled"]),
             )
+            self.interaction_controller.set_companion_memory_policy(bool(validated["conversation_history_enabled"]))
             if not bool(validated["conversation_history_enabled"]) and self.chat_window is not None:
                 self.chat_window.clear_bubbles_ui()
             if self.chat_window is not None:
@@ -899,6 +981,9 @@ class ApplicationContext:
                 interaction_preference=str(validated["interaction_preference"]),
             )
             self.interaction_controller.refresh_proactive_schedule()
+            quiet_pref = str(validated.get("interaction_preference", "")) == "quiet"
+            busy_now = self.interaction_controller.context.is_busy_mode_active()
+            self.animation_controller.set_quiet_idle(quiet_pref or busy_now)
 
         # Focus defaults (never interrupts an active focus round)
         if self.focus_manager is not None:
@@ -918,31 +1003,166 @@ class ApplicationContext:
 
         self._refresh_close_to_tray_policy()
         self._sync_tray_visuals()
+        self._sync_online_conversation_settings()
 
         if self.settings_window is not None:
             self.settings_window.sync_from_settings(self.settings)
         return dict(self.settings)
 
-    def clear_conversation_history(self) -> None:
-        """Clear persisted local conversation history cleanly."""
+    def save_groq_api_key(self, api_key: str) -> CredentialResult:
+        """Save Groq API key securely to OS Credential Manager when online intelligence is unlocked."""
+        if not ONLINE_INTELLIGENCE_ENABLED:
+            return CredentialResult(
+                success=False,
+                source="none",
+                masked_preview="Disabled",
+                error_message="Online intelligence is paused in this version; Desktop Buddy runs locally offline.",
+            )
+        store = self.credential_store or GroqCredentialStore()
+        self.credential_store = store
+        res = store.save_api_key(api_key)
+        if res.success:
+            self._sync_online_conversation_settings()
+        return res
+
+    def delete_groq_api_key(self) -> CredentialResult:
+        """Delete saved Groq API key from OS Credential Manager and clear memory immediately."""
+        store = self.credential_store or GroqCredentialStore()
+        self.credential_store = store
+        res = store.delete_api_key()
+        self._sync_online_conversation_settings(clear_api_key=True)
+        return res
+
+    def groq_credential_status(self) -> tuple[bool, str, str]:
+        """Return non-sensitive ``(configured, source, masked_preview)``."""
+        store = self.credential_store or GroqCredentialStore()
+        self.credential_store = store
+        return store.status_summary()
+
+    def _sync_online_conversation_settings(self, *, clear_api_key: bool = False) -> None:
+        if not ONLINE_INTELLIGENCE_ENABLED:
+            if self.interaction_controller is not None:
+                self.interaction_controller.set_online_conversation_policy(
+                    conversation_mode="offline",
+                    consent_granted=False,
+                )
+                bridge = self.interaction_controller.node_bridge
+                if bridge is not None:
+                    bridge.configure_online(
+                        enabled=False,
+                        consent_granted=False,
+                        api_key=None,
+                        clear_api_key=True,
+                        allow_history_transmission=False,
+                    )
+            return
+
+        mode = str(self.settings.get("conversation_mode", "offline")).strip().lower()
+        consent = bool(self.settings.get("online_consent_granted", False))
+        model = str(self.settings.get("groq_model", "llama-3.1-8b-instant")).strip()
+        timeout_ms = int(self.settings.get("online_timeout_ms", 8000) or 8000)
+        send_history = bool(self.settings.get("online_send_history", True))
+        max_rpm = int(self.settings.get("online_max_requests_per_minute", 15) or 15)
+
         if self.interaction_controller is not None:
-            self.interaction_controller.clear_conversation_history()
+            self.interaction_controller.set_online_conversation_policy(
+                conversation_mode=mode,
+                consent_granted=consent,
+            )
+            bridge = self.interaction_controller.node_bridge
+            if bridge is not None:
+                api_key: str | None = None
+                if not clear_api_key and mode == "online" and consent:
+                    store = self.credential_store or GroqCredentialStore()
+                    self.credential_store = store
+                    api_key, _src = store.get_api_key()
+                bridge.configure_online(
+                    enabled=(mode == "online" and consent),
+                    consent_granted=consent,
+                    api_key=api_key,
+                    clear_api_key=clear_api_key or not (mode == "online" and consent),
+                    model=model,
+                    timeout_ms=timeout_ms,
+                    allow_history_transmission=send_history,
+                    max_requests_per_minute=max_rpm,
+                )
+
+    def clear_conversation_history(self, *, scope: str = "active") -> None:
+        """Clear persisted local conversation history for the active character or globally."""
+        if self.interaction_controller is not None:
+            self.interaction_controller.clear_conversation_history(scope=scope)
         else:
-            ConversationHistoryStore(app_data_dir=self.app_data_dir).clear()
+            active_cid = None if scope == "all" else str(self.settings.get("character_id", DEFAULT_CHARACTER_ID)).strip()
+            ConversationHistoryStore(app_data_dir=self.app_data_dir).clear(character_id=active_cid)
         if self.chat_window is not None:
             self.chat_window.clear_bubbles_ui()
         if self.settings_window is not None:
             self.settings_window.refresh_data_overview()
-        self.logger.info("Cleared local conversation history at user request.")
+        self.logger.info("Cleared local conversation history at user request (scope=%s).", scope)
+
+    def list_companion_memory_items(self, *, include_superseded: bool = False) -> list[CompanionMemoryItem]:
+        """List non-PII structured companion memory records cleanly for active character."""
+        if self.interaction_controller is not None:
+            return self.interaction_controller.list_companion_memory_items(include_superseded=include_superseded)
+        active_cid = str(self.settings.get("character_id", DEFAULT_CHARACTER_ID)).strip() or DEFAULT_CHARACTER_ID
+        return CompanionMemoryStore(app_data_dir=self.app_data_dir).list_items(
+            include_superseded=include_superseded,
+            character_id=active_cid,
+        )
+
+    def delete_companion_memory_item(self, item_id: str) -> bool:
+        """Delete one stored companion memory item for active character from disk and live engine."""
+        if self.interaction_controller is not None:
+            deleted = self.interaction_controller.delete_companion_memory_item(item_id)
+        else:
+            active_cid = str(self.settings.get("character_id", DEFAULT_CHARACTER_ID)).strip() or DEFAULT_CHARACTER_ID
+            deleted = CompanionMemoryStore(app_data_dir=self.app_data_dir).delete_item(
+                item_id,
+                character_id=active_cid,
+            )
+        if deleted and self.settings_window is not None:
+            self.settings_window.refresh_data_overview()
+        return deleted
+
+    def clear_companion_memory(self, *, scope: str = "active") -> bool:
+        """Delete durable companion memory for active character (or globally if ``scope='all'``)."""
+        if self.interaction_controller is not None:
+            ok = self.interaction_controller.clear_companion_memory(scope=scope)
+        else:
+            active_cid = None if scope == "all" else (
+                str(self.settings.get("character_id", DEFAULT_CHARACTER_ID)).strip() or DEFAULT_CHARACTER_ID
+            )
+            clear_companion_memory_data(self.app_data_dir, character_id=active_cid)
+            ok = True
+        if self.settings_window is not None:
+            self.settings_window.refresh_data_overview()
+        self.logger.info("Cleared durable companion memory at user request (scope=%s).", scope)
+        return ok
 
     def _on_chat_message_submitted(self, user_text: str) -> None:
         if self.interaction_controller is None:
             return
         self._mark_direct_buddy_activity()
-        reaction = self.interaction_controller.send_user_chat_message(user_text)
+        reaction = self.interaction_controller.submit_user_chat_message_async(user_text)
+        if reaction is None:
+            if self.chat_window is not None:
+                self.chat_window.set_waiting_for_reply(True)
+            return
+        self._render_chat_reaction_in_ui(reaction)
+
+    def _on_async_chat_reply_ready(self, reaction: InteractionReaction) -> None:
+        if self.chat_window is not None:
+            self.chat_window.set_waiting_for_reply(False)
+        self._render_chat_reaction_in_ui(reaction)
+
+    def _render_chat_reaction_in_ui(self, reaction: InteractionReaction) -> None:
+        if self.interaction_controller is None:
+            return
         if self.chat_window is not None and reaction.accepted:
             self.chat_window.set_mood(self.interaction_controller.current_mood.mood)
             self.chat_window.display_companion_reply(reaction.bubble_text)
+            if reaction.fallback_reason and self.interaction_controller.conversation_mode == "online":
+                self.chat_window.show_fallback_notice(reaction.fallback_reason)
 
     def _on_busy_duration_selected(self, minutes: int | None) -> None:
         if self.interaction_controller is None:
@@ -968,6 +1188,11 @@ class ApplicationContext:
             self.chat_window.update_busy_status(status)
         name = self.buddy_window.buddy_display_name
         self.buddy_window.setToolTip(f"{name} • Quietly waiting" if status.active else name)
+        quiet_pref = (
+            self.interaction_controller is not None
+            and self.interaction_controller.context.interaction_preference == "quiet"
+        )
+        self.animation_controller.set_quiet_idle(bool(status.active) or quiet_pref)
         self._sync_tray_visuals()
 
     def _persist_busy_status(self, status: Any) -> None:
@@ -1027,7 +1252,7 @@ class ApplicationContext:
     def remove_custom_characters_store(self) -> ResetResult:
         """Switch away from custom buddy if active, then remove custom character packs."""
         active_manifest = self.animation_controller.manifest
-        if active_manifest is not None and not active_manifest.is_builtin:
+        if active_manifest is not None and library_collection_for(active_manifest)[0] == "custom":
             self.switch_character(DEFAULT_CHARACTER_ID, persist=True, custom_display_name=DEFAULT_BUDDY_DISPLAY_NAME)
         res = remove_all_custom_characters(self.app_data_dir)
         if self.character_library is not None:
@@ -1035,6 +1260,37 @@ class ApplicationContext:
         if self.settings_window is not None:
             self.settings_window.refresh_data_overview()
         return res
+
+    def _on_library_character_selected(self, character_id: str) -> None:
+        if not self.switch_character(character_id) and self.character_library is not None:
+            self.character_library.show_feedback(
+                "Could not load that companion cleanly. Keeping your active buddy.",
+                is_error=True,
+            )
+
+    def set_seasonal_appearance_enabled(self, enabled: bool, *, persist: bool = True) -> dict[str, Any]:
+        """Toggle optional Christmas seasonal appearance cleanly across buddy, library, and settings."""
+        desired = bool(enabled)
+        return self.apply_settings_updates(
+            {
+                "seasonal_appearance_enabled": desired,
+                "active_seasonal_theme": "christmas" if desired else "none",
+            },
+            persist=persist,
+        )
+
+    def update_favourite_characters(self, favourites: Sequence[str], *, persist: bool = True) -> dict[str, Any]:
+        """Persist updated favourite companion IDs cleanly."""
+        return self.apply_settings_updates({"favourite_characters": list(favourites)}, persist=persist)
+
+    def set_personality_profile(
+        self,
+        personality_profile: str,
+        *,
+        persist: bool = True,
+    ) -> dict[str, Any]:
+        """Select a conversation personality independently of the active visual character."""
+        return self.apply_settings_updates({"personality_profile": personality_profile}, persist=persist)
 
     def reset_settings(self, *, section_key: str | None = None) -> dict[str, Any]:
         """Reset either one settings category or all settings cleanly to defaults."""
@@ -1056,6 +1312,8 @@ class ApplicationContext:
         result = reset_all_application_data(self.app_data_dir, preserve_onboarding=False)
         if self.interaction_controller is not None:
             self.interaction_controller.context.clear_recent_memory()
+            self.interaction_controller.clear_companion_memory(scope="all")
+            self.interaction_controller.reset_relationship(scope="all")
             self.interaction_controller.history_updated.emit()
         self._resync_runtime_after_storage_change()
         return result
@@ -1065,6 +1323,9 @@ class ApplicationContext:
         desired_char = str(reloaded.get("character_id", DEFAULT_CHARACTER_ID)).strip() or DEFAULT_CHARACTER_ID
         desired_name = str(reloaded.get("character_display_name", DEFAULT_BUDDY_DISPLAY_NAME))
 
+        if self.interaction_controller is not None:
+            self.interaction_controller._character_session_snapshots.clear()
+
         if self.character_registry is not None:
             if not self.switch_character(desired_char, persist=False, custom_display_name=desired_name):
                 self.switch_character(
@@ -1073,6 +1334,10 @@ class ApplicationContext:
                     custom_display_name=DEFAULT_BUDDY_DISPLAY_NAME,
                 )
         if self.character_library is not None:
+            self.character_library.set_favourites(reloaded.get("favourite_characters", []))
+            self.character_library.set_seasonal_enabled(
+                bool(reloaded.get("seasonal_appearance_enabled", False))
+            )
             self.character_library.refresh_catalog()
         if self.task_manager is not None:
             self.task_manager.load()
@@ -1086,6 +1351,12 @@ class ApplicationContext:
             ic._recent_user_messages.clear()
             ctx.clear_recent_memory()
             ctx.unanswered_tracker.reset()
+            if ic.node_bridge is not None and ic.node_bridge.is_running:
+                ic.node_bridge.clear_context(preserve_durable_memory=False)
+                ic.node_bridge.reload_relationship()
+                ic.node_bridge.reload_companion_memory()
+            if ic.node_bridge is not None:
+                ic.node_bridge.set_memory_policy(bool(reloaded.get("conversation_history_enabled", True)))
 
             busy_active, busy_expired = ctx.busy_manager.restore(
                 active=bool(reloaded.get("busy_mode_active", False)),
@@ -1105,7 +1376,7 @@ class ApplicationContext:
             if busy_active:
                 snap = ctx.mood_engine.apply_busy_or_calm_state(reason="busy_mode")
             else:
-                snap = ctx.mood_engine.set_character(ic.profile.character_id, ic.profile)
+                snap = ctx.mood_engine.set_character(ic.active_character_id, ic.profile)
             ic._emit_mood_if_changed(snap)
 
         applied = self.apply_settings_updates(reloaded, persist=False)
@@ -1126,8 +1397,9 @@ class ApplicationContext:
                 else ConversationHistoryStore(app_data_dir=self.app_data_dir, retention_days=retention)
             )
             history_store.set_retention_days(retention)
+            resync_char = str(applied.get("character_id", DEFAULT_CHARACTER_ID)).strip() or DEFAULT_CHARACTER_ID
             if bool(applied.get("conversation_history_enabled", True)):
-                self.chat_window.load_history_records(history_store.load())
+                self.chat_window.load_history_records(history_store.load(character_id=resync_char))
             else:
                 self.chat_window.clear_bubbles_ui()
 
@@ -1235,6 +1507,7 @@ class ApplicationContext:
         """Show or restore the floating buddy window without stealing focus."""
         self.animation_controller.resume()
         self.buddy_window.show_buddy()
+        self.buddy_window.surface.set_seasonal_effects_paused(self.companion_paused)
         if not self.companion_paused:
             if self.interaction_controller is not None:
                 self.interaction_controller.start()
@@ -1259,19 +1532,11 @@ class ApplicationContext:
             self.activity_state_manager.shutdown()
         if self.break_reminder is not None:
             self.break_reminder.stop()
-        if self.utility_panel is not None and self.utility_panel.isVisible():
-            self.utility_panel.dismiss()
-        if self.character_library is not None and self.character_library.isVisible():
-            self.character_library.dismiss()
-        if self.chat_window is not None and self.chat_window.isVisible():
-            self.chat_window.dismiss()
-        if self.interaction_menu is not None and self.interaction_menu.isVisible():
-            self.interaction_menu.dismiss()
-        if self.speech_bubble is not None and self.speech_bubble.isVisible():
-            self.speech_bubble.hide_bubble(animated=False)
+        self._dismiss_floating_popups(include_bubble=True)
         if self.interaction_controller is not None:
             self.interaction_controller.pause()
         self.buddy_window.hide_buddy()
+        self.buddy_window.surface.set_seasonal_effects_paused(True)
         self.animation_controller.pause()
         if persist:
             self.persist_setting("buddy_visible", False)
@@ -1303,6 +1568,7 @@ class ApplicationContext:
             self.speech_bubble.hide_bubble(animated=False)
         if self.interaction_controller is not None:
             self.interaction_controller.pause()
+        self.buddy_window.surface.set_seasonal_effects_paused(True)
         self._sync_tray_visuals()
         self.logger.info("Companion activity paused via tray/controls.")
 
@@ -1311,6 +1577,7 @@ class ApplicationContext:
         if not self.companion_paused:
             return
         self.companion_paused = False
+        self.buddy_window.surface.set_seasonal_effects_paused(False)
         if self.buddy_window.isVisible():
             if self.interaction_controller is not None:
                 self.interaction_controller.start()
@@ -1366,43 +1633,50 @@ class ApplicationContext:
                 f"{name} is waiting in your System Tray. Timers and alarms keep running.",
             )
 
+    def _shutdown_runtime_components(self) -> None:
+        """Stop all timers, services, tray, sound, IPC, and auxiliary windows deterministically."""
+        self._stop_tray_retry()
+        self._cleanup_interaction_ui()
+        self.buddy_window.surface.clear_seasonal_effects()
+        self.animation_controller.shutdown()
+        if self.tray_controller is not None:
+            self.tray_controller.cleanup()
+        if self.notification_manager is not None:
+            self.notification_manager.sound_player.stop()
+        if self.single_instance_guard is not None:
+            self.single_instance_guard.stop()
+        if self.onboarding_window is not None and self.onboarding_window.isVisible():
+            self.onboarding_window.close()
+        if self.main_window is not None:
+            self.main_window.close()
+
     def _on_buddy_window_closed(self) -> None:
         """Finalize position and cleanup when BuddyWindow closes directly."""
         if self._shutting_down:
             return
         self._shutting_down = True
-        self._stop_tray_retry()
         try:
             self.persist_buddy_position()
-            self._cleanup_interaction_ui()
-            if self.tray_controller is not None:
-                self.tray_controller.cleanup()
-            if self.notification_manager is not None:
-                self.notification_manager.sound_player.stop()
-            if self.single_instance_guard is not None:
-                self.single_instance_guard.stop()
-            if self.main_window is not None:
-                self.main_window.close()
+            self._shutdown_runtime_components()
             if self._tray_managed:
                 self.qt_app.setQuitOnLastWindowClosed(True)
                 self.qt_app.quit()
         finally:
             self._shutting_down = False
 
+    def _on_buddy_visibility_changed(self, visible: bool) -> None:
+        """Pause or resume 2.5D rig timers cleanly whenever BuddyWindow is directly hidden/shown."""
+        if visible:
+            self.animation_controller.resume()
+            self.buddy_window.surface.set_seasonal_effects_paused(self.companion_paused)
+        else:
+            self.animation_controller.pause()
+            self.buddy_window.surface.set_seasonal_effects_paused(True)
+
     def set_always_on_top(self, enabled: bool) -> None:
         """Update always-on-top window flag and persist preference."""
         desired = bool(enabled)
-        self.buddy_window.set_always_on_top(desired)
-        if self.speech_bubble is not None:
-            self.speech_bubble.set_always_on_top(desired)
-        if self.interaction_menu is not None:
-            self.interaction_menu.set_always_on_top(desired)
-        if self.utility_panel is not None:
-            self.utility_panel.set_always_on_top(desired)
-        if self.character_library is not None:
-            self.character_library.set_always_on_top(desired)
-        if self.chat_window is not None:
-            self.chat_window.set_always_on_top(desired)
+        self._apply_always_on_top_to_all(desired)
         self.persist_setting("always_on_top", desired)
         self.logger.info("Buddy always_on_top set to %s.", desired)
 
@@ -1428,21 +1702,9 @@ class ApplicationContext:
         if self._shutting_down or self._exit_completed:
             return
         self._shutting_down = True
-        self._stop_tray_retry()
         try:
             self.persist_buddy_position()
-            self._cleanup_interaction_ui()
-            self.animation_controller.shutdown()
-            if self.tray_controller is not None:
-                self.tray_controller.cleanup()
-            if self.notification_manager is not None:
-                self.notification_manager.sound_player.stop()
-            if self.single_instance_guard is not None:
-                self.single_instance_guard.stop()
-            if self.onboarding_window is not None and self.onboarding_window.isVisible():
-                self.onboarding_window.close()
-            if self.main_window is not None:
-                self.main_window.close()
+            self._shutdown_runtime_components()
             self.qt_app.setQuitOnLastWindowClosed(True)
             self.buddy_window.force_close()
             # An explicit user exit must always terminate the process, even when no tray
@@ -1501,6 +1763,7 @@ def initialize_application(
     startup_manager: WindowsStartupManager | None = None,
     system_tray_available_fn: Callable[[], bool] | None = None,
     sound_player: SoundEffectPlayer | None = None,
+    credential_store: GroqCredentialStore | None = None,
 ) -> ApplicationContext:
     """Initialize configuration, logging, Qt application, character engine, and windows."""
     cli_args = _parse_cli_args(argv)
@@ -1531,6 +1794,7 @@ def initialize_application(
     character_registry = CharacterRegistry(
         builtin_dir=characters_dir,
         app_data_dir=resolved_data_dir,
+        include_expansion=True,
     )
     raw_character_id = settings.get("character_id")
     configured_character_id = (
@@ -1576,6 +1840,16 @@ def initialize_application(
     buddy_window.set_buddy_opacity(float(settings.get("buddy_opacity", 1.0) or 1.0))
     reduced_fx = bool(settings.get("reduced_visual_effects", False))
     buddy_window.set_visual_effects_enabled(not reduced_fx)
+    seasonal_enabled = bool(settings.get("seasonal_appearance_enabled", False))
+    seasonal_theme = str(settings.get("active_seasonal_theme", "none") or "none") if seasonal_enabled else "none"
+    animation_controller.configure_seasonal(
+        enabled=seasonal_enabled,
+        theme_id=seasonal_theme,
+        snowfall_enabled=bool(settings.get("seasonal_snowfall_enabled", False)),
+        reduced_seasonal_effects=bool(settings.get("reduced_seasonal_effects", False)),
+        reduced_visual_effects=reduced_fx,
+        smooth=False,
+    )
     animation_controller.set_speed(float(settings.get("animation_speed", 1.0) or 1.0))
 
     resolved_x, resolved_y, screen_name = buddy_window.apply_position(settings.get("buddy_position"))
@@ -1603,11 +1877,14 @@ def initialize_application(
     alarm_scheduler = AlarmScheduler()
     focus_manager = FocusSessionManager()
     focus_manager.set_auto_continue_cycles(bool(settings.get("focus_auto_continue_cycles", False)))
-    personality_profile = load_personality_profile(
+    configured_pp = str(settings.get("personality_profile", DEFAULT_PERSONALITY_PROFILE))
+    personality_routing = resolve_personality_routing(
         target_character_id,
+        configured_personality_profile=configured_pp,
         display_name=profile.character_display_name,
         manifest=manifest,
     )
+    personality_profile = personality_routing.python_profile
     history_store = ConversationHistoryStore(
         app_data_dir=resolved_data_dir,
         retention_days=int(settings.get("conversation_history_retention_days", 14) or 14),
@@ -1670,11 +1947,29 @@ def initialize_application(
     elif busy_active:
         buddy_window.setToolTip(f"{profile.character_display_name} • Quietly waiting")
 
+    node_bridge = NodePersonalityBridge(
+        NodeBridgeConfig(
+            relationship_state_path=resolved_data_dir / RELATIONSHIP_STATE_FILENAME,
+            companion_memory_path=resolved_data_dir / COMPANION_MEMORY_FILENAME,
+            memory_enabled=bool(settings.get("conversation_history_enabled", True)),
+            default_character_id=target_character_id,
+        )
+    )
+    app_logger.info(
+        "Personality sidecar mode: %s (target_character=%s).",
+        "node_ts_engine" if node_bridge.is_available else "python_offline_fallback",
+        target_character_id,
+    )
+    if node_bridge.is_available and "PYTEST_CURRENT_TEST" not in os.environ:
+        node_bridge.prewarm_async()
+
     interaction_controller = InteractionController(
         animation_controller,
         personality_profile=personality_profile,
+        personality_routing=personality_routing,
         context_manager=interaction_context,
         history_store=history_store,
+        node_bridge=node_bridge,
         enable_proactive_timer=True,
     )
     activity_monitor = ActivityMonitor(
@@ -1718,7 +2013,7 @@ def initialize_application(
     )
     chat_window.update_busy_status(interaction_context.busy_status())
     if interaction_context.conversation_history_enabled:
-        chat_window.load_history_records(history_store.load())
+        chat_window.load_history_records(history_store.load(character_id=target_character_id))
     utility_panel = BuddyUtilityPanel(
         timer=utility_timer,
         alarm_scheduler=alarm_scheduler,
@@ -1733,6 +2028,8 @@ def initialize_application(
     character_library = BuddyCharacterLibrary(
         character_registry,
         active_character_id=target_character_id,
+        seasonal_enabled=seasonal_enabled,
+        favourites=settings.get("favourite_characters", []),
         always_on_top=always_on_top,
         screens_provider=screens_provider,
     )
@@ -1792,7 +2089,9 @@ def initialize_application(
         startup_manager=startup_mgr,
         tray_controller=tray_controller,
         notification_manager=notification_manager,
+        credential_store=credential_store or GroqCredentialStore(),
     )
+    context._sync_online_conversation_settings()
     context.last_startup_result = startup_mgr.synchronize_on_launch(
         bool(settings.get("start_with_windows", False))
     )
@@ -1808,6 +2107,7 @@ def initialize_application(
     buddy_window.moved.connect(lambda _x, _y: context._reposition_active_popups())
     buddy_window.close_to_tray_requested.connect(context._on_buddy_close_to_tray_requested)
     buddy_window.closed.connect(context._on_buddy_window_closed)
+    buddy_window.visibility_changed.connect(context._on_buddy_visibility_changed)
 
     tray_controller.show_requested.connect(context.activate_from_tray)
     tray_controller.hide_requested.connect(context.hide_buddy)
@@ -1826,7 +2126,9 @@ def initialize_application(
     interaction_menu.chat_requested.connect(context.open_chat_window)
     interaction_menu.menu_closed.connect(context._on_interaction_menu_closed)
     utility_panel.utility_settings_updated.connect(context.update_utility_settings)
-    character_library.character_selected.connect(context.switch_character)
+    character_library.character_selected.connect(context._on_library_character_selected)
+    character_library.seasonal_appearance_toggled.connect(context.set_seasonal_appearance_enabled)
+    character_library.favourites_changed.connect(context.update_favourite_characters)
     character_library.character_removed.connect(lambda _cid: settings_window.refresh_data_overview())
 
     interaction_controller.bubble_requested.connect(context._show_speech_bubble)
@@ -1837,6 +2139,7 @@ def initialize_application(
         lambda kind, dur: buddy_window.play_visual_feedback(kind, duration_ms=dur)
     )
     interaction_controller.mood_changed.connect(lambda snap: chat_window.set_mood(snap.mood))
+    interaction_controller.async_chat_reply_ready.connect(context._on_async_chat_reply_ready)
     interaction_controller.busy_state_changed.connect(context._on_busy_state_changed)
     chat_window.message_submitted.connect(context._on_chat_message_submitted)
     chat_window.busy_duration_selected.connect(context._on_busy_duration_selected)
@@ -2002,19 +2305,7 @@ def run_application(
         if context is not None:
             context._shutting_down = True
             context._exit_completed = True
-            context._stop_tray_retry()
-            context._cleanup_interaction_ui()
-            context.animation_controller.shutdown()
-            if context.tray_controller is not None:
-                context.tray_controller.cleanup()
-            if context.notification_manager is not None:
-                context.notification_manager.sound_player.stop()
-            if context.single_instance_guard is not None:
-                context.single_instance_guard.stop()
-            if context.onboarding_window is not None and context.onboarding_window.isVisible():
-                context.onboarding_window.close()
-            if context.main_window is not None:
-                context.main_window.close()
+            context._shutdown_runtime_components()
             context.qt_app.setQuitOnLastWindowClosed(True)
             if context.buddy_window.isVisible():
                 context.buddy_window.force_close()

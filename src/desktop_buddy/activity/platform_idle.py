@@ -45,6 +45,6 @@ def get_os_idle_seconds() -> float | None:
         last_input_ticks = int(lii.dwTime) & 0xFFFFFFFF
         elapsed_ms = (current_ticks - last_input_ticks) & 0xFFFFFFFF
         return elapsed_ms / 1000.0
-    except Exception as exc:
+    except (OSError, ctypes.ArgumentError, ValueError, TypeError) as exc:
         logger.debug("OS idle query failed (%s).", type(exc).__name__)
         return None

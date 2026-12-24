@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import tempfile
 import uuid
 from collections.abc import Callable
 from dataclasses import asdict
@@ -21,6 +20,7 @@ from desktop_buddy.utilities.models import (
     normalize_hhmm,
     normalize_task_priority,
 )
+from desktop_buddy.utils.atomic_io import atomic_write_text
 from desktop_buddy.utils.paths import get_app_data_dir
 
 logger = logging.getLogger("desktop_buddy.utilities.tasks")
@@ -347,22 +347,8 @@ class TaskManager(QObject):
             serialized_items.append(row)
 
         payload = json.dumps(serialized_items, indent=2, ensure_ascii=False) + "\n"
-        fd, tmp_name = tempfile.mkstemp(
-            dir=str(self._tasks_path.parent),
-            prefix=f".{TASKS_FILENAME}.",
-            suffix=".tmp",
-        )
-        tmp_path = Path(tmp_name)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(payload)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(tmp_path, self._tasks_path)
-            logger.debug("Saved %d local task record(s).", len(serialized_items))
-        finally:
-            if tmp_path.exists():
-                tmp_path.unlink(missing_ok=True)
+        atomic_write_text(self._tasks_path, payload)
+        logger.debug("Saved %d local task record(s).", len(serialized_items))
 
 
 def _validate_title(raw_title: Any) -> str:
@@ -397,7 +383,16 @@ def _coerce_task_item(raw: Any) -> TaskItem | None:
     title = raw.get("title")
     created_at = raw.get("created_at_utc")
     created_date = raw.get("created_date")
-    if not all(isinstance(v, str) and v.strip() for v in (task_id, title, created_at, created_date)):
+    if not (
+        isinstance(task_id, str)
+        and task_id.strip()
+        and isinstance(title, str)
+        and title.strip()
+        and isinstance(created_at, str)
+        and created_at.strip()
+        and isinstance(created_date, str)
+        and created_date.strip()
+    ):
         return None
     clean_title = " ".join(title.strip().split())[:MAX_TASK_TITLE_LENGTH]
     if not clean_title:

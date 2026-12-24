@@ -6,7 +6,14 @@ from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtGui import QCloseEvent, QHideEvent, QMouseEvent, QMoveEvent, QPixmap, QShowEvent
+from PySide6.QtGui import (
+    QCloseEvent,
+    QHideEvent,
+    QMouseEvent,
+    QMoveEvent,
+    QPixmap,
+    QShowEvent,
+)
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from desktop_buddy.core.constants import (
@@ -141,16 +148,28 @@ class BuddyWindow(QWidget):
         return self._animation_controller
 
     def bind_animation_controller(self, controller: AnimationController) -> None:
-        """Connect an AnimationController's frame stream to BuddySurface."""
+        """Connect an AnimationController's frame, 2.5D rig, and seasonal effect streams to BuddySurface."""
         if self._animation_controller is controller:
             return
         if self._animation_controller is not None:
-            try:
-                self._animation_controller.frame_ready.disconnect(self.set_character_frame)
-            except (RuntimeError, TypeError):
-                pass
+            for sig, slot in (
+                (self._animation_controller.frame_ready, self.set_character_frame),
+                (self._animation_controller.rig_bundle_changed, self.surface.set_rig_bundle),
+                (self._animation_controller.pose_ready, self.surface.set_rig_pose),
+                (self._animation_controller.seasonal_effect_changed, self.surface.set_seasonal_effect_config),
+            ):
+                try:
+                    sig.disconnect(slot)
+                except (RuntimeError, TypeError):
+                    pass
         self._animation_controller = controller
         controller.frame_ready.connect(self.set_character_frame)
+        controller.rig_bundle_changed.connect(self.surface.set_rig_bundle)
+        controller.pose_ready.connect(self.surface.set_rig_pose)
+        controller.seasonal_effect_changed.connect(self.surface.set_seasonal_effect_config)
+        self.surface.set_rig_bundle(controller.active_rig_bundle())
+        self.surface.set_rig_pose(controller.active_rig_pose())
+        self.surface.set_seasonal_effect_config(controller.seasonal_state.effect_config)
         self.set_character_frame(controller.current_pixmap())
 
     def set_character_frame(self, pixmap: QPixmap | None) -> None:
