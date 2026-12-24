@@ -5,9 +5,9 @@
   "failedChecks": 0,
   "passRate": 100,
   "groundingFailures": 0,
-  "medianLatencyMs": 0.499,
-  "p95LatencyMs": 0.806,
-  "rssMb": 131.08,
+  "medianLatencyMs": 0.634,
+  "p95LatencyMs": 1.067,
+  "rssMb": 130.14,
   "perCharacter": {
     "snowman": {
       "total": 400,
@@ -338,8 +338,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.467,
-          "p95LatencyMs": 1.021
+          "medianLatencyMs": 0.541,
+          "p95LatencyMs": 0.879
         },
         "250": {
           "turns": 250,
@@ -350,8 +350,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.415,
-          "p95LatencyMs": 0.767
+          "medianLatencyMs": 0.546,
+          "p95LatencyMs": 0.873
         },
         "500": {
           "turns": 500,
@@ -362,8 +362,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.415,
-          "p95LatencyMs": 0.734
+          "medianLatencyMs": 0.559,
+          "p95LatencyMs": 0.916
         },
         "1000": {
           "turns": 1000,
@@ -374,12 +374,12 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.396,
-          "p95LatencyMs": 0.656
+          "medianLatencyMs": 0.516,
+          "p95LatencyMs": 0.86
         }
       },
-      "rssMb": 89.51,
-      "heapUsedMb": 21.1
+      "rssMb": 89.36,
+      "heapUsedMb": 18.04
     },
     "minecraft_steve": {
       "checkpoints": {
@@ -392,8 +392,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.405,
-          "p95LatencyMs": 0.642
+          "medianLatencyMs": 0.535,
+          "p95LatencyMs": 0.698
         },
         "250": {
           "turns": 250,
@@ -404,8 +404,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.389,
-          "p95LatencyMs": 0.626
+          "medianLatencyMs": 0.485,
+          "p95LatencyMs": 0.698
         },
         "500": {
           "turns": 500,
@@ -416,8 +416,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.415,
-          "p95LatencyMs": 0.634
+          "medianLatencyMs": 0.475,
+          "p95LatencyMs": 0.698
         },
         "1000": {
           "turns": 1000,
@@ -428,12 +428,12 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.386,
-          "p95LatencyMs": 0.601
+          "medianLatencyMs": 0.499,
+          "p95LatencyMs": 0.869
         }
       },
-      "rssMb": 91.41,
-      "heapUsedMb": 30.49
+      "rssMb": 89.75,
+      "heapUsedMb": 27.55
     },
     "shinobu": {
       "checkpoints": {
@@ -446,8 +446,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.359,
-          "p95LatencyMs": 0.612
+          "medianLatencyMs": 0.543,
+          "p95LatencyMs": 0.782
         },
         "250": {
           "turns": 250,
@@ -458,8 +458,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.352,
-          "p95LatencyMs": 0.563
+          "medianLatencyMs": 0.45,
+          "p95LatencyMs": 0.751
         },
         "500": {
           "turns": 500,
@@ -470,8 +470,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.366,
-          "p95LatencyMs": 0.555
+          "medianLatencyMs": 0.409,
+          "p95LatencyMs": 0.67
         },
         "1000": {
           "turns": 1000,
@@ -482,12 +482,12 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.357,
-          "p95LatencyMs": 0.561
+          "medianLatencyMs": 0.423,
+          "p95LatencyMs": 0.746
         }
       },
-      "rssMb": 90.84,
-      "heapUsedMb": 22.21
+      "rssMb": 90.33,
+      "heapUsedMb": 19.57
     },
     "mitsuri": {
       "checkpoints": {
@@ -500,8 +500,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.327,
-          "p95LatencyMs": 0.535
+          "medianLatencyMs": 0.387,
+          "p95LatencyMs": 0.623
         },
         "250": {
           "turns": 250,
@@ -512,8 +512,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.33,
-          "p95LatencyMs": 0.496
+          "medianLatencyMs": 0.475,
+          "p95LatencyMs": 0.815
         },
         "500": {
           "turns": 500,
@@ -524,8 +524,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.337,
-          "p95LatencyMs": 0.571
+          "medianLatencyMs": 0.482,
+          "p95LatencyMs": 0.944
         },
         "1000": {
           "turns": 1000,
@@ -536,12 +536,12 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.332,
-          "p95LatencyMs": 0.516
+          "medianLatencyMs": 0.412,
+          "p95LatencyMs": 0.835
         }
       },
-      "rssMb": 90.62,
-      "heapUsedMb": 30.94
+      "rssMb": 92.73,
+      "heapUsedMb": 28.6
     },
     "obanai": {
       "checkpoints": {
@@ -554,8 +554,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.324,
-          "p95LatencyMs": 0.514
+          "medianLatencyMs": 0.339,
+          "p95LatencyMs": 0.535
         },
         "250": {
           "turns": 250,
@@ -566,8 +566,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.332,
-          "p95LatencyMs": 0.512
+          "medianLatencyMs": 0.376,
+          "p95LatencyMs": 0.61
         },
         "500": {
           "turns": 500,
@@ -578,8 +578,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.338,
-          "p95LatencyMs": 0.526
+          "medianLatencyMs": 0.399,
+          "p95LatencyMs": 0.617
         },
         "1000": {
           "turns": 1000,
@@ -590,12 +590,12 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.337,
-          "p95LatencyMs": 0.526
+          "medianLatencyMs": 0.418,
+          "p95LatencyMs": 0.684
         }
       },
-      "rssMb": 90.43,
-      "heapUsedMb": 22.26
+      "rssMb": 90.93,
+      "heapUsedMb": 20.11
     },
     "giyu": {
       "checkpoints": {
@@ -608,8 +608,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.34,
-          "p95LatencyMs": 0.551
+          "medianLatencyMs": 0.578,
+          "p95LatencyMs": 0.99
         },
         "250": {
           "turns": 250,
@@ -620,8 +620,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.324,
-          "p95LatencyMs": 0.522
+          "medianLatencyMs": 0.553,
+          "p95LatencyMs": 0.953
         },
         "500": {
           "turns": 500,
@@ -632,8 +632,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.334,
-          "p95LatencyMs": 0.543
+          "medianLatencyMs": 0.461,
+          "p95LatencyMs": 0.89
         },
         "1000": {
           "turns": 1000,
@@ -644,12 +644,12 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.339,
-          "p95LatencyMs": 0.537
+          "medianLatencyMs": 0.376,
+          "p95LatencyMs": 0.745
         }
       },
-      "rssMb": 90.77,
-      "heapUsedMb": 24.83
+      "rssMb": 90.98,
+      "heapUsedMb": 22.82
     },
     "tanjiro": {
       "checkpoints": {
@@ -662,8 +662,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.322,
-          "p95LatencyMs": 0.556
+          "medianLatencyMs": 0.46,
+          "p95LatencyMs": 0.661
         },
         "250": {
           "turns": 250,
@@ -674,8 +674,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.322,
-          "p95LatencyMs": 0.524
+          "medianLatencyMs": 0.485,
+          "p95LatencyMs": 0.685
         },
         "500": {
           "turns": 500,
@@ -686,8 +686,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.333,
-          "p95LatencyMs": 0.555
+          "medianLatencyMs": 0.465,
+          "p95LatencyMs": 0.798
         },
         "1000": {
           "turns": 1000,
@@ -698,12 +698,12 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.334,
-          "p95LatencyMs": 0.572
+          "medianLatencyMs": 0.473,
+          "p95LatencyMs": 0.814
         }
       },
-      "rssMb": 91.13,
-      "heapUsedMb": 31.88
+      "rssMb": 90.86,
+      "heapUsedMb": 29.86
     },
     "nezuko": {
       "checkpoints": {
@@ -716,8 +716,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.364,
-          "p95LatencyMs": 0.568
+          "medianLatencyMs": 0.349,
+          "p95LatencyMs": 0.51
         },
         "250": {
           "turns": 250,
@@ -728,8 +728,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.37,
-          "p95LatencyMs": 0.625
+          "medianLatencyMs": 0.359,
+          "p95LatencyMs": 0.553
         },
         "500": {
           "turns": 500,
@@ -740,8 +740,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.413,
-          "p95LatencyMs": 0.671
+          "medianLatencyMs": 0.38,
+          "p95LatencyMs": 0.625
         },
         "1000": {
           "turns": 1000,
@@ -752,12 +752,12 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.377,
-          "p95LatencyMs": 0.631
+          "medianLatencyMs": 0.398,
+          "p95LatencyMs": 0.629
         }
       },
-      "rssMb": 91.19,
-      "heapUsedMb": 25.17
+      "rssMb": 92.27,
+      "heapUsedMb": 23.32
     },
     "yuki": {
       "checkpoints": {
@@ -770,8 +770,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.338,
-          "p95LatencyMs": 0.592
+          "medianLatencyMs": 0.482,
+          "p95LatencyMs": 0.897
         },
         "250": {
           "turns": 250,
@@ -782,8 +782,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.364,
-          "p95LatencyMs": 0.597
+          "medianLatencyMs": 0.441,
+          "p95LatencyMs": 0.83
         },
         "500": {
           "turns": 500,
@@ -794,8 +794,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.353,
-          "p95LatencyMs": 0.601
+          "medianLatencyMs": 0.45,
+          "p95LatencyMs": 0.784
         },
         "1000": {
           "turns": 1000,
@@ -806,12 +806,12 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.344,
-          "p95LatencyMs": 0.581
+          "medianLatencyMs": 0.432,
+          "p95LatencyMs": 0.754
         }
       },
-      "rssMb": 91.78,
-      "heapUsedMb": 32.05
+      "rssMb": 124.43,
+      "heapUsedMb": 29.93
     },
     "ginger": {
       "checkpoints": {
@@ -824,8 +824,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.314,
-          "p95LatencyMs": 0.477
+          "medianLatencyMs": 0.365,
+          "p95LatencyMs": 0.651
         },
         "250": {
           "turns": 250,
@@ -836,8 +836,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.325,
-          "p95LatencyMs": 0.504
+          "medianLatencyMs": 0.374,
+          "p95LatencyMs": 0.641
         },
         "500": {
           "turns": 500,
@@ -848,8 +848,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.333,
-          "p95LatencyMs": 0.517
+          "medianLatencyMs": 0.404,
+          "p95LatencyMs": 0.641
         },
         "1000": {
           "turns": 1000,
@@ -860,12 +860,12 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.329,
-          "p95LatencyMs": 0.511
+          "medianLatencyMs": 0.42,
+          "p95LatencyMs": 0.693
         }
       },
-      "rssMb": 124.34,
-      "heapUsedMb": 22.46
+      "rssMb": 126.18,
+      "heapUsedMb": 36.21
     },
     "peppermint": {
       "checkpoints": {
@@ -878,8 +878,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.396,
-          "p95LatencyMs": 0.674
+          "medianLatencyMs": 0.646,
+          "p95LatencyMs": 1.38
         },
         "250": {
           "turns": 250,
@@ -890,8 +890,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.365,
-          "p95LatencyMs": 0.646
+          "medianLatencyMs": 0.546,
+          "p95LatencyMs": 1.192
         },
         "500": {
           "turns": 500,
@@ -902,8 +902,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.37,
-          "p95LatencyMs": 0.601
+          "medianLatencyMs": 0.461,
+          "p95LatencyMs": 0.956
         },
         "1000": {
           "turns": 1000,
@@ -914,12 +914,12 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.35,
-          "p95LatencyMs": 0.563
+          "medianLatencyMs": 0.427,
+          "p95LatencyMs": 0.801
         }
       },
-      "rssMb": 124.49,
-      "heapUsedMb": 26.63
+      "rssMb": 127.04,
+      "heapUsedMb": 40.21
     },
     "lumi": {
       "checkpoints": {
@@ -932,8 +932,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.321,
-          "p95LatencyMs": 0.476
+          "medianLatencyMs": 0.334,
+          "p95LatencyMs": 0.657
         },
         "250": {
           "turns": 250,
@@ -944,8 +944,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.321,
-          "p95LatencyMs": 0.526
+          "medianLatencyMs": 0.402,
+          "p95LatencyMs": 0.856
         },
         "500": {
           "turns": 500,
@@ -956,8 +956,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.319,
-          "p95LatencyMs": 0.507
+          "medianLatencyMs": 0.407,
+          "p95LatencyMs": 0.764
         },
         "1000": {
           "turns": 1000,
@@ -968,12 +968,12 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.325,
-          "p95LatencyMs": 0.512
+          "medianLatencyMs": 0.429,
+          "p95LatencyMs": 0.762
         }
       },
-      "rssMb": 133.83,
-      "heapUsedMb": 27.47
+      "rssMb": 133.32,
+      "heapUsedMb": 41.02
     },
     "holly": {
       "checkpoints": {
@@ -986,8 +986,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.317,
-          "p95LatencyMs": 0.563
+          "medianLatencyMs": 0.377,
+          "p95LatencyMs": 0.623
         },
         "250": {
           "turns": 250,
@@ -998,8 +998,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.32,
-          "p95LatencyMs": 0.543
+          "medianLatencyMs": 0.394,
+          "p95LatencyMs": 0.677
         },
         "500": {
           "turns": 500,
@@ -1010,8 +1010,8 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.312,
-          "p95LatencyMs": 0.525
+          "medianLatencyMs": 0.394,
+          "p95LatencyMs": 0.654
         },
         "1000": {
           "turns": 1000,
@@ -1022,12 +1022,12 @@
           "factsCount": 1,
           "entitiesCount": 5,
           "recentTurnsCount": 12,
-          "medianLatencyMs": 0.31,
-          "p95LatencyMs": 0.507
+          "medianLatencyMs": 0.374,
+          "p95LatencyMs": 0.641
         }
       },
-      "rssMb": 131.08,
-      "heapUsedMb": 29.69
+      "rssMb": 130.14,
+      "heapUsedMb": 43.59
     }
   },
   "firstFailurePerCategory": {},
