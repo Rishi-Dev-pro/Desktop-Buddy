@@ -210,6 +210,13 @@ EMOTION_MAPPINGS: dict[InteractionCategory, EmotionSpec] = {
 }
 
 
+_RIG_NATIVE_CATEGORY_STATES: dict[InteractionCategory, str] = {
+    InteractionCategory.PET: "petting",
+    InteractionCategory.PLAY: "playing",
+    InteractionCategory.GREETING: "waving",
+}
+
+
 def resolve_emotion_and_state(
     category: InteractionCategory,
     supported_states: Sequence[str],
@@ -225,6 +232,9 @@ def resolve_emotion_and_state(
         override = profile_overrides.get(category.value)
         if override:
             candidates.append(normalize_animation_state(override))
+    rig_native = _RIG_NATIVE_CATEGORY_STATES.get(category)
+    if rig_native and rig_native in supported_set:
+        candidates.append(rig_native)
     candidates.append(spec.preferred_state.value)
     candidates.append(spec.fallback_state.value)
     candidates.append(AnimationState.IDLE.value)

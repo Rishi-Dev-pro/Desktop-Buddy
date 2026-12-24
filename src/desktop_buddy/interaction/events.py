@@ -86,3 +86,5 @@ class InteractionReaction:
     cooldown_seconds: float = 0.0
     record_history: bool = False
     visual_feedback: str = ""
+    engine_source: str = ""
+    fallback_reason: str = ""

@@ -210,6 +210,51 @@ class MoodEngine:
         )
         return self._snapshot
 
+    def export_state(self) -> dict[str, object]:
+        """Export current mood state for isolated per-character session preservation."""
+        return {
+            "mood": self._snapshot.mood.value,
+            "intensity": float(self._snapshot.intensity),
+            "reason": str(self._snapshot.reason),
+            "updated_at": float(self._snapshot.updated_at),
+            "source": str(self._snapshot.source),
+            "last_meaningful_at": float(self._last_meaningful_interaction_at),
+            "transient_until": self._transient_until,
+        }
+
+    def restore_state(
+        self,
+        snapshot: dict[str, object] | None,
+        *,
+        character_id: str,
+        profile: PersonalityProfile | None = None,
+    ) -> MoodSnapshot:
+        """Restore isolated mood state for ``character_id`` or start at its clean baseline."""
+        if not isinstance(snapshot, dict) or not self._enabled:
+            return self.set_character(character_id, profile)
+        self._tendency = tendency_for_character(character_id, profile)
+        now = self._monotonic()
+        try:
+            mood = CompanionMood(str(snapshot.get("mood", self._tendency.baseline_mood.value)))
+        except ValueError:
+            mood = self._tendency.baseline_mood
+        intensity_raw = snapshot.get("intensity", 0.65)
+        intensity = max(0.0, min(1.0, float(intensity_raw))) if isinstance(intensity_raw, (int, float)) else 0.65
+        last_at_raw = snapshot.get("last_meaningful_at", now)
+        self._last_meaningful_interaction_at = float(last_at_raw) if isinstance(last_at_raw, (int, float)) else now
+        trans_raw = snapshot.get("transient_until")
+        self._transient_until = float(trans_raw) if isinstance(trans_raw, (int, float)) else None
+        self._snapshot = MoodSnapshot(
+            mood=mood,
+            intensity=intensity,
+            reason=str(snapshot.get("reason", "restored_session")),
+            updated_at=float(snapshot.get("updated_at", now))
+            if isinstance(snapshot.get("updated_at"), (int, float))
+            else now,
+            source=str(snapshot.get("source", "session_restore")),
+        )
+        return self._snapshot
+
     def set_policy(
         self,
         *,
@@ -335,6 +380,39 @@ class MoodEngine:
             mood=new_mood,
             intensity=intensity,
             reason=category.value,
+            updated_at=now,
+            source=source,
+        )
+        return self._snapshot
+
+    def sync_external_mood(
+        self,
+        mood_name: str,
+        *,
+        reason: str = "external_engine",
+        source: str = "node_ts_engine",
+    ) -> MoodSnapshot:
+        """Synchronize UI/controller mood from the active sidecar personality engine."""
+        now = self._monotonic()
+        self._last_meaningful_interaction_at = now
+        if not self._enabled:
+            return self._snapshot
+
+        cleaned = str(mood_name or "").strip().lower()
+        resolved = self._snapshot.mood
+        if cleaned == "concerned":
+            resolved = CompanionMood.CALM
+        else:
+            for member in CompanionMood:
+                if member.value == cleaned:
+                    resolved = member
+                    break
+
+        self._transient_until = now + (60.0 * (0.85 + 0.3 * self._sensitivity))
+        self._snapshot = MoodSnapshot(
+            mood=resolved,
+            intensity=0.78,
+            reason=cleaned or reason,
             updated_at=now,
             source=source,
         )
