@@ -47,6 +47,15 @@ from desktop_buddy.ui.positioning import (
     calculate_anchored_popup_position,
     get_qt_screen_bounds,
 )
+from desktop_buddy.ui.theme import (
+    FONT_STACK,
+    FrostHairlineDivider,
+    SnowfallOverlay,
+    WinterFrame,
+    WinterPalette,
+    winter_controls_qss,
+    winter_scrollbar_qss,
+)
 
 _PREVIEW_STATES: tuple[tuple[str, str], ...] = (
     ("idle", "Idle"),
@@ -78,292 +87,292 @@ _KNOWN_CATEGORIES: frozenset[str] = frozenset(
     }
 )
 
-_LIBRARY_QSS = """
-QFrame#characterLibraryCard {
-    background-color: #FFF9F2;
-    border: 1.5px solid #E5D6C3;
-    border-radius: 16px;
-}
-QLabel {
-    color: #3D2B1F;
-    font-family: 'Segoe UI', sans-serif;
-}
-QLabel#libraryTitle {
-    font-size: 14px;
-    font-weight: 700;
-    color: #2D2118;
-}
-QLabel#libraryCountBadge {
-    background-color: #EEF2FF;
-    color: #3730A3;
-    border: 1px solid #C7D2FE;
-    border-radius: 9px;
-    padding: 2px 8px;
-    font-size: 10px;
-    font-weight: 700;
-}
-QLabel#sectionHeader {
-    color: #6B5344;
-    font-size: 10px;
-    font-weight: 700;
-    padding: 4px 2px 1px 2px;
+_P = WinterPalette
+_LIBRARY_QSS = f"""
+QFrame#characterLibraryCard {{
+    background-color: {_P.DEEP_WINTER_BLUE};
+    border: 1.5px solid {_P.BORDER_BRIGHT};
+    border-radius: 18px;
+}}
+QLabel {{
+    color: {_P.SNOW_WHITE};
+    font-family: {FONT_STACK};
     background: transparent;
-}
-QLabel#detailName {
+}}
+QLabel#libraryTitle {{
+    font-size: 15px;
+    font-weight: 700;
+    color: {_P.SNOW_WHITE};
+}}
+QLabel#libraryCountBadge {{
+    background-color: {_P.FROST_SELECTED};
+    color: {_P.ICY_CYAN};
+    border: 1px solid {_P.BORDER_BRIGHT};
+    border-radius: 9px;
+    padding: 2px 9px;
+    font-size: 10px;
+    font-weight: 700;
+}}
+QLabel#sectionHeader {{
+    color: {_P.WARM_GOLD};
+    font-size: 10px;
+    font-weight: 700;
+    padding: 5px 3px 2px 3px;
+    letter-spacing: 0.4px;
+    background: transparent;
+}}
+QLabel#detailName {{
     font-size: 16px;
     font-weight: 700;
-    color: #1E1B2E;
-}
-QLabel#mutedCaption {
-    color: #6B5647;
+    color: {_P.SNOW_WHITE};
+}}
+QLabel#mutedCaption {{
+    color: {_P.FROSTED_BLUE};
     font-size: 11px;
-}
-QLabel#seasonalCaption {
-    color: #0F766E;
+}}
+QLabel#seasonalCaption {{
+    color: {_P.ICY_CYAN};
     font-size: 11px;
     font-weight: 600;
-}
-QLabel#emptySearchLabel {
-    color: #6B5647;
+}}
+QLabel#emptySearchLabel {{
+    color: {_P.MUTED_STARLIGHT};
     font-size: 12px;
     padding: 18px 8px;
-}
-QLabel#statusFeedbackError {
-    color: #B91C1C;
+}}
+QLabel#statusFeedbackError {{
+    color: {_P.ERR_FG};
     font-size: 11px;
     font-weight: 600;
-}
-QLabel#statusFeedbackOk {
-    color: #047857;
+}}
+QLabel#statusFeedbackOk {{
+    color: {_P.OK_FG};
     font-size: 11px;
     font-weight: 600;
-}
-QLabel#originBadge {
-    background-color: #F3E8D8;
-    color: #4A3728;
+}}
+QLabel#originBadge {{
+    background-color: {_P.FROST_CHIP};
+    color: {_P.WARM_GOLD};
+    border: 1px solid {_P.BORDER_GOLD};
     border-radius: 8px;
     padding: 2px 8px;
     font-size: 10px;
     font-weight: 700;
-}
-QLineEdit#librarySearchInput {
-    background-color: #FFFFFF;
-    color: #2D2118;
-    border: 1px solid #DFCEBA;
-    border-radius: 8px;
-    padding: 5px 9px;
+}}
+QLineEdit#librarySearchInput {{
+    background-color: {_P.FROST_INPUT};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.BORDER_FROST};
+    border-radius: 9px;
+    padding: 5px 10px;
     font-size: 11px;
-}
-QLineEdit#librarySearchInput:focus {
-    border-color: #4F46E5;
-}
-QPushButton#libraryCloseBtn {
+}}
+QLineEdit#librarySearchInput:focus {{
+    border-color: {_P.ICY_CYAN};
+}}
+QPushButton#libraryCloseBtn {{
     background-color: transparent;
-    color: #6B5647;
+    color: {_P.FROSTED_BLUE};
     border: none;
     border-radius: 8px;
     font-size: 14px;
     font-weight: 700;
     padding: 2px 7px;
-}
-QPushButton#libraryCloseBtn:hover {
-    background-color: #F3E8D8;
-    color: #2D2118;
-}
-QPushButton[role="filterPill"] {
-    background-color: #FFFFFF;
-    color: #5C4433;
-    border: 1px solid #E5D6C3;
+}}
+QPushButton#libraryCloseBtn:hover {{
+    background-color: {_P.FROST_HOVER};
+    color: {_P.SNOW_WHITE};
+}}
+QPushButton[role="filterPill"] {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    color: {_P.FROSTED_BLUE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 10px;
-    padding: 3px 9px;
+    padding: 4px 10px;
     font-size: 10px;
     font-weight: 600;
-}
-QPushButton[role="filterPill"]:hover {
-    background-color: #FFF4E6;
-    border-color: #D9A066;
-}
-QPushButton[role="filterPill"]:checked {
-    background-color: #4F46E5;
-    color: #FFFFFF;
-    border-color: #4338CA;
-}
-QPushButton[role="poseChip"] {
-    background-color: #FFF8F0;
-    color: #4A3728;
-    border: 1px solid #E5D6C3;
+}}
+QPushButton[role="filterPill"]:hover {{
+    background-color: {_P.FROST_HOVER};
+    border-color: {_P.BORDER_BRIGHT};
+    color: {_P.SNOW_WHITE};
+}}
+QPushButton[role="filterPill"]:checked {{
+    background-color: {_P.PRIMARY_BG};
+    color: {_P.SNOW_WHITE};
+    border-color: {_P.ICY_CYAN};
+}}
+QPushButton[role="poseChip"] {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    color: {_P.FROSTED_BLUE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 8px;
     padding: 3px 8px;
     font-size: 10px;
     font-weight: 600;
-}
-QPushButton[role="poseChip"]:hover {
-    background-color: #FFF0DB;
-    border-color: #D9A066;
-}
-QPushButton[role="poseChip"]:checked {
-    background-color: #EEF2FF;
-    color: #312E81;
-    border-color: #4F46E5;
-}
-QPushButton[role="favBtn"] {
+}}
+QPushButton[role="poseChip"]:hover {{
+    background-color: {_P.FROST_HOVER};
+    border-color: {_P.BORDER_BRIGHT};
+    color: {_P.SNOW_WHITE};
+}}
+QPushButton[role="poseChip"]:checked {{
+    background-color: {_P.FROST_SELECTED};
+    color: {_P.ICY_CYAN};
+    border-color: {_P.ICY_CYAN};
+}}
+QPushButton[role="favBtn"] {{
     background: transparent;
     border: none;
-    color: #9A8473;
+    color: {_P.MUTED_STARLIGHT};
     font-size: 13px;
     font-weight: 700;
     padding: 0px;
-}
-QPushButton[role="favBtn"]:checked {
-    color: #D97706;
-}
-QPushButton[role="charCard"] {
-    background-color: #FFFFFF;
-    color: #2D2118;
-    border: 1.5px solid #E5D6C3;
+}}
+QPushButton[role="favBtn"]:checked {{
+    color: {_P.WARM_GOLD};
+}}
+QPushButton[role="charCard"] {{
+    background-color: {_P.FROST_ELEVATED};
+    color: {_P.SNOW_WHITE};
+    border: 1.5px solid {_P.BORDER_FROST};
     border-radius: 11px;
     padding: 0px;
     text-align: left;
-}
-QPushButton[role="charCard"]:hover {
-    background-color: #FFF4E6;
-    border-color: #D9A066;
-}
-QPushButton[role="charCard"]:checked {
-    background-color: #EEF2FF;
-    border-color: #4F46E5;
-}
-QLabel[role="cardTitle"] {
-    color: #2D2118;
+}}
+QPushButton[role="charCard"]:hover {{
+    background-color: {_P.FROST_HOVER};
+    border-color: {_P.BORDER_BRIGHT};
+}}
+QPushButton[role="charCard"]:checked {{
+    background-color: {_P.FROST_SELECTED};
+    border-color: {_P.ICY_CYAN};
+}}
+QLabel[role="cardTitle"] {{
+    color: {_P.SNOW_WHITE};
     font-size: 11px;
     font-weight: 700;
     background: transparent;
-}
-QPushButton[role="charCard"]:checked QLabel[role="cardTitle"] {
-    color: #312E81;
-}
-QLabel[role="cardSub"] {
-    color: #6B5647;
+}}
+QPushButton[role="charCard"]:checked QLabel[role="cardTitle"] {{
+    color: {_P.ICY_CYAN};
+}}
+QLabel[role="cardSub"] {{
+    color: {_P.MUTED_STARLIGHT};
     font-size: 10px;
     background: transparent;
-}
-QPushButton[role="charCard"]:checked QLabel[role="cardSub"] {
-    color: #4338CA;
-}
-QLabel[role="activeChip"] {
-    background-color: #D1FAE5;
-    color: #065F46;
+}}
+QPushButton[role="charCard"]:checked QLabel[role="cardSub"] {{
+    color: {_P.FROSTED_BLUE};
+}}
+QLabel[role="activeChip"] {{
+    background-color: {_P.PINE_SURFACE};
+    color: {_P.PINE_LIGHT};
+    border: 1px solid {_P.MUTED_PINE};
     border-radius: 6px;
     padding: 1px 5px;
     font-size: 9px;
     font-weight: 700;
-}
-QLabel[role="holidayChip"] {
-    background-color: #FEE2E2;
-    color: #991B1B;
+}}
+QLabel[role="holidayChip"] {{
+    background-color: {_P.CRIMSON_SURFACE};
+    color: {_P.CRIMSON_LIGHT};
+    border: 1px solid {_P.CHRISTMAS_CRIMSON};
     border-radius: 6px;
     padding: 1px 5px;
     font-size: 9px;
     font-weight: 700;
-}
-QPushButton[role="panelBtn"] {
-    background-color: #FFFFFF;
-    color: #4A3728;
-    border: 1px solid #E5D6C3;
+}}
+QPushButton[role="panelBtn"] {{
+    background-color: {_P.FROST_ELEVATED};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 8px;
     padding: 5px 10px;
     font-size: 11px;
     font-weight: 600;
-}
-QPushButton[role="panelBtn"]:hover {
-    background-color: #FFF4E6;
-    border-color: #D9A066;
-}
-QPushButton[role="panelBtn"]:disabled {
-    color: #B6A394;
-    background-color: #F8F3ED;
-}
-QPushButton[role="dangerBtn"] {
-    background-color: #FEF2F2;
-    color: #B91C1C;
-    border: 1px solid #FECACA;
+}}
+QPushButton[role="panelBtn"]:hover {{
+    background-color: {_P.FROST_HOVER};
+    border-color: {_P.ICY_CYAN};
+}}
+QPushButton[role="panelBtn"]:disabled {{
+    color: {_P.MUTED_STARLIGHT};
+    background-color: {_P.MIDNIGHT_NAVY};
+}}
+QPushButton[role="dangerBtn"] {{
+    background-color: {_P.ERR_BG};
+    color: {_P.ERR_FG};
+    border: 1px solid {_P.ERR_BORDER};
     border-radius: 8px;
     padding: 5px 10px;
     font-size: 11px;
     font-weight: 600;
-}
-QPushButton[role="dangerBtn"]:hover {
-    background-color: #FEE2E2;
-}
-QPushButton[role="dangerBtn"]:disabled {
-    background-color: #F8F3ED;
-    color: #B6A394;
-    border-color: #E5D6C3;
-}
-QPushButton[role="primaryBtn"] {
-    background-color: #4F46E5;
-    color: #FFFFFF;
-    border: 1px solid #4338CA;
+}}
+QPushButton[role="dangerBtn"]:hover {{
+    background-color: #4A2230;
+}}
+QPushButton[role="dangerBtn"]:disabled {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    color: {_P.MUTED_STARLIGHT};
+    border-color: {_P.BORDER_FROST};
+}}
+QPushButton[role="primaryBtn"] {{
+    background-color: {_P.PRIMARY_BG};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.PRIMARY_BORDER};
     border-radius: 8px;
     padding: 6px 12px;
     font-size: 11px;
     font-weight: 700;
-}
-QPushButton[role="primaryBtn"]:hover {
-    background-color: #4338CA;
-}
-QPushButton[role="primaryBtn"]:disabled {
-    background-color: #C7D2FE;
-    border-color: #A5B4FC;
-    color: #4338CA;
-}
-QCheckBox {
-    color: #2D2118;
-    font-size: 11px;
-    font-weight: 600;
-    spacing: 6px;
-}
-QComboBox {
-    background-color: #FFFFFF;
-    color: #3D2B1F;
-    border: 1px solid #DFCEBA;
+}}
+QPushButton[role="primaryBtn"]:hover {{
+    background-color: {_P.PRIMARY_HOVER};
+}}
+QPushButton[role="primaryBtn"]:disabled {{
+    background-color: {_P.PRIMARY_DISABLED_BG};
+    border-color: {_P.BORDER_FROST};
+    color: {_P.PRIMARY_DISABLED_FG};
+}}
+QComboBox {{
+    background-color: {_P.FROST_INPUT};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 7px;
     padding: 3px 8px;
     min-height: 22px;
     font-size: 11px;
-}
-QComboBox:hover {
-    border-color: #D9A066;
-}
-QFrame#subCard {
-    background-color: #FFFFFF;
-    border: 1px solid #ECE0D1;
-    border-radius: 12px;
-}
-QScrollArea, QWidget#libraryListContainer {
+}}
+QComboBox:hover {{
+    border-color: {_P.ICY_CYAN};
+}}
+QComboBox QAbstractItemView {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    color: {_P.SNOW_WHITE};
+    selection-background-color: {_P.FROST_SELECTED};
+    selection-color: {_P.ICY_CYAN};
+    border: 1px solid {_P.BORDER_BRIGHT};
+    outline: none;
+}}
+QFrame#subCard {{
+    background-color: {_P.FROST_ELEVATED};
+    border: 1px solid {_P.BORDER_FROST};
+    border-radius: 13px;
+}}
+QFrame#previewStage {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    border: 1px solid {_P.BORDER_BRIGHT};
+    border-radius: 16px;
+}}
+QScrollArea, QWidget#libraryListContainer {{
     border: none;
     background-color: transparent;
-}
-QScrollBar:vertical {
-    background: transparent;
-    width: 6px;
-    margin: 2px 0px;
-}
-QScrollBar::handle:vertical {
-    background: #D9C7B2;
-    border-radius: 3px;
-    min-height: 24px;
-}
-QScrollBar::handle:vertical:hover {
-    background: #C4A98B;
-}
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
-    height: 0px;
-}
-QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
-    background: transparent;
-}
-"""
+}}
+QCheckBox#libraryPreviewSeasonalCb {{
+    font-size: 11px;
+    font-weight: 600;
+}}
+""" + winter_controls_qss(indicator_size=13, font_size=11) + winter_scrollbar_qss()
 
 
 def _build_library_flags(*, always_on_top: bool = True) -> Qt.WindowType:
@@ -457,6 +466,7 @@ class BuddyCharacterLibrary(QWidget):
         self._thumb_cache: dict[Path, QPixmap] = {}
         self._preview_manifest: CharacterManifest | None = None
         self._preview_visible: bool = False
+        self._visual_effects_enabled: bool = True
 
         # Dedicated preview controller reusing existing AnimationController + Phase 04 RigRenderer.
         self._preview_loader = CharacterAssetLoader()
@@ -486,14 +496,14 @@ class BuddyCharacterLibrary(QWidget):
         root_layout = QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 0)
 
-        self._card = QFrame(self)
+        self._card = WinterFrame(self, show_motif=False)
         self._card.setObjectName("characterLibraryCard")
         self._card.setStyleSheet(_LIBRARY_QSS)
         root_layout.addWidget(self._card)
 
         card_layout = QVBoxLayout(self._card)
         card_layout.setContentsMargins(12, 10, 12, 11)
-        card_layout.setSpacing(8)
+        card_layout.setSpacing(7)
 
         # 1. Draggable header bar
         self._header_bar = QWidget(self._card)
@@ -517,6 +527,7 @@ class BuddyCharacterLibrary(QWidget):
         header_layout.addStretch(1)
         header_layout.addWidget(self._close_btn)
         card_layout.addWidget(self._header_bar)
+        card_layout.addWidget(FrostHairlineDivider(self._card))
 
         # 2. Search & Category discovery bar
         filter_row = QHBoxLayout()
@@ -594,10 +605,19 @@ class BuddyCharacterLibrary(QWidget):
 
         preview_row = QHBoxLayout()
         preview_row.addStretch(1)
-        self.preview_surface = BuddySurface(right_card)
+        preview_stage = WinterFrame(right_card, show_motif=True)
+        preview_stage.setObjectName("previewStage")
+        preview_stage.setFixedSize(142, 134)
+        stage_layout = QVBoxLayout(preview_stage)
+        stage_layout.setContentsMargins(8, 4, 8, 4)
+        stage_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview_surface = BuddySurface(preview_stage)
         self.preview_surface.setObjectName("libraryPreviewSurface")
         self.preview_surface.setFixedSize(124, 124)
-        preview_row.addWidget(self.preview_surface)
+        stage_layout.addWidget(self.preview_surface)
+        self._preview_snow = SnowfallOverlay(preview_stage, animations_enabled=self._visual_effects_enabled)
+        self._preview_snow.setGeometry(0, 0, 142, 134)
+        preview_row.addWidget(preview_stage)
         preview_row.addStretch(1)
         rc_layout.addLayout(preview_row)
 
@@ -1436,12 +1456,24 @@ class BuddyCharacterLibrary(QWidget):
             return
         super().mouseReleaseEvent(event)
 
+    def set_visual_effects_enabled(self, enabled: bool) -> None:
+        """Enable or disable subtle snowfall particles on the library preview stage."""
+        self._visual_effects_enabled = bool(enabled)
+        self._preview_snow.set_animations_enabled(self._visual_effects_enabled and self.isVisible())
+
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        self._preview_snow.setGeometry(0, 0, 142, 134)
+        self._preview_snow.set_animations_enabled(self._visual_effects_enabled)
+
     def hideEvent(self, event: QHideEvent) -> None:
         self._preview_visible = False
+        self._preview_snow.set_animations_enabled(False)
         self._stop_preview_and_clear_cache()
         super().hideEvent(event)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self._preview_visible = False
+        self._preview_snow.set_animations_enabled(False)
         self._stop_preview_and_clear_cache()
         super().closeEvent(event)

@@ -7,7 +7,9 @@ import sys
 from typing import Any
 
 APP_NAME: str = "Desktop Buddy"
-APP_VERSION: str = "0.1.4"
+APP_VERSION: str = "2.0.0"
+APP_EDITION: str = "Christmas × Demon Slayer Edition"
+APP_RELEASE_TITLE: str = f"{APP_NAME} v{APP_VERSION} — {APP_EDITION}"
 APP_IDENTIFIER: str = "com.desktopbuddy.desktop"
 APP_ORG_NAME: str = "DesktopBuddy"
 APP_ORG_DOMAIN: str = "desktopbuddy.local"
@@ -90,6 +92,11 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "buddy_opacity": 1.0,
     "reduced_visual_effects": False,
     "speech_bubbles_enabled": True,
+    "interactive_reactions_enabled": True,
+    "spontaneous_dialogue_enabled": True,
+    "attention_initiative_frequency": "balanced",
+    "motion_detection_enabled": True,
+    "motion_sensitivity": "normal",
     "proactive_interactions_enabled": True,
     "interaction_cooldown_scale": 1.0,
     "startup_greeting_enabled": True,
@@ -138,6 +145,11 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "online_timeout_ms": 8000,
     "online_send_history": True,
     "online_max_requests_per_minute": 15,
+    "voice_enabled": True,
+    "voice_auto_speak_replies": False,
+    "voice_speech_mode": "off",
+    "voice_volume": 0.85,
+    "voice_character_overrides": {},
 }
 
 

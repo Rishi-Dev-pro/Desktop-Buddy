@@ -35,6 +35,7 @@ from desktop_buddy.interaction.companion_memory import (
 from desktop_buddy.interaction.events import InteractionCategory
 from desktop_buddy.personality.conversation import ConversationReply
 from desktop_buddy.utils.atomic_io import atomic_write_bytes
+from desktop_buddy.utils.paths import get_resource_path, is_frozen
 
 logger = logging.getLogger("desktop_buddy.personality.node_bridge")
 
@@ -54,10 +55,24 @@ RELATIONSHIP_STATE_FILENAME = "relationship_state.json"
 
 
 def default_engine_entrypoint() -> Path:
-    """Resolve compiled TypeScript stdio sidecar entrypoint relative to repository root."""
-    # src/desktop_buddy/personality/node_bridge.py -> repo root (4 parents up)
-    repo_root = Path(__file__).resolve().parents[3]
-    return repo_root / "personality_engine" / "dist" / "src" / "bridge" / "stdioServer.js"
+    """Resolve compiled TypeScript stdio sidecar entrypoint cleanly in source & frozen builds."""
+    return get_resource_path("personality_engine", "dist", "src", "bridge", "stdioServer.js")
+
+
+def default_node_executable() -> str | None:
+    """Resolve bundled Node.js runtime first in frozen builds, then host PATH ``node``."""
+    if is_frozen():
+        exe_dir = Path(sys.executable).resolve().parent
+        bundled_candidates = (
+            get_resource_path("runtime", "node", "node.exe"),
+            exe_dir / "runtime" / "node" / "node.exe",
+            exe_dir / "_internal" / "runtime" / "node" / "node.exe",
+            exe_dir / "node.exe",
+        )
+        for candidate in bundled_candidates:
+            if candidate.is_file():
+                return str(candidate)
+    return shutil.which("node")
 
 
 @dataclass(frozen=True)
@@ -72,6 +87,19 @@ class NodeBridgeConfig:
     companion_memory_path: Path | None = None
     memory_enabled: bool = True
     default_character_id: str | None = None
+
+
+def _map_interaction_event_to_category(event_type: str) -> InteractionCategory:
+    cleaned = str(event_type or "").strip().lower()
+    if cleaned.startswith("pet_"):
+        return InteractionCategory.PET
+    if cleaned == "hug":
+        return InteractionCategory.HUG
+    if cleaned == "play":
+        return InteractionCategory.PLAY
+    if cleaned in {"click", "repeated_click", "click_cool_off"}:
+        return InteractionCategory.CLICK
+    return InteractionCategory.BUDDY_INITIATED
 
 
 def map_node_intent_to_category(
@@ -118,7 +146,7 @@ class NodePersonalityBridge:
                 else (candidate if candidate and Path(candidate).is_file() else None)
             )
         else:
-            self._node_path = shutil.which("node")
+            self._node_path = default_node_executable()
         self._entrypoint = self._cfg.entrypoint or default_engine_entrypoint()
         self._timeout = max(0.1, float(self._cfg.request_timeout_seconds))
 
@@ -151,8 +179,7 @@ class NodePersonalityBridge:
             return False
         if not self._node_path or not self._entrypoint.is_file():
             return False
-        # Do not rely on external dev repo layout if frozen unless entrypoint was explicitly staged.
-        return not (getattr(sys, "frozen", False) and self._cfg.entrypoint is None)
+        return Path(self._node_path).is_file()
 
     @property
     def is_running(self) -> bool:
@@ -479,6 +506,82 @@ class NodePersonalityBridge:
             self.last_error = f"{type(exc).__name__}: {exc}"
             self.fallback_count += 1
             logger.warning("Node personality sidecar failed (%s); falling back to Python engine.", type(exc).__name__)
+            return None
+
+    def generate_interaction_reaction(
+        self,
+        event_type: str,
+        *,
+        profile_id: str,
+        character_id: str | None = None,
+        user_name: str = "",
+        buddy_display_name: str = "",
+        character_identity: Mapping[str, Any] | None = None,
+        recent_messages: tuple[str, ...] | list[str] = (),
+        interaction_count: int = 1,
+        streak_count: int = 1,
+        pet_duration_seconds: float = 0.0,
+        motion_context: Mapping[str, Any] | None = None,
+        is_busy: bool = False,
+        is_quiet_preference: bool = False,
+    ) -> ConversationReply | None:
+        """Generate a character-aware direct or spontaneous interaction reply via Node sidecar."""
+        if not self.is_available:
+            self.fallback_count += 1
+            return None
+
+        clean_cid = normalize_character_id(
+            character_id or (character_identity.get("characterId") if character_identity else None)
+        )
+        try:
+            payload: dict[str, Any] = {
+                "eventType": str(event_type or "click"),
+                "profileId": profile_id,
+                "userName": user_name,
+                "buddyDisplayName": buddy_display_name,
+                "recentMessages": list(recent_messages),
+                "interactionCount": int(interaction_count),
+                "streakCount": int(streak_count),
+                "petDurationSeconds": float(pet_duration_seconds),
+                "isBusy": bool(is_busy),
+                "isQuietPreference": bool(is_quiet_preference),
+            }
+            if clean_cid:
+                payload["characterId"] = clean_cid
+            if character_identity:
+                payload["characterIdentity"] = dict(character_identity)
+            if motion_context:
+                payload["motionContext"] = dict(motion_context)
+            result = self.request("process_interaction_event", payload, timeout=self._timeout)
+            text = str(result.get("text", "")).strip()
+            if not text:
+                self.fallback_count += 1
+                return None
+
+            resolved_type = str(result.get("eventType", event_type))
+            anim_state = _normalize_animation(str(result.get("preferredAnimation", "happy")))
+            visual_fx = str(result.get("visualFeedback", ""))
+            engine_mood = str(result.get("mood", "")).strip().lower()
+            rel_data = result.get("relationship")
+            rel_tier = str(rel_data.get("tier", "")) if isinstance(rel_data, dict) else ""
+            raw_meta = result.get("responseMetadata")
+            response_meta = dict(raw_meta) if isinstance(raw_meta, Mapping) else None
+            self.success_count += 1
+            return ConversationReply(
+                text=text,
+                category=_map_interaction_event_to_category(resolved_type),
+                preferred_animation=anim_state,
+                intent_tag=resolved_type,
+                visual_feedback=visual_fx,
+                engine_mood=engine_mood,
+                engine_source="node_ts_engine",
+                relationship_tier=rel_tier,
+                response_metadata=response_meta,
+            )
+        except (OSError, RuntimeError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
+            self.last_error = f"{type(exc).__name__}: {exc}"
+            self.fallback_count += 1
+            logger.warning("Node interaction event call failed (%s); using Python fallback.", type(exc).__name__)
             return None
 
     def set_profile(self, profile_id: str) -> bool:

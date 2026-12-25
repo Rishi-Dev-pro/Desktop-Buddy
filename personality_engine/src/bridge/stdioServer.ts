@@ -8,7 +8,7 @@ import readline from "node:readline";
 import { pathToFileURL } from "node:url";
 import { PersonalityEngine } from "../core/engine.js";
 import { ONLINE_INTELLIGENCE_LOCKED } from "../providers/providerInterface.js";
-import type { PersonalityProfile, ProcessMessageInput, TraitWeights } from "../core/types.js";
+import type { InteractionEventInput, PersonalityProfile, ProcessMessageInput, TraitWeights } from "../core/types.js";
 
 export interface BridgeRequest {
   id: string;
@@ -21,6 +21,26 @@ export interface BridgeResponse {
   ok: boolean;
   result?: unknown;
   error?: { code: string; message: string };
+}
+
+function parseCharacterIdentityParam(rawIdent: unknown) {
+  if (!rawIdent || typeof rawIdent !== "object" || Array.isArray(rawIdent)) {
+    return undefined;
+  }
+  const obj = rawIdent as Record<string, unknown>;
+  const parsed = {
+    characterId: String(obj.characterId ?? "").trim().slice(0, 48),
+    displayName: String(obj.displayName ?? "").trim().slice(0, 48),
+    description:
+      typeof obj.description === "string" ? String(obj.description).trim().slice(0, 180) : undefined,
+    tagline: typeof obj.tagline === "string" ? String(obj.tagline).trim().slice(0, 140) : undefined,
+    artStyle: typeof obj.artStyle === "string" ? String(obj.artStyle).trim().slice(0, 48) : undefined,
+    isBuiltin: Boolean(obj.isBuiltin),
+    ...(obj.behaviourMetadata && typeof obj.behaviourMetadata === "object" && !Array.isArray(obj.behaviourMetadata)
+      ? { behaviourMetadata: obj.behaviourMetadata as Record<string, unknown> }
+      : {}),
+  };
+  return parsed.characterId ? parsed : undefined;
 }
 
 export async function dispatchBridgeRequest(
@@ -170,34 +190,7 @@ export async function dispatchBridgeRequest(
       }
 
       case "process_message": {
-        const rawIdent = params.characterIdentity;
-        const characterIdentity =
-          rawIdent && typeof rawIdent === "object" && !Array.isArray(rawIdent)
-            ? {
-                characterId: String((rawIdent as Record<string, unknown>).characterId ?? "").trim().slice(0, 48),
-                displayName: String((rawIdent as Record<string, unknown>).displayName ?? "").trim().slice(0, 48),
-                description:
-                  typeof (rawIdent as Record<string, unknown>).description === "string"
-                    ? String((rawIdent as Record<string, unknown>).description).trim().slice(0, 180)
-                    : undefined,
-                tagline:
-                  typeof (rawIdent as Record<string, unknown>).tagline === "string"
-                    ? String((rawIdent as Record<string, unknown>).tagline).trim().slice(0, 140)
-                    : undefined,
-                artStyle:
-                  typeof (rawIdent as Record<string, unknown>).artStyle === "string"
-                    ? String((rawIdent as Record<string, unknown>).artStyle).trim().slice(0, 48)
-                    : undefined,
-                isBuiltin: Boolean((rawIdent as Record<string, unknown>).isBuiltin),
-                ...(
-                  (rawIdent as Record<string, unknown>).behaviourMetadata &&
-                  typeof (rawIdent as Record<string, unknown>).behaviourMetadata === "object" &&
-                  !Array.isArray((rawIdent as Record<string, unknown>).behaviourMetadata)
-                    ? { behaviourMetadata: (rawIdent as Record<string, unknown>).behaviourMetadata as Record<string, unknown> }
-                    : {}
-                ),
-              }
-            : undefined;
+        const characterIdentity = parseCharacterIdentityParam(params.characterIdentity);
         const msgInput: ProcessMessageInput = {
           userMessage: String(params.userMessage ?? ""),
           userName: typeof params.userName === "string" ? params.userName : undefined,
@@ -206,8 +199,7 @@ export async function dispatchBridgeRequest(
             typeof params.characterId === "string" && params.characterId.trim()
               ? params.characterId
               : undefined,
-          characterIdentity:
-            characterIdentity && characterIdentity.characterId ? characterIdentity : undefined,
+          characterIdentity,
           profileId: typeof params.profileId === "string" ? params.profileId : undefined,
           hadUnanswered: Boolean(params.hadUnanswered),
           isBusy: Boolean(params.isBusy),
@@ -224,6 +216,37 @@ export async function dispatchBridgeRequest(
           persistMemory: typeof params.persistMemory === "boolean" ? params.persistMemory : undefined,
         };
         const reply = await engine.processMessage(msgInput);
+        return { id, ok: true, result: reply };
+      }
+
+      case "process_interaction_event": {
+        const characterIdentity = parseCharacterIdentityParam(params.characterIdentity);
+        const evtInput: InteractionEventInput = {
+          eventType: String(params.eventType ?? "click"),
+          userName: typeof params.userName === "string" ? params.userName : undefined,
+          buddyDisplayName: typeof params.buddyDisplayName === "string" ? params.buddyDisplayName : undefined,
+          characterId:
+            typeof params.characterId === "string" && params.characterId.trim()
+              ? params.characterId
+              : undefined,
+          characterIdentity,
+          profileId: typeof params.profileId === "string" ? params.profileId : undefined,
+          interactionCount:
+            typeof params.interactionCount === "number" ? params.interactionCount : undefined,
+          streakCount: typeof params.streakCount === "number" ? params.streakCount : undefined,
+          petDurationSeconds:
+            typeof params.petDurationSeconds === "number" ? params.petDurationSeconds : undefined,
+          motionContext:
+            params.motionContext && typeof params.motionContext === "object" && !Array.isArray(params.motionContext)
+              ? (params.motionContext as InteractionEventInput["motionContext"])
+              : undefined,
+          isBusy: Boolean(params.isBusy),
+          isQuietPreference: Boolean(params.isQuietPreference),
+          recentMessages: Array.isArray(params.recentMessages) ? (params.recentMessages as string[]) : undefined,
+          nowIso: typeof params.nowIso === "string" ? params.nowIso : undefined,
+          seed: typeof params.seed === "string" || typeof params.seed === "number" ? params.seed : undefined,
+        };
+        const reply = await engine.processInteractionEvent(evtInput);
         return { id, ok: true, result: reply };
       }
 

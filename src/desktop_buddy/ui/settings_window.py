@@ -43,6 +43,7 @@ from desktop_buddy.config.preferences import (
     sanitize_single_line,
 )
 from desktop_buddy.core.constants import (
+    APP_EDITION,
     APP_NAME,
     APP_VERSION,
     BUDDY_NAME_MAX_LENGTH,
@@ -60,7 +61,15 @@ from desktop_buddy.personality import (
     list_ts_personality_metadata,
     resolve_personality_routing,
 )
+from desktop_buddy.ui.theme import (
+    FONT_STACK,
+    WinterPalette,
+    winter_controls_qss,
+    winter_global_qss,
+    winter_scrollbar_qss,
+)
 from desktop_buddy.utilities.models import DEFAULT_FOCUS_PRESETS, normalize_hhmm
+from desktop_buddy.voice.profiles import get_character_voice_profile
 
 if TYPE_CHECKING:
     from desktop_buddy.core.application import ApplicationContext
@@ -69,6 +78,7 @@ SETTINGS_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("general", "General", "Your name, buddy identity, and startup preferences."),
     ("appearance", "Appearance", "Buddy size, animation speed, opacity, and effects."),
     ("interaction", "Interaction", "Responsiveness, check-in pace, and affection style."),
+    ("voice", "Voice & Speech", "Offline character voices, pitch, speaking rate, and auto-speak."),
     ("activity", "Activity & Focus", "Desktop activity awareness, breaks, and focus defaults."),
     ("notifications", "Notifications", "Do Not Disturb, quiet hours, and bubble toggles."),
     ("privacy", "Privacy & Data", "Privacy commitments, local storage, backups, and reset."),
@@ -89,231 +99,166 @@ DEVELOPER_CONTACTS: tuple[tuple[str, str, str], ...] = (
     ("Instagram", "@stf.rishi_", DEVELOPER_INSTAGRAM_URL),
 )
 
-_SETTINGS_QSS = """
-QWidget#settingsWindowRoot {
-    background-color: #FFF9F2;
-    color: #3D2B1F;
-    font-family: "Segoe UI", sans-serif;
-}
-QListWidget#settingsSidebar {
-    background-color: #F6ECE0;
-    border: 1px solid #E5D6C3;
+_P = WinterPalette
+
+_SETTINGS_QSS = f"""
+QWidget#settingsWindowRoot {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    color: {_P.SNOW_WHITE};
+    font-family: {FONT_STACK};
+}}
+QListWidget#settingsSidebar {{
+    background-color: {_P.DEEP_WINTER_BLUE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 12px;
     padding: 6px;
     outline: none;
     font-size: 12px;
     font-weight: 600;
-}
-QListWidget#settingsSidebar::item {
-    color: #5C4433;
+}}
+QListWidget#settingsSidebar::item {{
+    color: {_P.FROSTED_BLUE};
     padding: 9px 10px;
     border-radius: 8px;
     margin: 2px 0px;
-}
-QListWidget#settingsSidebar::item:hover {
-    background-color: #EFE0CE;
-}
-QListWidget#settingsSidebar::item:selected {
-    background-color: #4F46E5;
-    color: #FFFFFF;
-}
-QFrame[role="sectionCard"] {
-    background-color: #FFFFFF;
-    border: 1px solid #E5D6C3;
+}}
+QListWidget#settingsSidebar::item:hover {{
+    background-color: {_P.FROST_HOVER};
+    color: {_P.SNOW_WHITE};
+}}
+QListWidget#settingsSidebar::item:selected {{
+    background-color: {_P.PRIMARY_BG};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.ICY_CYAN};
+}}
+QFrame[role="sectionCard"] {{
+    background-color: {_P.DEEP_WINTER_BLUE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 12px;
-}
-QLabel {
-    color: #3D2B1F;
+}}
+QLabel {{
+    color: {_P.SNOW_WHITE};
     background: transparent;
     font-size: 12px;
-}
-QLabel#pageTitle {
+}}
+QLabel#pageTitle {{
     font-size: 16px;
     font-weight: 700;
-    color: #2D2118;
-}
-QLabel#pageSubtitle, QLabel#mutedHint {
+    color: {_P.WARM_GOLD};
+}}
+QLabel#pageSubtitle, QLabel#mutedHint {{
     font-size: 11px;
-    color: #7A6352;
-}
-QLabel#sectionHeading {
+    color: {_P.FROSTED_BLUE};
+}}
+QLabel#sectionHeading {{
     font-size: 12px;
     font-weight: 700;
-    color: #3D2B1F;
-}
-QLabel#developerName {
+    color: {_P.ICY_CYAN};
+}}
+QLabel#developerName {{
     font-size: 15px;
     font-weight: 700;
-    color: #2D2118;
-}
-QLabel#statusSavedPill {
-    background-color: #ECFDF5;
-    color: #065F46;
-    border: 1px solid #A7F3D0;
+    color: {_P.SNOW_WHITE};
+}}
+QLabel#statusSavedPill {{
+    background-color: {_P.OK_BG};
+    color: {_P.OK_FG};
+    border: 1px solid {_P.OK_BORDER};
     border-radius: 9px;
     padding: 3px 9px;
     font-size: 11px;
     font-weight: 600;
-}
-QLabel#statusWarningPill {
-    background-color: #FEF2F2;
-    color: #991B1B;
-    border: 1px solid #FECACA;
+}}
+QLabel#statusWarningPill {{
+    background-color: {_P.ERR_BG};
+    color: {_P.ERR_FG};
+    border: 1px solid {_P.ERR_BORDER};
     border-radius: 9px;
     padding: 3px 9px;
     font-size: 11px;
     font-weight: 600;
-}
-QLineEdit, QSpinBox, QComboBox {
-    background-color: #FFFFFF;
-    color: #3D2B1F;
-    border: 1px solid #DFCEBA;
+}}
+QLineEdit, QSpinBox, QComboBox {{
+    background-color: {_P.FROST_INPUT};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 7px;
     padding: 3px 7px;
     min-height: 22px;
     font-size: 12px;
-}
-QLineEdit:focus, QSpinBox:focus, QComboBox:focus {
-    border-color: #4F46E5;
-}
-QSpinBox::up-button {
-    subcontrol-origin: border;
-    subcontrol-position: top right;
-    width: 17px;
-    border-left: 1px solid #DFCEBA;
-    border-top-right-radius: 6px;
-    background-color: #F6ECE0;
-}
-QSpinBox::down-button {
-    subcontrol-origin: border;
-    subcontrol-position: bottom right;
-    width: 17px;
-    border-left: 1px solid #DFCEBA;
-    border-top: 1px solid #DFCEBA;
-    border-bottom-right-radius: 6px;
-    background-color: #F6ECE0;
-}
-QSpinBox::up-arrow {
-    width: 0px;
-    height: 0px;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-bottom: 4px solid #6B5342;
-}
-QSpinBox::down-arrow {
-    width: 0px;
-    height: 0px;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 4px solid #6B5342;
-}
-QComboBox::drop-down {
-    subcontrol-origin: border;
-    subcontrol-position: top right;
-    width: 20px;
-    border-left: 1px solid #DFCEBA;
-    border-top-right-radius: 6px;
-    border-bottom-right-radius: 6px;
-    background-color: #F6ECE0;
-}
-QComboBox::down-arrow {
-    width: 0px;
-    height: 0px;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 5px solid #6B5342;
-}
-QComboBox QAbstractItemView {
-    background-color: #FFFFFF;
-    color: #3D2B1F;
-    selection-background-color: #EEF2FF;
-    selection-color: #312E81;
-    border: 1px solid #DFCEBA;
+}}
+QLineEdit:focus, QSpinBox:focus, QComboBox:focus {{
+    border-color: {_P.ICY_CYAN};
+}}
+QComboBox QAbstractItemView {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    color: {_P.SNOW_WHITE};
+    selection-background-color: {_P.FROST_SELECTED};
+    selection-color: {_P.ICY_CYAN};
+    border: 1px solid {_P.BORDER_BRIGHT};
     outline: none;
-}
-QSlider::groove:horizontal {
+}}
+QSlider::groove:horizontal {{
     height: 5px;
-    background: #E5D6C3;
-    border-radius: 2px;
-}
-QSlider::sub-page:horizontal {
-    background: #4F46E5;
-    border-radius: 2px;
-}
-QSlider::handle:horizontal {
+    background: {_P.FROST_ELEVATED};
+    border: 1px solid {_P.BORDER_FROST};
+    border-radius: 3px;
+}}
+QSlider::sub-page:horizontal {{
+    background: {_P.ICY_CYAN};
+    border-radius: 3px;
+}}
+QSlider::handle:horizontal {{
     width: 14px;
     height: 14px;
     margin: -5px 0px;
     border-radius: 7px;
-    background: #FFFFFF;
-    border: 2px solid #4F46E5;
-}
-QPushButton[role="secondaryBtn"] {
-    background-color: #FFFFFF;
-    color: #3D2B1F;
-    border: 1px solid #D9C7B2;
+    background: {_P.SNOW_WHITE};
+    border: 2px solid {_P.ICY_CYAN};
+}}
+QPushButton[role="secondaryBtn"] {{
+    background-color: {_P.FROST_ELEVATED};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 8px;
     padding: 5px 11px;
     font-size: 11px;
     font-weight: 600;
-}
-QPushButton[role="secondaryBtn"]:hover {
-    background-color: #FFF4E6;
-    border-color: #D9A066;
-}
-QPushButton[role="primaryBtn"] {
-    background-color: #4F46E5;
-    color: #FFFFFF;
-    border: 1px solid #4338CA;
+}}
+QPushButton[role="secondaryBtn"]:hover {{
+    background-color: {_P.FROST_HOVER};
+    border-color: {_P.BORDER_ICE};
+}}
+QPushButton[role="primaryBtn"] {{
+    background-color: {_P.PRIMARY_BG};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.PRIMARY_BORDER};
     border-radius: 8px;
     padding: 5px 12px;
     font-size: 11px;
     font-weight: 700;
-}
-QPushButton[role="primaryBtn"]:hover {
-    background-color: #4338CA;
-}
-QPushButton[role="dangerBtn"] {
-    background-color: #FEF2F2;
-    color: #B91C1C;
-    border: 1px solid #FECACA;
+}}
+QPushButton[role="primaryBtn"]:hover {{
+    background-color: {_P.PRIMARY_HOVER};
+    border-color: {_P.ICY_CYAN};
+}}
+QPushButton[role="dangerBtn"] {{
+    background-color: {_P.ERR_BG};
+    color: {_P.ERR_FG};
+    border: 1px solid {_P.ERR_BORDER};
     border-radius: 8px;
     padding: 5px 11px;
     font-size: 11px;
     font-weight: 600;
-}
-QPushButton[role="dangerBtn"]:hover {
-    background-color: #FEE2E2;
-}
-QCheckBox {
-    font-size: 12px;
-    color: #3D2B1F;
-    spacing: 6px;
-}
-QScrollArea, QWidget#scrollContent {
+}}
+QPushButton[role="dangerBtn"]:hover {{
+    background-color: {_P.CRIMSON_SURFACE};
+}}
+QScrollArea, QWidget#scrollContent {{
     border: none;
     background-color: transparent;
-}
-QScrollBar:vertical {
-    background: transparent;
-    width: 6px;
-    margin: 2px 0px;
-}
-QScrollBar::handle:vertical {
-    background: #D9C7B2;
-    border-radius: 3px;
-    min-height: 24px;
-}
-QScrollBar::handle:vertical:hover {
-    background: #C4A98B;
-}
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
-    height: 0px;
-}
-QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
-    background: transparent;
-}
-"""
+}}
+""" + winter_controls_qss(indicator_size=14, font_size=12) + winter_scrollbar_qss() + winter_global_qss()
 
 
 def _default_open_folder(path: Path) -> bool:
@@ -369,8 +314,8 @@ class BuddySettingsWindow(QWidget):
         self.setWindowFlags(Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
         self.setStyleSheet(_SETTINGS_QSS)
-        self.resize(720, 540)
-        self.setMinimumSize(640, 480)
+        self.resize(800, 580)
+        self.setMinimumSize(720, 500)
 
         self._build_ui()
         self.sync_from_settings(self._context.settings)
@@ -383,7 +328,8 @@ class BuddySettingsWindow(QWidget):
         # Left navigation sidebar
         self.sidebar = QListWidget(self)
         self.sidebar.setObjectName("settingsSidebar")
-        self.sidebar.setFixedWidth(174)
+        self.sidebar.setFixedWidth(204)
+        self.sidebar.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.sidebar.setAccessibleName("Settings categories")
         for key, label, _sub in SETTINGS_SECTIONS:
             item = QListWidgetItem(label, self.sidebar)
@@ -426,6 +372,7 @@ class BuddySettingsWindow(QWidget):
         self.pages_stack.addWidget(self._wrap_scroll("general", self._build_general_page()))
         self.pages_stack.addWidget(self._wrap_scroll("appearance", self._build_appearance_page()))
         self.pages_stack.addWidget(self._wrap_scroll("interaction", self._build_interaction_page()))
+        self.pages_stack.addWidget(self._wrap_scroll("voice", self._build_voice_page()))
         self.pages_stack.addWidget(self._wrap_scroll("activity", self._build_activity_page()))
         self.pages_stack.addWidget(self._wrap_scroll("notifications", self._build_notifications_page()))
         self.pages_stack.addWidget(self._wrap_scroll("privacy", self._build_privacy_page()))
@@ -500,7 +447,7 @@ class BuddySettingsWindow(QWidget):
         form.addRow("Buddy nickname:", self.buddy_name_edit)
 
         self.general_name_error = QLabel("", id_card)
-        self.general_name_error.setStyleSheet("color: #B91C1C; font-size: 11px;")
+        self.general_name_error.setStyleSheet(f"color: {_P.ERR_FG}; font-size: 11px;")
         self.general_name_error.setWordWrap(True)
         self.general_name_error.setVisible(False)
         id_box.addLayout(form)
@@ -771,6 +718,36 @@ class BuddySettingsWindow(QWidget):
         )
         box.addWidget(self.proactive_cb)
 
+        self.interactive_reactions_cb = QCheckBox(
+            "React to clicks, petting, hugging, and playful interactions",
+            card,
+        )
+        self.interactive_reactions_cb.setObjectName("settingsInteractiveReactionsCb")
+        self.interactive_reactions_cb.toggled.connect(
+            lambda v: self._emit_update({"interactive_reactions_enabled": bool(v)})
+        )
+        box.addWidget(self.interactive_reactions_cb)
+
+        self.spontaneous_dialogue_cb = QCheckBox(
+            "Allow occasional spontaneous companion remarks during idle pauses",
+            card,
+        )
+        self.spontaneous_dialogue_cb.setObjectName("settingsSpontaneousDialogueCb")
+        self.spontaneous_dialogue_cb.toggled.connect(
+            lambda v: self._emit_update({"spontaneous_dialogue_enabled": bool(v)})
+        )
+        box.addWidget(self.spontaneous_dialogue_cb)
+
+        self.motion_detection_cb = QCheckBox(
+            "Detect desktop drag motion for gentle movement awareness",
+            card,
+        )
+        self.motion_detection_cb.setObjectName("settingsMotionDetectionCb")
+        self.motion_detection_cb.toggled.connect(
+            lambda v: self._emit_update({"motion_detection_enabled": bool(v)})
+        )
+        box.addWidget(self.motion_detection_cb)
+
         self.affection_bubbles_cb = QCheckBox("Show speech text when petting, hugging, or playing", card)
         self.affection_bubbles_cb.setObjectName("settingsAffectionBubblesCb")
         self.affection_bubbles_cb.toggled.connect(
@@ -820,6 +797,30 @@ class BuddySettingsWindow(QWidget):
         )
         mood_form.addRow("Emotional sensitivity:", self.mood_sensitivity_combo)
 
+        self.attention_freq_combo = QComboBox(card)
+        self.attention_freq_combo.setObjectName("settingsAttentionFreqCombo")
+        self.attention_freq_combo.addItem("Gentle (less frequent remarks)", "low")
+        self.attention_freq_combo.addItem("Balanced (natural pacing)", "balanced")
+        self.attention_freq_combo.addItem("Attentive (livelier check-ins)", "high")
+        self.attention_freq_combo.currentIndexChanged.connect(
+            lambda _i: self._emit_update(
+                {"attention_initiative_frequency": str(self.attention_freq_combo.currentData() or "balanced")}
+            )
+        )
+        mood_form.addRow("Spontaneous initiative:", self.attention_freq_combo)
+
+        self.motion_sensitivity_combo = QComboBox(card)
+        self.motion_sensitivity_combo.setObjectName("settingsMotionSensitivityCombo")
+        self.motion_sensitivity_combo.addItem("Low (gentler thresholds)", "low")
+        self.motion_sensitivity_combo.addItem("Normal (balanced)", "normal")
+        self.motion_sensitivity_combo.addItem("High (livelier reactions)", "high")
+        self.motion_sensitivity_combo.currentIndexChanged.connect(
+            lambda _i: self._emit_update(
+                {"motion_sensitivity": str(self.motion_sensitivity_combo.currentData() or "normal")}
+            )
+        )
+        mood_form.addRow("Motion sensitivity:", self.motion_sensitivity_combo)
+
         self.default_busy_combo = QComboBox(card)
         self.default_busy_combo.setObjectName("settingsDefaultBusyCombo")
         for mins in (5, 10, 15, 30, 60):
@@ -838,6 +839,137 @@ class BuddySettingsWindow(QWidget):
         hint.setWordWrap(True)
         box.addWidget(hint)
         layout.addWidget(card)
+        layout.addStretch(1)
+        return page
+
+    def _build_voice_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 8, 6)
+        layout.setSpacing(10)
+
+        status_card, status_box = self._make_card("Offline Voice Status", page)
+        self.voice_status_label = QLabel(
+            "Checking offline Windows speech engine...",
+            status_card,
+        )
+        self.voice_status_label.setObjectName("settingsVoiceStatusLabel")
+        self.voice_status_label.setWordWrap(True)
+        status_box.addWidget(self.voice_status_label)
+        status_hint = QLabel(
+            "Speech runs locally using offline Windows voices — zero internet calls, API keys, or cloud synthesis.",
+            status_card,
+        )
+        status_hint.setObjectName("mutedHint")
+        status_hint.setWordWrap(True)
+        status_box.addWidget(status_hint)
+        layout.addWidget(status_card)
+
+        ctrl_card, ctrl_box = self._make_card("Speech Behaviour & Volume", page)
+        self.voice_enabled_cb = QCheckBox("Enable companion offline voice speech", ctrl_card)
+        self.voice_enabled_cb.setObjectName("settingsVoiceEnabledCb")
+        self.voice_enabled_cb.toggled.connect(lambda v: self._emit_update({"voice_enabled": bool(v)}))
+        ctrl_box.addWidget(self.voice_enabled_cb)
+
+        self.voice_auto_speak_cb = QCheckBox(
+            "Automatically speak chat replies (OFF by default; paused during Quiet or Busy mode)",
+            ctrl_card,
+        )
+        self.voice_auto_speak_cb.setObjectName("settingsVoiceAutoSpeakCb")
+        self.voice_auto_speak_cb.toggled.connect(self._on_voice_auto_speak_toggled)
+        ctrl_box.addWidget(self.voice_auto_speak_cb)
+
+        vol_form = QFormLayout()
+        vol_form.setSpacing(6)
+        self.voice_speech_mode_combo = QComboBox(ctrl_card)
+        self.voice_speech_mode_combo.setObjectName("settingsVoiceSpeechModeCombo")
+        self.voice_speech_mode_combo.addItem("Off — manual Speak buttons only", "off")
+        self.voice_speech_mode_combo.addItem("Only replies to my messages", "replies_only")
+        self.voice_speech_mode_combo.addItem("All companion messages (replies, pokes & greetings)", "all")
+        self.voice_speech_mode_combo.currentIndexChanged.connect(self._on_voice_speech_mode_changed)
+        vol_form.addRow("Automatic speech:", self.voice_speech_mode_combo)
+
+        vol_row = QHBoxLayout()
+        self.voice_volume_slider = QSlider(Qt.Orientation.Horizontal, ctrl_card)
+        self.voice_volume_slider.setObjectName("settingsVoiceVolumeSlider")
+        self.voice_volume_slider.setRange(0, 100)
+        self.voice_volume_label = QLabel("85%", ctrl_card)
+        self.voice_volume_slider.valueChanged.connect(self._on_voice_volume_changed)
+        vol_row.addWidget(self.voice_volume_slider, 1)
+        vol_row.addWidget(self.voice_volume_label)
+        vol_form.addRow("Speech volume:", vol_row)
+        ctrl_box.addLayout(vol_form)
+        layout.addWidget(ctrl_card)
+
+        char_card, char_box = self._make_card("Per-Character Voice Profile", page)
+        char_form = QFormLayout()
+        char_form.setSpacing(8)
+
+        self.voice_char_combo = QComboBox(char_card)
+        self.voice_char_combo.setObjectName("settingsVoiceCharacterCombo")
+        self._populate_voice_character_combo()
+        self.voice_char_combo.currentIndexChanged.connect(self._on_voice_character_selected)
+        char_form.addRow("Companion:", self.voice_char_combo)
+
+        self.voice_system_combo = QComboBox(char_card)
+        self.voice_system_combo.setObjectName("settingsVoiceSystemCombo")
+        self._populate_voice_system_combo()
+        self.voice_system_combo.currentIndexChanged.connect(self._on_voice_override_changed)
+        char_form.addRow("System voice:", self.voice_system_combo)
+
+        pitch_row = QHBoxLayout()
+        self.voice_pitch_slider = QSlider(Qt.Orientation.Horizontal, char_card)
+        self.voice_pitch_slider.setObjectName("settingsVoicePitchSlider")
+        self.voice_pitch_slider.setRange(-50, 50)
+        self.voice_pitch_label = QLabel("+0.00", char_card)
+        self.voice_pitch_slider.valueChanged.connect(self._on_voice_override_changed)
+        pitch_row.addWidget(self.voice_pitch_slider, 1)
+        pitch_row.addWidget(self.voice_pitch_label)
+        char_form.addRow("Pitch offset:", pitch_row)
+
+        rate_row = QHBoxLayout()
+        self.voice_rate_slider = QSlider(Qt.Orientation.Horizontal, char_card)
+        self.voice_rate_slider.setObjectName("settingsVoiceRateSlider")
+        self.voice_rate_slider.setRange(-50, 50)
+        self.voice_rate_label = QLabel("+0.00", char_card)
+        self.voice_rate_slider.valueChanged.connect(self._on_voice_override_changed)
+        rate_row.addWidget(self.voice_rate_slider, 1)
+        rate_row.addWidget(self.voice_rate_label)
+        char_form.addRow("Speaking rate:", rate_row)
+        char_box.addLayout(char_form)
+
+        self.voice_style_label = QLabel("", char_card)
+        self.voice_style_label.setObjectName("mutedHint")
+        self.voice_style_label.setWordWrap(True)
+        char_box.addWidget(self.voice_style_label)
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(6)
+        self.voice_preview_btn = QPushButton("Preview Voice", char_card)
+        self.voice_preview_btn.setObjectName("settingsVoicePreviewBtn")
+        self.voice_preview_btn.setProperty("role", "primaryBtn")
+        self.voice_preview_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.voice_preview_btn.clicked.connect(self._on_voice_preview_clicked)
+
+        self.voice_stop_btn = QPushButton("Stop", char_card)
+        self.voice_stop_btn.setObjectName("settingsVoiceStopBtn")
+        self.voice_stop_btn.setProperty("role", "secondaryBtn")
+        self.voice_stop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.voice_stop_btn.clicked.connect(self._on_voice_stop_clicked)
+
+        self.voice_reset_char_btn = QPushButton("Reset Character Voice", char_card)
+        self.voice_reset_char_btn.setObjectName("settingsVoiceResetCharBtn")
+        self.voice_reset_char_btn.setProperty("role", "secondaryBtn")
+        self.voice_reset_char_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.voice_reset_char_btn.clicked.connect(self._on_voice_reset_char_clicked)
+
+        btn_row.addWidget(self.voice_preview_btn)
+        btn_row.addWidget(self.voice_stop_btn)
+        btn_row.addStretch(1)
+        btn_row.addWidget(self.voice_reset_char_btn)
+        char_box.addLayout(btn_row)
+        layout.addWidget(char_card)
+
         layout.addStretch(1)
         return page
 
@@ -1002,7 +1134,7 @@ class BuddySettingsWindow(QWidget):
         dnd_box.addLayout(qh_row)
 
         self.qh_error_label = QLabel("", dnd_card)
-        self.qh_error_label.setStyleSheet("color: #B91C1C; font-size: 11px;")
+        self.qh_error_label.setStyleSheet(f"color: {_P.ERR_FG}; font-size: 11px;")
         self.qh_error_label.setVisible(False)
         dnd_box.addWidget(self.qh_error_label)
         layout.addWidget(dnd_card)
@@ -1346,7 +1478,7 @@ class BuddySettingsWindow(QWidget):
         pinfo = get_platform_info()
         runtime_label = "Packaged Windows Application" if pinfo.get("frozen") else "Python Source Runtime"
         self.about_summary_label = QLabel(
-            f"{APP_NAME} v{APP_VERSION}\n"
+            f"{APP_NAME} v{APP_VERSION} — {APP_EDITION}\n"
             f"Runtime: {runtime_label}\n"
             f"Settings Schema: v{SETTINGS_SCHEMA_VERSION}\n"
             f"Platform: {pinfo['system']} ({pinfo['current_platform']}), Python {pinfo['python_version']}\n"
@@ -1414,6 +1546,12 @@ class BuddySettingsWindow(QWidget):
         """Select ``tab_key`` cleanly, refresh live values, and raise window."""
         self.select_tab(tab_key)
         self.sync_from_settings(self._context.settings)
+        if tab_key == "voice":
+            self._syncing = True
+            try:
+                self._sync_voice_controls_from_settings(self._context.settings, select_active_character=True)
+            finally:
+                self._syncing = False
         self.refresh_data_overview()
         self.show()
         self.raise_()
@@ -1491,15 +1629,30 @@ class BuddySettingsWindow(QWidget):
 
             proactive = bool(settings.get("proactive_interactions_enabled", True))
             self.proactive_cb.setChecked(proactive)
+            self.interactive_reactions_cb.setChecked(bool(settings.get("interactive_reactions_enabled", True)))
+            self.spontaneous_dialogue_cb.setChecked(bool(settings.get("spontaneous_dialogue_enabled", True)))
+            self.motion_detection_cb.setChecked(bool(settings.get("motion_detection_enabled", True)))
             self.affection_bubbles_cb.setChecked(bool(settings.get("affection_bubbles_enabled", True)))
             self.suppress_focus_proactive_cb.setChecked(bool(settings.get("suppress_proactive_during_focus", True)))
             self.dynamic_moods_cb.setChecked(bool(settings.get("dynamic_moods_enabled", True)))
             self.unanswered_reactions_cb.setChecked(bool(settings.get("unanswered_reactions_enabled", True)))
 
+            self._sync_voice_controls_from_settings(settings, select_active_character=False)
+
             sens = str(settings.get("mood_sensitivity", "normal"))
             sidx = self.mood_sensitivity_combo.findData(sens)
             if sidx >= 0:
                 self.mood_sensitivity_combo.setCurrentIndex(sidx)
+
+            afreq = str(settings.get("attention_initiative_frequency", "balanced"))
+            aidx = self.attention_freq_combo.findData(afreq)
+            if aidx >= 0:
+                self.attention_freq_combo.setCurrentIndex(aidx)
+
+            msens = str(settings.get("motion_sensitivity", "normal"))
+            msidx = self.motion_sensitivity_combo.findData(msens)
+            if msidx >= 0:
+                self.motion_sensitivity_combo.setCurrentIndex(msidx)
 
             dbusy = int(settings.get("default_busy_minutes", 15))
             dbidx = self.default_busy_combo.findData(dbusy)
@@ -1754,6 +1907,211 @@ class BuddySettingsWindow(QWidget):
         self.general_name_error.setVisible(False)
         self._emit_update({"user_name": raw_user, "character_display_name": raw_buddy})
 
+    def _on_voice_volume_changed(self, value: int) -> None:
+        if self._syncing:
+            return
+        self.voice_volume_label.setText(f"{value}%")
+        self._emit_update({"voice_volume": round(value / 100.0, 2)})
+
+    def _on_voice_auto_speak_toggled(self, checked: bool) -> None:
+        if self._syncing:
+            return
+        current_mode = str(self.voice_speech_mode_combo.currentData() or "off")
+        if checked:
+            target_mode = current_mode if current_mode in {"replies_only", "all"} else "replies_only"
+        else:
+            target_mode = "off"
+        self._syncing = True
+        try:
+            idx = self.voice_speech_mode_combo.findData(target_mode)
+            if idx >= 0:
+                self.voice_speech_mode_combo.setCurrentIndex(idx)
+        finally:
+            self._syncing = False
+        self._emit_update(
+            {
+                "voice_auto_speak_replies": bool(checked),
+                "voice_speech_mode": target_mode,
+            }
+        )
+
+    def _on_voice_speech_mode_changed(self) -> None:
+        if self._syncing:
+            return
+        mode = str(self.voice_speech_mode_combo.currentData() or "off").strip().lower()
+        if mode not in {"off", "replies_only", "all"}:
+            mode = "off"
+        self._syncing = True
+        try:
+            self.voice_auto_speak_cb.setChecked(mode != "off")
+        finally:
+            self._syncing = False
+        self._emit_update(
+            {
+                "voice_speech_mode": mode,
+                "voice_auto_speak_replies": mode != "off",
+            }
+        )
+
+    def _populate_voice_character_combo(self) -> None:
+        self.voice_char_combo.clear()
+        reg = self._context.character_registry
+        if reg is not None:
+            for summary in reg.list_characters():
+                self.voice_char_combo.addItem(summary.display_name, summary.character_id)
+        if self.voice_char_combo.count() == 0:
+            self.voice_char_combo.addItem(DEFAULT_BUDDY_DISPLAY_NAME, "default_buddy")
+
+    def _populate_voice_system_combo(self) -> None:
+        self.voice_system_combo.clear()
+        self.voice_system_combo.addItem("Auto (Character Default)", None)
+        vm = getattr(self._context, "voice_manager", None)
+        if vm is not None:
+            for info in vm.available_voices():
+                label = f"{info.name} ({info.locale}, {info.gender})" if info.locale else info.name
+                self.voice_system_combo.addItem(label, info.name)
+
+    def _sync_voice_character_fields(self, character_id: str, settings: Mapping[str, Any]) -> None:
+        prof = get_character_voice_profile(character_id)
+        overrides = settings.get("voice_character_overrides")
+        entry = overrides.get(character_id, {}) if isinstance(overrides, Mapping) else {}
+        if not isinstance(entry, Mapping):
+            entry = {}
+
+        vname = entry.get("voice_name")
+        v_idx = self.voice_system_combo.findData(vname if isinstance(vname, str) and vname.strip() else None)
+        self.voice_system_combo.setCurrentIndex(max(0, v_idx))
+
+        pitch_val = float(entry.get("pitch", prof.default_pitch))
+        rate_val = float(entry.get("rate", prof.default_rate))
+        pitch_pct = max(-50, min(50, round(pitch_val * 100)))
+        rate_pct = max(-50, min(50, round(rate_val * 100)))
+        self.voice_pitch_slider.setValue(pitch_pct)
+        self.voice_rate_slider.setValue(rate_pct)
+        self.voice_pitch_label.setText(f"{pitch_pct / 100:+.2f}")
+        self.voice_rate_label.setText(f"{rate_pct / 100:+.2f}")
+        self.voice_style_label.setText(
+            f"Character style: {prof.style_label} (preferred {prof.preferred_gender} voice)"
+        )
+
+    def _sync_voice_controls_from_settings(
+        self,
+        settings: Mapping[str, Any],
+        *,
+        select_active_character: bool = False,
+    ) -> None:
+        vm = getattr(self._context, "voice_manager", None)
+        available = bool(vm is not None and vm.is_available)
+        if vm is not None:
+            self.voice_status_label.setText(vm.availability_summary())
+            color = _P.OK_FG if available else _P.MUTED_STARLIGHT
+            self.voice_status_label.setStyleSheet(f"color: {color}; font-size: 12px; font-weight: 600;")
+        else:
+            self.voice_status_label.setText("Offline speech manager unavailable — Text chat continues normally.")
+            self.voice_status_label.setStyleSheet(f"color: {_P.MUTED_STARLIGHT}; font-size: 12px;")
+
+        v_on = bool(settings.get("voice_enabled", True))
+        self.voice_enabled_cb.setChecked(v_on)
+        raw_mode = str(settings.get("voice_speech_mode", "off") or "off").strip().lower()
+        auto_replies = bool(settings.get("voice_auto_speak_replies", False))
+        if raw_mode not in {"off", "replies_only", "all"}:
+            raw_mode = "replies_only" if auto_replies else "off"
+        elif raw_mode == "off" and auto_replies:
+            raw_mode = "replies_only"
+        self.voice_auto_speak_cb.setChecked(raw_mode != "off")
+        self.voice_auto_speak_cb.setEnabled(v_on and available)
+        mode_idx = self.voice_speech_mode_combo.findData(raw_mode)
+        self.voice_speech_mode_combo.setCurrentIndex(max(0, mode_idx))
+        self.voice_speech_mode_combo.setEnabled(v_on and available)
+
+        vol_pct = max(0, min(100, round(float(settings.get("voice_volume", 0.85)) * 100)))
+        self.voice_volume_slider.setValue(vol_pct)
+        self.voice_volume_label.setText(f"{vol_pct}%")
+
+        manifest = self._context.animation_controller.manifest
+        active_cid = (
+            manifest.character_id
+            if manifest is not None
+            else str(settings.get("character_id", "default_buddy"))
+        )
+        if select_active_character or self.voice_char_combo.currentIndex() < 0:
+            idx = self.voice_char_combo.findData(active_cid)
+            if idx >= 0:
+                self.voice_char_combo.setCurrentIndex(idx)
+
+        target_cid = str(self.voice_char_combo.currentData() or active_cid)
+        self._sync_voice_character_fields(target_cid, settings)
+        self.voice_preview_btn.setEnabled(v_on and available)
+        self.voice_stop_btn.setEnabled(available)
+
+    def _on_voice_character_selected(self) -> None:
+        if self._syncing:
+            return
+        cid = str(self.voice_char_combo.currentData() or "default_buddy")
+        self._syncing = True
+        try:
+            self._sync_voice_character_fields(cid, self._context.settings)
+        finally:
+            self._syncing = False
+
+    def _on_voice_override_changed(self) -> None:
+        if self._syncing:
+            return
+        cid = str(self.voice_char_combo.currentData() or "default_buddy")
+        pitch_val = round(self.voice_pitch_slider.value() / 100.0, 2)
+        rate_val = round(self.voice_rate_slider.value() / 100.0, 2)
+        self.voice_pitch_label.setText(f"{pitch_val:+.2f}")
+        self.voice_rate_label.setText(f"{rate_val:+.2f}")
+        vname = self.voice_system_combo.currentData()
+        existing = self._context.settings.get("voice_character_overrides")
+        updated: dict[str, dict[str, Any]] = (
+            {str(k): dict(v) for k, v in existing.items() if isinstance(v, Mapping)}
+            if isinstance(existing, Mapping)
+            else {}
+        )
+        updated[cid] = {
+            "voice_name": str(vname).strip() if isinstance(vname, str) and vname.strip() else None,
+            "pitch": pitch_val,
+            "rate": rate_val,
+        }
+        self._emit_update({"voice_character_overrides": updated})
+
+    def _on_voice_preview_clicked(self) -> None:
+        vm = getattr(self._context, "voice_manager", None)
+        if vm is None:
+            return
+        cid = str(self.voice_char_combo.currentData() or "default_buddy")
+        vname = self.voice_system_combo.currentData()
+        ok = vm.preview_character_voice(
+            cid,
+            voice_name=str(vname) if isinstance(vname, str) and vname.strip() else None,
+            pitch=round(self.voice_pitch_slider.value() / 100.0, 2),
+            rate=round(self.voice_rate_slider.value() / 100.0, 2),
+        )
+        if not ok:
+            self._set_status_message("Voice preview unavailable", error=True)
+
+    def _on_voice_stop_clicked(self) -> None:
+        vm = getattr(self._context, "voice_manager", None)
+        if vm is not None:
+            vm.stop_and_clear()
+
+    def _on_voice_reset_char_clicked(self) -> None:
+        cid = str(self.voice_char_combo.currentData() or "default_buddy")
+        existing = self._context.settings.get("voice_character_overrides")
+        updated: dict[str, dict[str, Any]] = (
+            {str(k): dict(v) for k, v in existing.items() if isinstance(v, Mapping) and str(k) != cid}
+            if isinstance(existing, Mapping)
+            else {}
+        )
+        self._emit_update({"voice_character_overrides": updated})
+        self._syncing = True
+        try:
+            self._sync_voice_character_fields(cid, self._context.settings)
+        finally:
+            self._syncing = False
+        self._set_status_message("Reset character voice")
+
     def _on_size_slider_changed(self, value: int) -> None:
         if self._syncing:
             return
@@ -1891,10 +2249,10 @@ class BuddySettingsWindow(QWidget):
         configured, source, masked = self._context.groq_credential_status()
         if configured:
             self.groq_key_status_label.setText(f"API Key: {masked} (source: {source})")
-            self.groq_key_status_label.setStyleSheet("color: #047857; font-size: 11px; font-weight: 600;")
+            self.groq_key_status_label.setStyleSheet(f"color: {_P.OK_FG}; font-size: 11px; font-weight: 600;")
         else:
             self.groq_key_status_label.setText("API Key: Not configured (Offline Mode active)")
-            self.groq_key_status_label.setStyleSheet("color: #6B7280; font-size: 11px;")
+            self.groq_key_status_label.setStyleSheet(f"color: {_P.MUTED_STARLIGHT}; font-size: 11px;")
 
     def _on_save_groq_key_clicked(self) -> None:
         if self.groq_key_edit is None:
@@ -1908,7 +2266,7 @@ class BuddySettingsWindow(QWidget):
         else:
             if self.groq_key_status_label is not None:
                 self.groq_key_status_label.setText(res.error_message or "Could not save key")
-                self.groq_key_status_label.setStyleSheet("color: #B91C1C; font-size: 11px; font-weight: 600;")
+                self.groq_key_status_label.setStyleSheet(f"color: {_P.ERR_FG}; font-size: 11px; font-weight: 600;")
             self._set_status_message("Invalid API key", error=True)
 
     def _on_remove_groq_key_clicked(self) -> None:
@@ -1939,7 +2297,7 @@ class BuddySettingsWindow(QWidget):
     # ------------------------------------------------------------------ Backup, Restore & Data Resets
     def _set_backup_feedback(self, message: str, *, error: bool = False) -> None:
         self.backup_feedback_label.setText(message)
-        color = "#B91C1C" if error else "#047857"
+        color = _P.ERR_FG if error else _P.OK_FG
         self.backup_feedback_label.setStyleSheet(f"color: {color}; font-size: 11px; font-weight: 600;")
         self.backup_feedback_label.setVisible(True)
 

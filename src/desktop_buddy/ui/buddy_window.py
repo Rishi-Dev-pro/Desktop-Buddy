@@ -22,7 +22,9 @@ from desktop_buddy.core.constants import (
     BUDDY_DEFAULT_WIDTH,
     BUDDY_DRAG_THRESHOLD,
     DEFAULT_BUDDY_DISPLAY_NAME,
+    DEFAULT_CHARACTER_ID,
 )
+from desktop_buddy.interaction.motion_tracker import DesktopMotionTracker
 from desktop_buddy.ui.buddy_surface import BuddySurface
 from desktop_buddy.ui.positioning import (
     ScreenBounds,
@@ -55,6 +57,7 @@ class BuddyWindow(QWidget):
     visibility_changed = Signal(bool)
     clicked = Signal(object)
     drag_state_changed = Signal(bool)
+    motion_event_detected = Signal(object)
     moved = Signal(int, int)
     close_to_tray_requested = Signal()
     closed = Signal()
@@ -65,6 +68,8 @@ class BuddyWindow(QWidget):
         always_on_top: bool = True,
         screens_provider: Callable[[], Sequence[ScreenBounds]] | None = None,
         animation_controller: AnimationController | None = None,
+        motion_enabled: bool = True,
+        character_id: str = DEFAULT_CHARACTER_ID,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -79,6 +84,8 @@ class BuddyWindow(QWidget):
         self._dragging: bool = False
         self._display_name: str = DEFAULT_BUDDY_DISPLAY_NAME
         self._buddy_opacity: float = 1.0
+        self._motion_tracker = DesktopMotionTracker(character_id=character_id)
+        self._motion_tracker.set_enabled(motion_enabled)
 
         self.setObjectName("buddyWindow")
         self.setWindowTitle(APP_NAME)
@@ -240,6 +247,24 @@ class BuddyWindow(QWidget):
         self._press_global_pos = None
         self._drag_offset = None
         self._dragging = False
+        self._motion_tracker.cancel()
+
+    @property
+    def motion_tracker(self) -> DesktopMotionTracker:
+        """Return bounded event-driven desktop drag motion tracker."""
+        return self._motion_tracker
+
+    def set_motion_detection_enabled(self, enabled: bool) -> None:
+        """Enable or disable drag motion event classification dynamically."""
+        self._motion_tracker.set_enabled(enabled)
+
+    def set_motion_character_id(self, character_id: str) -> None:
+        """Update active character scope on the drag motion tracker cleanly."""
+        self._motion_tracker.set_character(character_id)
+
+    def cancel_motion_tracking(self) -> None:
+        """Abort any active drag tracking buffer immediately."""
+        self._motion_tracker.cancel()
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         """Begin tracking a potential left-click drag while preserving cursor offset."""
@@ -269,24 +294,37 @@ class BuddyWindow(QWidget):
                 return
             self._dragging = True
             self.drag_state_changed.emit(True)
+            start_evt = self._motion_tracker.start_drag(global_pos.x(), global_pos.y())
+            if start_evt is not None:
+                self.motion_event_detected.emit(start_evt)
 
         desired = global_pos - self._drag_offset
         screens = list(self._screens_provider())
         clamped_x, clamped_y = clamp_drag_position(desired.x(), desired.y(), self.size(), screens)
         self.move(clamped_x, clamped_y)
+        for motion_evt in self._motion_tracker.record_sample(global_pos.x(), global_pos.y()):
+            self.motion_event_detected.emit(motion_evt)
         event.accept()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         """Finish dragging or emit click when released below drag threshold."""
         if event.button() == Qt.MouseButton.LeftButton and self._press_global_pos is not None:
             was_dragging = self._dragging
+            release_global = event.globalPosition().toPoint()
+            end_events = (
+                self._motion_tracker.end_drag(release_global.x(), release_global.y())
+                if was_dragging
+                else ()
+            )
             self._reset_drag_state()
             if was_dragging:
+                for motion_evt in end_events:
+                    self.motion_event_detected.emit(motion_evt)
                 self.drag_state_changed.emit(False)
                 pos = self.pos()
                 self.position_changed.emit(pos.x(), pos.y(), self.current_screen_name())
             else:
-                self.clicked.emit(event.globalPosition().toPoint())
+                self.clicked.emit(release_global)
             event.accept()
             return
         super().mouseReleaseEvent(event)

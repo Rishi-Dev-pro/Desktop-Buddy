@@ -73,10 +73,17 @@ SECTION_DEFAULT_KEYS: dict[str, tuple[str, ...]] = {
         "active_seasonal_theme",
         "seasonal_snowfall_enabled",
         "reduced_seasonal_effects",
+        "voice_enabled",
+        "voice_auto_speak_replies",
     ),
     "interaction": (
         "personality_profile",
         "interaction_preference",
+        "interactive_reactions_enabled",
+        "spontaneous_dialogue_enabled",
+        "attention_initiative_frequency",
+        "motion_detection_enabled",
+        "motion_sensitivity",
         "proactive_interactions_enabled",
         "interaction_cooldown_scale",
         "affection_bubbles_enabled",
@@ -130,6 +137,13 @@ SECTION_DEFAULT_KEYS: dict[str, tuple[str, ...]] = {
         "online_send_history",
         "online_max_requests_per_minute",
     ),
+    "voice": (
+        "voice_enabled",
+        "voice_auto_speak_replies",
+        "voice_speech_mode",
+        "voice_volume",
+        "voice_character_overrides",
+    ),
 }
 
 
@@ -168,6 +182,11 @@ class InteractionPreferences:
     suppress_proactive_during_focus: bool
     focus_auto_continue_cycles: bool
     personality_profile: str = DEFAULT_PERSONALITY_PROFILE
+    interactive_reactions_enabled: bool = True
+    spontaneous_dialogue_enabled: bool = True
+    attention_initiative_frequency: str = "balanced"
+    motion_detection_enabled: bool = True
+    motion_sensitivity: str = "normal"
 
 
 @dataclass(frozen=True)
@@ -337,6 +356,9 @@ def validate_settings_dict(
         "windows_notifications_enabled",
         "reduced_visual_effects",
         "speech_bubbles_enabled",
+        "interactive_reactions_enabled",
+        "spontaneous_dialogue_enabled",
+        "motion_detection_enabled",
         "proactive_interactions_enabled",
         "startup_greeting_enabled",
         "affection_bubbles_enabled",
@@ -350,6 +372,8 @@ def validate_settings_dict(
         "busy_mode_active",
         "seasonal_snowfall_enabled",
         "reduced_seasonal_effects",
+        "voice_enabled",
+        "voice_auto_speak_replies",
     )
     for bkey in bool_keys:
         validated[bkey] = coerce_bool(
@@ -467,6 +491,21 @@ def validate_settings_dict(
     raw_sens = base.get("mood_sensitivity", "normal")
     norm_sens = raw_sens.strip().lower() if isinstance(raw_sens, str) else "normal"
     validated["mood_sensitivity"] = norm_sens if norm_sens in {"low", "normal", "high"} else "normal"
+    raw_motion_sens = base.get("motion_sensitivity", "normal")
+    norm_motion_sens = raw_motion_sens.strip().lower() if isinstance(raw_motion_sens, str) else "normal"
+    if norm_motion_sens in {"low", "normal", "high"}:
+        validated["motion_sensitivity"] = norm_motion_sens
+    else:
+        log.warning("Invalid motion_sensitivity (%r); using normal.", raw_motion_sens)
+        validated["motion_sensitivity"] = "normal"
+
+    raw_init_freq = base.get("attention_initiative_frequency", "balanced")
+    norm_init_freq = raw_init_freq.strip().lower() if isinstance(raw_init_freq, str) else "balanced"
+    if norm_init_freq in {"low", "balanced", "high"}:
+        validated["attention_initiative_frequency"] = norm_init_freq
+    else:
+        log.warning("Invalid attention_initiative_frequency (%r); using balanced.", raw_init_freq)
+        validated["attention_initiative_frequency"] = "balanced"
     validated["default_busy_minutes"] = coerce_int(
         base.get("default_busy_minutes", 15),
         key="default_busy_minutes",
@@ -570,6 +609,76 @@ def validate_settings_dict(
     validated["utility_focus_notifications_enabled"] = util.focus_notifications_enabled
     validated["utility_sound_enabled"] = util.sound_enabled
 
+    raw_speech_mode = base.get("voice_speech_mode", "off")
+    norm_speech_mode = (
+        raw_speech_mode.strip().lower() if isinstance(raw_speech_mode, str) else "off"
+    )
+    if norm_speech_mode not in {"off", "replies_only", "all"}:
+        log.warning("Invalid voice_speech_mode (%r); using off.", raw_speech_mode)
+        norm_speech_mode = "off"
+
+    validated["voice_enabled"] = coerce_bool(
+        base.get("voice_enabled", True),
+        key="voice_enabled",
+        default=True,
+        app_logger=log,
+    )
+    validated["voice_auto_speak_replies"] = coerce_bool(
+        base.get("voice_auto_speak_replies", False),
+        key="voice_auto_speak_replies",
+        default=False,
+        app_logger=log,
+    )
+    raw_had_mode = isinstance(raw_settings, Mapping) and ("voice_speech_mode" in raw_settings)
+    raw_had_auto = isinstance(raw_settings, Mapping) and ("voice_auto_speak_replies" in raw_settings)
+    if not raw_had_mode and validated["voice_auto_speak_replies"] and norm_speech_mode == "off":
+        norm_speech_mode = "replies_only"
+    elif (
+        norm_speech_mode in {"replies_only", "all"}
+        and (not raw_had_auto or raw_had_mode)
+    ):
+        validated["voice_auto_speak_replies"] = True
+    validated["voice_speech_mode"] = norm_speech_mode
+    validated["voice_volume"] = round(
+        coerce_float(
+            base.get("voice_volume", 0.85),
+            key="voice_volume",
+            default=0.85,
+            minimum=0.0,
+            maximum=1.0,
+            app_logger=log,
+        ),
+        2,
+    )
+    raw_voice_overrides = base.get("voice_character_overrides", {})
+    clean_voice_overrides: dict[str, dict[str, Any]] = {}
+    if isinstance(raw_voice_overrides, Mapping):
+        from desktop_buddy.voice.profiles import (
+            clamp_pitch,
+            clamp_rate,
+            get_character_voice_profile,
+        )
+
+        for raw_cid, entry in raw_voice_overrides.items():
+            norm_cid = normalize_character_id(str(raw_cid))
+            if not norm_cid or not isinstance(entry, Mapping):
+                continue
+            prof = get_character_voice_profile(norm_cid)
+            raw_vname = entry.get("voice_name")
+            clean_vname = (
+                sanitize_single_line(raw_vname)[:120] or None
+                if isinstance(raw_vname, str) and raw_vname.strip()
+                else None
+            )
+            clean_voice_overrides[norm_cid] = {
+                "voice_name": clean_vname,
+                "pitch": clamp_pitch(entry.get("pitch", prof.default_pitch), default=prof.default_pitch),
+                "rate": clamp_rate(entry.get("rate", prof.default_rate), default=prof.default_rate),
+            }
+    else:
+        log.warning("Invalid voice_character_overrides (%r); resetting to empty dict.", raw_voice_overrides)
+    validated["voice_character_overrides"] = clean_voice_overrides
+
     return validated
 
 
@@ -616,6 +725,11 @@ def parse_interaction_preferences(settings: Mapping[str, Any]) -> InteractionPre
         suppress_proactive_during_focus=data["suppress_proactive_during_focus"],
         focus_auto_continue_cycles=data["focus_auto_continue_cycles"],
         personality_profile=data["personality_profile"],
+        interactive_reactions_enabled=data["interactive_reactions_enabled"],
+        spontaneous_dialogue_enabled=data["spontaneous_dialogue_enabled"],
+        attention_initiative_frequency=data["attention_initiative_frequency"],
+        motion_detection_enabled=data["motion_detection_enabled"],
+        motion_sensitivity=data["motion_sensitivity"],
     )
 
 

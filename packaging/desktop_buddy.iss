@@ -4,7 +4,7 @@
 ;   ISCC.exe /DSourceDir="..\dist\onedir\Desktop Buddy" /DOutputDir="..\dist\installer" packaging\desktop_buddy.iss
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.4"
+  #define MyAppVersion "2.0.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\dist\onedir\Desktop Buddy"
@@ -14,8 +14,9 @@
 #endif
 
 #define MyAppName "Desktop Buddy"
+#define MyAppEdition "Christmas x Demon Slayer Edition"
 #define MyAppPublisher "DesktopBuddy"
-#define MyAppURL "https://github.com/desktopbuddy"
+#define MyAppURL "https://github.com/Rishi-Dev-pro/Desktop-Buddy"
 #define MyAppExeName "Desktop Buddy.exe"
 #define MyAppUserModelID "com.desktopbuddy.desktop"
 
@@ -23,7 +24,7 @@
 AppId={{A7F8E2C4-3D51-4F29-B8E1-7C64D9E2105B}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-AppVerName={#MyAppName} {#MyAppVersion}
+AppVerName={#MyAppName} v{#MyAppVersion} — {#MyAppEdition}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
@@ -32,7 +33,7 @@ VersionInfoVersion={#MyAppVersion}.0
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}.0
 VersionInfoCompany={#MyAppPublisher}
-VersionInfoDescription={#MyAppName} Windows Setup
+VersionInfoDescription={#MyAppName} v{#MyAppVersion} — {#MyAppEdition} Setup
 DefaultDirName={localappdata}\Programs\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
@@ -86,6 +87,7 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ExistingVal: string;
+  UserDataDir: string;
 begin
   if CurUninstallStep = usUninstall then
   begin
@@ -95,7 +97,22 @@ begin
       RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#MyAppName}');
     if RegQueryStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'DesktopBuddy', ExistingVal) then
       RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'DesktopBuddy');
-    // IMPORTANT: Never delete %LOCALAPPDATA%\DesktopBuddy on uninstall so user settings,
-    // custom companions, conversation history, tasks, and local backups stay preserved.
+  end
+  else if CurUninstallStep = usPostUninstall then
+  begin
+    // Preserve %LOCALAPPDATA%\DesktopBuddy automatically during upgrades and silent uninstalls.
+    // On interactive uninstall, ask explicitly before removing saved user settings/history.
+    UserDataDir := ExpandConstant('{localappdata}\DesktopBuddy');
+    if (not UninstallSilent) and DirExists(UserDataDir) then
+    begin
+      if MsgBox(
+        'Do you also want to remove your saved Desktop Buddy settings, chat history, tasks, and custom companions stored in:' +
+        Chr(13) + Chr(10) + UserDataDir + Chr(13) + Chr(10) + Chr(13) + Chr(10) +
+        'Choose No to preserve your user data for future installs.',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      begin
+        DelTree(UserDataDir, True, True, True);
+      end;
+    end;
   end;
 end;

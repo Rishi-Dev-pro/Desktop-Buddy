@@ -1012,3 +1012,98 @@ export interface EngineReply {
   compositionSummary?: string;
   latencyMs: number;
 }
+
+export type InteractionEventKind =
+  | "click"
+  | "repeated_click"
+  | "click_cool_off"
+  | "pet_gentle"
+  | "pet_repeated"
+  | "pet_long"
+  | "pet_paused"
+  | "pet_ended"
+  | "hug"
+  | "play"
+  | "spontaneous_greeting"
+  | "spontaneous_curious"
+  | "spontaneous_attention"
+  | "spontaneous_playful"
+  | "spontaneous_idle_remark"
+  | "motion_pickup"
+  | "motion_gentle"
+  | "motion_fast"
+  | "motion_sudden_stop"
+  | "motion_repeated_drag"
+  | "motion_height_nervous"
+  | "motion_height_relief"
+  | "motion_position_preferred"
+  | "motion_position_uncomfortable"
+  | "motion_dizzy"
+  | "motion_recovery"
+  | "motion_attention_seek";
+
+export interface MotionDialogueContext {
+  motionEventType?: string;
+  intensity?: string;
+  direction?: string;
+  screenRegion?: string;
+  heightRatio?: number;
+  previousReaction?: string;
+  motionStyle?: string;
+  capabilities?: {
+    fearOfHeights?: boolean;
+    attentionSeeking?: boolean;
+    centrePreference?: boolean;
+    cornerPreference?: boolean;
+    dizzyReaction?: boolean;
+    playfulMovement?: boolean;
+    embarrassmentResponse?: boolean;
+    preferredScreenPosition?: string;
+  };
+}
+
+export interface InteractionEventInput {
+  eventType: InteractionEventKind | string;
+  userName?: string;
+  buddyDisplayName?: string;
+  characterId?: string;
+  characterIdentity?: CharacterIdentity;
+  profileId?: string;
+  interactionCount?: number;
+  streakCount?: number;
+  petDurationSeconds?: number;
+  motionContext?: MotionDialogueContext;
+  isBusy?: boolean;
+  isQuietPreference?: boolean;
+  recentMessages?: string[];
+  nowIso?: string;
+  seed?: string | number;
+}
+
+export interface InteractionEventReply {
+  text: string;
+  eventType: string;
+  profileId: string;
+  characterId?: string;
+  characterBehaviourId?: string;
+  displayName: string;
+  mood: MoodName;
+  moodIntensity: number;
+  preferredAnimation: AnimationStateName;
+  visualFeedback: string;
+  responseMetadata?: CharacterResponseMetadata;
+  relationship: {
+    familiarity: number;
+    trust: number;
+    comfort: number;
+    affection: number;
+    tier: RelationshipTier;
+    sharedInteractions: number;
+  };
+  groundingPassed: boolean;
+  safetyAction: SafetyAssessment["action"];
+  onlineProviderUsed: boolean;
+  offlineFallbackUsed: boolean;
+  replySource: "offline_engine";
+  latencyMs: number;
+}

@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QRect, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -99,6 +99,7 @@ from desktop_buddy.ui.main_window import MainWindow
 from desktop_buddy.ui.positioning import ScreenBounds, serialize_position
 from desktop_buddy.ui.settings_window import BuddySettingsWindow
 from desktop_buddy.ui.speech_bubble import SpeechBubble
+from desktop_buddy.ui.theme import winter_global_qss
 from desktop_buddy.ui.tray_icon import BuddyTrayController
 from desktop_buddy.ui.utility_panel import BuddyUtilityPanel
 from desktop_buddy.utilities import (
@@ -112,6 +113,7 @@ from desktop_buddy.utilities import (
 )
 from desktop_buddy.utilities.break_reminder import is_in_quiet_hours
 from desktop_buddy.utils.paths import get_app_data_dir, get_app_icon_path
+from desktop_buddy.voice import VoiceBackendProtocol, VoiceSpeechManager
 from desktop_buddy.windows import (
     CredentialResult,
     DesktopNotificationManager,
@@ -136,6 +138,8 @@ def _parse_cli_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--app-data-dir", dest="app_data_dir", default=None)
     parser.add_argument("--autostart", action="store_true", default=False)
     parser.add_argument("--hidden", action="store_true", default=False)
+    parser.add_argument("--smoke-test", action="store_true", default=False)
+    parser.add_argument("--smoke-report", dest="smoke_report", default=None)
     effective_argv = sys.argv if argv is None else argv
     raw_args = list(effective_argv[1:]) if len(effective_argv) > 1 else []
     parsed, _unknown = parser.parse_known_args(raw_args)
@@ -176,6 +180,7 @@ class ApplicationContext:
     notification_manager: DesktopNotificationManager | None = None
     single_instance_guard: SingleInstanceGuard | None = None
     credential_store: GroqCredentialStore | None = None
+    voice_manager: VoiceSpeechManager | None = None
     companion_paused: bool = False
     last_startup_result: StartupOperationResult | None = None
     _tray_managed: bool = False
@@ -251,6 +256,8 @@ class ApplicationContext:
         )
         if self.character_library is not None:
             self.character_library.set_seasonal_enabled(seasonal_on)
+            self.character_library.set_visual_effects_enabled(not reduced_fx)
+        self.main_window.set_animations_enabled(not reduced_fx)
         always_on_top = _coerce_bool_setting(
             updated_settings.get("always_on_top", True),
             default=True,
@@ -438,6 +445,12 @@ class ApplicationContext:
             if popup is not None:
                 popup.set_always_on_top(desired)
 
+    def _on_buddy_clicked(self, _point: object = None) -> None:
+        """Open/toggle the compact menu and record direct click pattern reaction cleanly."""
+        self.open_interaction_menu()
+        if self.interaction_controller is not None and self.buddy_window.isVisible():
+            self.interaction_controller.click()
+
     def open_interaction_menu(self) -> None:
         """Open or toggle the compact companion interaction menu near BuddyWindow."""
         if self.interaction_menu is None or not self.buddy_window.isVisible():
@@ -450,6 +463,8 @@ class ApplicationContext:
         if self.interaction_controller is not None:
             self.interaction_controller.context.set_runtime_flags(menu_open=True)
         self.interaction_menu.open_for_anchor(self.buddy_window.geometry())
+        self._reposition_active_bubble()
+        self.interaction_menu.raise_()
 
     def open_chat_window(self) -> None:
         """Open the dedicated two-way companion Chat panel anchored near BuddyWindow."""
@@ -509,6 +524,10 @@ class ApplicationContext:
         if self.speech_bubble is not None and self.speech_bubble.isVisible():
             self.speech_bubble.hide_bubble(animated=False)
         self.buddy_window.surface.clear_feedback()
+        self.buddy_window.cancel_motion_tracking()
+        self.buddy_window.set_motion_character_id(new_manifest.character_id)
+        if self.voice_manager is not None:
+            self.voice_manager.handle_character_switched(new_manifest.character_id)
         if self.interaction_controller is not None:
             self.interaction_controller.cancel_character_transient_state()
             self.interaction_controller.end_conversation()
@@ -800,7 +819,14 @@ class ApplicationContext:
             return
         self.interaction_controller.schedule_welcome_greeting(250)
 
+    def _on_interaction_menu_repositioned(self) -> None:
+        self._reposition_active_bubble()
+        if self.interaction_menu is not None and self.interaction_menu.isVisible():
+            self.interaction_menu.raise_()
+
     def _on_interaction_menu_closed(self, was_action_taken: bool) -> None:
+        if self.speech_bubble is not None and self.buddy_window.isVisible():
+            self.speech_bubble.restore_after_overlap_or_reposition(self.buddy_window.geometry())
         if self.interaction_controller is None:
             return
         self.interaction_controller.context.set_runtime_flags(menu_open=False)
@@ -908,6 +934,8 @@ class ApplicationContext:
         if self.character_library is not None:
             self.character_library.set_seasonal_enabled(seasonal_enabled)
             self.character_library.set_favourites(validated.get("favourite_characters", []))
+            self.character_library.set_visual_effects_enabled(not reduced_fx)
+        self.main_window.set_animations_enabled(not reduced_fx)
         always_on_top = bool(validated.get("always_on_top", True))
         self._apply_always_on_top_to_all(always_on_top)
         if self.speech_bubble is not None:
@@ -933,6 +961,7 @@ class ApplicationContext:
         self.buddy_window.apply_character_scale(combined_scale)
         self.buddy_window.ensure_within_screens()
         self.buddy_window.set_buddy_opacity(float(validated["buddy_opacity"]))
+        self.buddy_window.set_motion_detection_enabled(bool(validated["motion_detection_enabled"]))
         self.animation_controller.set_speed(float(validated["animation_speed"]))
         self._reposition_active_popups()
 
@@ -965,6 +994,20 @@ class ApplicationContext:
                 unanswered_reactions_enabled=bool(validated["unanswered_reactions_enabled"]),
                 idle_sleep_enabled=bool(validated["idle_sleep_enabled"]),
                 typing_reaction_enabled=bool(validated["typing_reaction_enabled"]),
+                interactive_reactions_enabled=bool(validated["interactive_reactions_enabled"]),
+                spontaneous_dialogue_enabled=bool(validated["spontaneous_dialogue_enabled"]),
+                attention_initiative_frequency=str(validated["attention_initiative_frequency"]),
+                motion_detection_enabled=bool(validated["motion_detection_enabled"]),
+                motion_sensitivity=str(validated["motion_sensitivity"]),
+            )
+            self.interaction_controller.motion_reaction.configure(
+                motion_enabled=bool(validated["motion_detection_enabled"]),
+                interactive_reactions_enabled=bool(validated["interactive_reactions_enabled"]),
+                reduced_visual_effects=bool(validated["reduced_visual_effects"]),
+                motion_sensitivity=str(validated["motion_sensitivity"]),
+            )
+            self.interaction_controller.motion_planner.set_motion_sensitivity(
+                str(validated["motion_sensitivity"])
             )
             self.interaction_controller.set_companion_memory_policy(bool(validated["conversation_history_enabled"]))
             if not bool(validated["conversation_history_enabled"]) and self.chat_window is not None:
@@ -1004,6 +1047,7 @@ class ApplicationContext:
         self._refresh_close_to_tray_policy()
         self._sync_tray_visuals()
         self._sync_online_conversation_settings()
+        self._sync_voice_runtime_settings(validated)
 
         if self.settings_window is not None:
             self.settings_window.sync_from_settings(self.settings)
@@ -1038,6 +1082,96 @@ class ApplicationContext:
         store = self.credential_store or GroqCredentialStore()
         self.credential_store = store
         return store.status_summary()
+
+    def _sync_voice_runtime_settings(self, settings: Mapping[str, Any] | None = None) -> None:
+        if self.voice_manager is None:
+            return
+        cfg = settings if settings is not None else self.settings
+        self.voice_manager.apply_settings(cfg)
+        quiet_pref = str(cfg.get("interaction_preference", "balanced")) == "quiet"
+        busy_active = bool(
+            self.interaction_controller is not None
+            and self.interaction_controller.context.is_busy_mode_active()
+        )
+        in_qh = bool(
+            self.interaction_controller is not None
+            and self.interaction_controller.context.is_in_quiet_hours()
+        )
+        self.voice_manager.update_runtime_policy(
+            quiet_mode=quiet_pref,
+            busy_mode=busy_active,
+            dnd_enabled=bool(cfg.get("utility_dnd_enabled", False)),
+            in_quiet_hours=in_qh,
+            companion_paused=self.companion_paused,
+            buddy_visible=self.buddy_window.isVisible(),
+        )
+        if self.chat_window is not None:
+            self.chat_window.set_voice_state(
+                voice_available=self.voice_manager.is_available,
+                voice_enabled=self.voice_manager.voice_enabled,
+                is_speaking=self.voice_manager.is_speaking,
+                queued_count=self.voice_manager.queued_count,
+                speech_mode=self.voice_manager.speech_mode,
+            )
+
+    def _on_chat_speech_mode_changed(self, mode: str) -> None:
+        clean = str(mode or "off").strip().lower()
+        if clean not in {"off", "replies_only", "all"}:
+            clean = "off"
+        self.apply_settings_updates(
+            {
+                "voice_speech_mode": clean,
+                "voice_auto_speak_replies": clean != "off",
+            },
+            persist=True,
+        )
+
+    def speak_message_for_active_character(self, text: str) -> bool:
+        """Manually speak a companion response using the active character's offline voice."""
+        if self.voice_manager is None:
+            return False
+        active_cid = (
+            self.animation_controller.manifest.character_id
+            if self.animation_controller.manifest is not None
+            else str(self.settings.get("character_id", DEFAULT_CHARACTER_ID))
+        )
+        return self.voice_manager.speak(text, character_id=active_cid, source="manual", interrupt=True)
+
+    def _on_voice_speech_started(self, _request_id: str, character_id: str) -> None:
+        if self.interaction_controller is None:
+            return
+        active_cid = (
+            self.animation_controller.manifest.character_id
+            if self.animation_controller.manifest is not None
+            else str(self.settings.get("character_id", DEFAULT_CHARACTER_ID))
+        )
+        if (
+            self.buddy_window.isVisible()
+            and not bool(self.settings.get("reduced_visual_effects", False))
+            and character_id == active_cid
+        ):
+            self.interaction_controller.set_voice_speaking(True)
+
+    def _on_voice_speech_finished(self, _request_id: str, _character_id: str) -> None:
+        if self.interaction_controller is None:
+            return
+        if self.voice_manager is None or self.voice_manager.queued_count == 0:
+            self.interaction_controller.set_voice_speaking(False)
+
+    def _on_voice_playback_state_changed(
+        self,
+        is_speaking: bool,
+        _active_text: str,
+        queued_count: int,
+    ) -> None:
+        if self.chat_window is not None and self.voice_manager is not None:
+            self.chat_window.set_voice_state(
+                voice_available=self.voice_manager.is_available,
+                voice_enabled=self.voice_manager.voice_enabled,
+                is_speaking=is_speaking,
+                queued_count=queued_count,
+                speech_mode=self.voice_manager.speech_mode,
+            )
 
     def _sync_online_conversation_settings(self, *, clear_api_key: bool = False) -> None:
         if not ONLINE_INTELLIGENCE_ENABLED:
@@ -1096,6 +1230,8 @@ class ApplicationContext:
             ConversationHistoryStore(app_data_dir=self.app_data_dir).clear(character_id=active_cid)
         if self.chat_window is not None:
             self.chat_window.clear_bubbles_ui()
+        if self.voice_manager is not None:
+            self.voice_manager.stop_and_clear()
         if self.settings_window is not None:
             self.settings_window.refresh_data_overview()
         self.logger.info("Cleared local conversation history at user request (scope=%s).", scope)
@@ -1163,6 +1299,11 @@ class ApplicationContext:
             self.chat_window.display_companion_reply(reaction.bubble_text)
             if reaction.fallback_reason and self.interaction_controller.conversation_mode == "online":
                 self.chat_window.show_fallback_notice(reaction.fallback_reason)
+            if self.voice_manager is not None and reaction.bubble_text:
+                self.voice_manager.speak_auto_reply(
+                    reaction.bubble_text,
+                    character_id=self.interaction_controller.active_character_id,
+                )
 
     def _on_busy_duration_selected(self, minutes: int | None) -> None:
         if self.interaction_controller is None:
@@ -1193,6 +1334,8 @@ class ApplicationContext:
             and self.interaction_controller.context.interaction_preference == "quiet"
         )
         self.animation_controller.set_quiet_idle(bool(status.active) or quiet_pref)
+        if self.voice_manager is not None:
+            self.voice_manager.update_runtime_policy(busy_mode=bool(status.active), quiet_mode=quiet_pref)
         self._sync_tray_visuals()
 
     def _persist_busy_status(self, status: Any) -> None:
@@ -1409,11 +1552,19 @@ class ApplicationContext:
             self.settings_window.refresh_data_overview()
         return applied
 
+    def _popup_collision_avoid_rects(self) -> list[QRect]:
+        rects: list[QRect] = []
+        if self.interaction_menu is not None and self.interaction_menu.isVisible():
+            rects.append(self.interaction_menu.geometry())
+        return rects
+
     def _reposition_active_bubble(self) -> None:
-        if self.speech_bubble is not None and self.speech_bubble.isVisible():
+        if self.speech_bubble is not None:
             self.speech_bubble.reposition_for_anchor(self.buddy_window.geometry())
 
     def _reposition_active_popups(self) -> None:
+        if self.interaction_menu is not None and self.interaction_menu.isVisible():
+            self.interaction_menu.reposition_for_anchor(self.buddy_window.geometry())
         self._reposition_active_bubble()
         if self.utility_panel is not None and self.utility_panel.isVisible():
             self.utility_panel.reanchor_to(self.buddy_window.geometry())
@@ -1431,6 +1582,14 @@ class ApplicationContext:
             duration_ms=duration_ms,
             category=category,
         )
+        if self.interaction_menu is not None and self.interaction_menu.isVisible():
+            self.interaction_menu.raise_()
+        if self.voice_manager is not None and text and self.interaction_controller is not None:
+            self.voice_manager.speak_proactive(
+                text,
+                character_id=self.interaction_controller.active_character_id,
+                category=category,
+            )
 
     def _on_speech_bubble_dismissed(self, category: str) -> None:
         if self.interaction_controller is not None:
@@ -1461,6 +1620,8 @@ class ApplicationContext:
             self.activity_state_manager.shutdown()
         if self.interaction_controller is not None:
             self.interaction_controller.shutdown()
+        if self.voice_manager is not None:
+            self.voice_manager.shutdown()
         if self.utility_panel is not None:
             self.utility_panel.shutdown()
             self.utility_panel.close()
@@ -1519,6 +1680,8 @@ class ApplicationContext:
             self.persist_setting("buddy_visible", True)
         else:
             self.settings["buddy_visible"] = True
+        if self.voice_manager is not None:
+            self.voice_manager.update_runtime_policy(buddy_visible=True)
         self._sync_tray_visuals()
         self.logger.info("Buddy window shown.")
 
@@ -1535,6 +1698,8 @@ class ApplicationContext:
         self._dismiss_floating_popups(include_bubble=True)
         if self.interaction_controller is not None:
             self.interaction_controller.pause()
+        if self.voice_manager is not None:
+            self.voice_manager.update_runtime_policy(buddy_visible=False)
         self.buddy_window.hide_buddy()
         self.buddy_window.surface.set_seasonal_effects_paused(True)
         self.animation_controller.pause()
@@ -1568,6 +1733,8 @@ class ApplicationContext:
             self.speech_bubble.hide_bubble(animated=False)
         if self.interaction_controller is not None:
             self.interaction_controller.pause()
+        if self.voice_manager is not None:
+            self.voice_manager.update_runtime_policy(companion_paused=True)
         self.buddy_window.surface.set_seasonal_effects_paused(True)
         self._sync_tray_visuals()
         self.logger.info("Companion activity paused via tray/controls.")
@@ -1577,6 +1744,8 @@ class ApplicationContext:
         if not self.companion_paused:
             return
         self.companion_paused = False
+        if self.voice_manager is not None:
+            self.voice_manager.update_runtime_policy(companion_paused=False)
         self.buddy_window.surface.set_seasonal_effects_paused(False)
         if self.buddy_window.isVisible():
             if self.interaction_controller is not None:
@@ -1719,6 +1888,71 @@ class ApplicationContext:
         self.exit_application()
 
 
+def _execute_frozen_smoke_self_check(context: ApplicationContext) -> dict[str, Any]:
+    """Run in-process release verification inside a source or frozen runtime cleanly."""
+    discovered = sorted(context.character_registry.discover_manifests().keys()) if context.character_registry else []
+    chat_reply_text = ""
+    chat_engine_source = "none"
+    node_running = False
+    if context.interaction_controller is not None:
+        context.switch_character("shinobu", persist=True, custom_display_name="Shinobu")
+        context.qt_app.processEvents()
+        reaction = context.interaction_controller.send_user_chat_message("Hello Shinobu, checking release readiness!")
+        chat_reply_text = reaction.bubble_text
+        chat_engine_source = reaction.engine_source
+        bridge = context.interaction_controller.node_bridge
+        node_running = bool(bridge is not None and bridge.is_running)
+
+    task_count = 0
+    if context.task_manager is not None:
+        context.task_manager.add_task("Release smoke check")
+        task_count = len(context.task_manager.all_tasks())
+
+    timer_state = "missing"
+    if context.utility_timer is not None:
+        context.utility_timer.start(60, label="Smoke")
+        context.utility_timer.cancel()
+        timer_state = str(context.utility_timer.state.value)
+
+    focus_ok = context.focus_manager is not None
+    notif_ok = context.notification_manager is not None
+    reloaded = context.settings_manager.load()
+    context.show_buddy(persist=False)
+    context.qt_app.processEvents()
+    rig_frames_ok = context.animation_controller.current_pixmap() is not None
+    voice_available = bool(context.voice_manager is not None and context.voice_manager.is_available)
+    voice_engine = context.voice_manager.engine_name if context.voice_manager is not None else "none"
+    voice_reason = context.voice_manager.unavailable_reason if context.voice_manager is not None else "no_manager"
+
+    ok = (
+        len(discovered) >= 18
+        and bool(chat_reply_text)
+        and reloaded.get("character_id") == "shinobu"
+        and task_count >= 1
+        and focus_ok
+        and notif_ok
+        and rig_frames_ok
+        and ONLINE_INTELLIGENCE_ENABLED is False
+    )
+    return {
+        "ok": ok,
+        "frozen": bool(getattr(sys, "frozen", False)),
+        "app_version": APP_VERSION,
+        "online_intelligence_enabled": ONLINE_INTELLIGENCE_ENABLED,
+        "character_count": len(discovered),
+        "characters": discovered,
+        "chat_engine_source": chat_engine_source,
+        "node_sidecar_running": node_running,
+        "chat_reply_non_empty": bool(chat_reply_text),
+        "voice_available": voice_available,
+        "voice_engine": voice_engine,
+        "voice_unavailable_reason": voice_reason,
+        "timer_status": timer_state,
+        "task_count": task_count,
+        "rig_frames_ok": rig_frames_ok,
+    }
+
+
 def _get_or_create_qt_application(argv: Sequence[str] | None = None) -> QApplication:
     """Return the active QApplication or create and configure a new instance."""
     if sys.platform == "win32" and "PYTEST_CURRENT_TEST" not in os.environ:
@@ -1764,6 +1998,7 @@ def initialize_application(
     system_tray_available_fn: Callable[[], bool] | None = None,
     sound_player: SoundEffectPlayer | None = None,
     credential_store: GroqCredentialStore | None = None,
+    voice_backend: VoiceBackendProtocol | None = None,
 ) -> ApplicationContext:
     """Initialize configuration, logging, Qt application, character engine, and windows."""
     cli_args = _parse_cli_args(argv)
@@ -1789,6 +2024,7 @@ def initialize_application(
     log_startup(app_logger)
 
     qt_app = _get_or_create_qt_application(argv)
+    qt_app.setStyleSheet(winter_global_qss())
     main_window = MainWindow(settings=settings)
 
     character_registry = CharacterRegistry(
@@ -1829,6 +2065,8 @@ def initialize_application(
         always_on_top=always_on_top,
         screens_provider=screens_provider,
         animation_controller=animation_controller,
+        motion_enabled=bool(settings.get("motion_detection_enabled", True)),
+        character_id=target_character_id,
     )
     profile = load_onboarding_profile(settings)
     buddy_window.set_display_name(profile.character_display_name)
@@ -1839,6 +2077,7 @@ def initialize_application(
         buddy_window.apply_character_scale(max(0.50, min(2.00, user_scale)))
     buddy_window.set_buddy_opacity(float(settings.get("buddy_opacity", 1.0) or 1.0))
     reduced_fx = bool(settings.get("reduced_visual_effects", False))
+    main_window.set_animations_enabled(not reduced_fx)
     buddy_window.set_visual_effects_enabled(not reduced_fx)
     seasonal_enabled = bool(settings.get("seasonal_appearance_enabled", False))
     seasonal_theme = str(settings.get("active_seasonal_theme", "none") or "none") if seasonal_enabled else "none"
@@ -1932,6 +2171,11 @@ def initialize_application(
         unanswered_reactions_enabled=bool(settings.get("unanswered_reactions_enabled", True)),
         idle_sleep_enabled=bool(settings.get("idle_sleep_enabled", True)),
         typing_reaction_enabled=bool(settings.get("typing_reaction_enabled", True)),
+        interactive_reactions_enabled=bool(settings.get("interactive_reactions_enabled", True)),
+        spontaneous_dialogue_enabled=bool(settings.get("spontaneous_dialogue_enabled", True)),
+        attention_initiative_frequency=str(settings.get("attention_initiative_frequency", "balanced")),
+        motion_detection_enabled=bool(settings.get("motion_detection_enabled", True)),
+        motion_sensitivity=str(settings.get("motion_sensitivity", "normal")),
     )
     busy_active, busy_expired = interaction_context.busy_manager.restore(
         active=bool(settings.get("busy_mode_active", False)),
@@ -2033,6 +2277,7 @@ def initialize_application(
         always_on_top=always_on_top,
         screens_provider=screens_provider,
     )
+    character_library.set_visual_effects_enabled(not reduced_fx)
 
     startup_mgr = startup_manager or WindowsStartupManager(
         app_data_dir=resolved_data_dir,
@@ -2062,6 +2307,9 @@ def initialize_application(
         busy_mode_active=busy_active,
     )
 
+    voice_manager = VoiceSpeechManager(backend=voice_backend, engine_preference="auto")
+    voice_manager.apply_settings(settings)
+
     context = ApplicationContext(
         qt_app=qt_app,
         settings_manager=settings_manager,
@@ -2090,8 +2338,10 @@ def initialize_application(
         tray_controller=tray_controller,
         notification_manager=notification_manager,
         credential_store=credential_store or GroqCredentialStore(),
+        voice_manager=voice_manager,
     )
     context._sync_online_conversation_settings()
+    context._sync_voice_runtime_settings(settings)
     context.last_startup_result = startup_mgr.synchronize_on_launch(
         bool(settings.get("start_with_windows", False))
     )
@@ -2099,11 +2349,25 @@ def initialize_application(
     settings_window = BuddySettingsWindow(context)
     context.settings_window = settings_window
 
+    speech_bubble.set_avoid_rects_provider(context._popup_collision_avoid_rects)
+
+    qt_app.screenAdded.connect(lambda _s: context._reposition_active_popups())
+    qt_app.screenRemoved.connect(lambda _s: context._reposition_active_popups())
+    qt_app.primaryScreenChanged.connect(lambda _s: context._reposition_active_popups())
+
     buddy_window.position_changed.connect(
         lambda x, y, name: context.persist_buddy_position(x, y, name)
     )
-    buddy_window.clicked.connect(lambda _pt: context.open_interaction_menu())
+    buddy_window.clicked.connect(context._on_buddy_clicked)
     buddy_window.drag_state_changed.connect(context._on_drag_state_changed)
+    interaction_controller.set_motion_geometry_provider(
+        lambda: (
+            buddy_window.geometry(),
+            buddy_window._screens_provider(),
+            float(buddy_window.devicePixelRatioF()),
+        )
+    )
+    buddy_window.motion_event_detected.connect(interaction_controller.handle_motion_event)
     buddy_window.moved.connect(lambda _x, _y: context._reposition_active_popups())
     buddy_window.close_to_tray_requested.connect(context._on_buddy_close_to_tray_requested)
     buddy_window.closed.connect(context._on_buddy_window_closed)
@@ -2124,6 +2388,7 @@ def initialize_application(
     interaction_menu.quit_requested.connect(lambda: context.exit_application())
     interaction_menu.conversation_opened.connect(interaction_controller.start_conversation)
     interaction_menu.chat_requested.connect(context.open_chat_window)
+    interaction_menu.repositioned.connect(context._on_interaction_menu_repositioned)
     interaction_menu.menu_closed.connect(context._on_interaction_menu_closed)
     utility_panel.utility_settings_updated.connect(context.update_utility_settings)
     character_library.character_selected.connect(context._on_library_character_selected)
@@ -2150,6 +2415,13 @@ def initialize_application(
     chat_window.chat_visibility_changed.connect(
         lambda vis: interaction_controller.context.set_runtime_flags(chat_open=vis)
     )
+    chat_window.speak_requested.connect(context.speak_message_for_active_character)
+    chat_window.stop_speech_requested.connect(voice_manager.stop_and_clear)
+    chat_window.speech_mode_changed.connect(context._on_chat_speech_mode_changed)
+    voice_manager.speech_started.connect(context._on_voice_speech_started)
+    voice_manager.speech_finished.connect(context._on_voice_speech_finished)
+    voice_manager.playback_state_changed.connect(context._on_voice_playback_state_changed)
+    voice_manager.speech_error.connect(lambda err: context.logger.warning("Offline speech error: %s", err))
     speech_bubble.dismissed.connect(context._on_speech_bubble_dismissed)
     speech_bubble.cleared.connect(context._on_speech_bubble_cleared)
 
@@ -2272,6 +2544,18 @@ def run_application(
                 "Buddy visibility was false in saved settings; showing buddy window on startup."
             )
             context.persist_setting("buddy_visible", True)
+
+        if cli_args.smoke_test:
+            report = _execute_frozen_smoke_self_check(context)
+            if cli_args.smoke_report:
+                import json
+
+                report_path = Path(str(cli_args.smoke_report))
+                report_path.parent.mkdir(parents=True, exist_ok=True)
+                report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+            QTimer.singleShot(80, context.exit_application)
+            exit_code = int(context.qt_app.exec())
+            return exit_code if report.get("ok") else 1
 
         if context.needs_onboarding():
             onboarding_window = context.create_onboarding_window()

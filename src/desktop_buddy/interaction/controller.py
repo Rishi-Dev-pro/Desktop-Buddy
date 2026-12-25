@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections import deque
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
@@ -22,6 +23,7 @@ from desktop_buddy.interaction.chat_pipeline import (
     fetch_node_chat_reply,
     resolve_event_presentation,
     resolve_followup_restore_ms,
+    resolve_ts_interaction_event_type,
     resolve_user_chat_reply,
     should_enter_typing_animation,
 )
@@ -50,6 +52,15 @@ from desktop_buddy.interaction.lifecycle_sync import (
     run_typing_stopped,
 )
 from desktop_buddy.interaction.mood import CompanionMood, MoodSnapshot
+from desktop_buddy.interaction.motion_planner import MotionReactionPlanner
+from desktop_buddy.interaction.motion_profiles import (
+    EXPANSION_MOTION_PROFILES,
+)
+from desktop_buddy.interaction.motion_reaction import (
+    MotionReactionDecision,
+    MotionReactionInterface,
+)
+from desktop_buddy.interaction.motion_tracker import MotionEvent
 from desktop_buddy.interaction.tracker import BusyStatus
 from desktop_buddy.personality.conversation import OfflineConversationEngine
 from desktop_buddy.personality.models import (
@@ -80,6 +91,7 @@ class InteractionController(QObject):
     mood_changed = Signal(object)
     busy_state_changed = Signal(object)
     visual_feedback_requested = Signal(str, int)
+    motion_reaction_ready = Signal(object)
     chat_reply_ready = Signal(object)
     async_chat_reply_ready = Signal(object)
     _async_online_reply_ready = Signal(int, str, bool, object)
@@ -128,6 +140,23 @@ class InteractionController(QObject):
             self._active_character_id,
             self._profile,
         )
+        self._motion_reaction = MotionReactionInterface(
+            active_character_id=self._active_character_id,
+            monotonic_fn=self._context._monotonic,
+        )
+        self._motion_reaction.configure(
+            motion_enabled=self._context.motion_detection_enabled,
+            interactive_reactions_enabled=self._context.interactive_reactions_enabled,
+            motion_sensitivity=self._context.motion_sensitivity,
+            buddy_visible=True,
+            sleeping=False,
+        )
+        self._motion_planner = MotionReactionPlanner(
+            monotonic_fn=self._context._monotonic,
+            motion_sensitivity=self._context.motion_sensitivity,
+        )
+        for exp_cid in EXPANSION_MOTION_PROFILES:
+            self._motion_reaction.register_behavior_hook(exp_cid, self._motion_planner.evaluate)
         self._last_emitted_mood: CompanionMood = self._context.current_mood
         self._history = history_store
         self._selector = selector or ResponseSelector()
@@ -143,6 +172,7 @@ class InteractionController(QObject):
         self._expected_temporary_state: str | None = None
         self._startup_phase_pending: bool = True
         self._is_playing_typing_state: bool = False
+        self._voice_speaking: bool = False
         self._conversation_mode: str = "offline"
         self._online_consent_granted: bool = False
         self._async_req_seq: int = 0
@@ -220,6 +250,20 @@ class InteractionController(QObject):
     def history_store(self) -> ConversationHistoryStore | None:
         """Return the bounded local conversation history store, if configured."""
         return self._history
+
+    @property
+    def motion_reaction(self) -> MotionReactionInterface:
+        """Return decoupled Phase 16A motion reaction interface and hook registry."""
+        return self._motion_reaction
+
+    @property
+    def motion_planner(self) -> MotionReactionPlanner:
+        """Return Phase 16B expansion-character motion reaction planner."""
+        return self._motion_planner
+
+    def set_motion_geometry_provider(self, provider: Callable[[], tuple[Any, Sequence[Any], float]]) -> None:
+        """Attach monitor/window geometry provider cleanly for normalized screen-position sensing."""
+        self._motion_planner._geometry_provider = provider
 
     @property
     def node_bridge(self) -> NodePersonalityBridge | None:
@@ -346,6 +390,7 @@ class InteractionController(QObject):
         )
         self._last_conversation_engine_source = self._compute_engine_source_label()
         self._emit_mood_if_changed(snap)
+        self._motion_reaction.configure(active_character_id=new_character_id)
         if self._active and self._enable_proactive_timer:
             self._schedule_next_proactive_tick()
 
@@ -355,7 +400,10 @@ class InteractionController(QObject):
         self._followup_timer.stop()
         self._expected_temporary_state = None
         self._is_playing_typing_state = False
+        self._voice_speaking = False
         self._context.set_runtime_flags(typing_active=False)
+        self._motion_reaction.clear_character_state()
+        self._motion_planner.clear_character_state()
         self.visual_feedback_requested.emit("", 0)
 
     @property
@@ -372,6 +420,7 @@ class InteractionController(QObject):
         """Activate controlled buddy-initiated interaction and lifecycle scheduling when visible."""
         self._active = True
         self._context.set_runtime_flags(buddy_visible=True, onboarding_active=False)
+        self._motion_reaction.configure(buddy_visible=True)
         if self._enable_lifecycle_timer and not self._lifecycle_timer.isActive():
             self._lifecycle_timer.start(self._lifecycle_interval_ms)
         if self._enable_proactive_timer and not self._proactive_timer.isActive():
@@ -382,16 +431,20 @@ class InteractionController(QObject):
         """Pause timers safely while the buddy window is hidden or inactive."""
         self._active = False
         self._context.set_runtime_flags(buddy_visible=False)
+        self._motion_reaction.configure(buddy_visible=False)
         self._lifecycle_timer.stop()
         self._proactive_timer.stop()
         self._followup_timer.stop()
         self._welcome_timer.stop()
         self._expected_temporary_state = None
         self._is_playing_typing_state = False
+        self._voice_speaking = False
 
     def shutdown(self) -> None:
         """Stop all internal timers and optional sidecar bridges cleanly during shutdown."""
         self._active = False
+        self._motion_reaction.shutdown()
+        self._motion_planner.clear_character_state()
         self._async_req_seq += 1
         self._lifecycle_timer.stop()
         self._proactive_timer.stop()
@@ -399,6 +452,7 @@ class InteractionController(QObject):
         self._welcome_timer.stop()
         self._expected_temporary_state = None
         self._is_playing_typing_state = False
+        self._voice_speaking = False
         if self._node_bridge is not None:
             self._node_bridge.shutdown()
 
@@ -432,15 +486,94 @@ class InteractionController(QObject):
         if category == InteractionCategory.DISMISS:
             return self._handle_dismissal(event)
 
+        # Record pattern-aware interaction state inside bounded per-character memory
+        enriched_meta = dict(event.metadata)
+        now = self._context._monotonic()
+        if category == InteractionCategory.CLICK:
+            pattern, _streak = self._context.interaction_memory.record_click(now)
+            ts_click_map = {
+                "click_single": "click",
+                "click_repeated": "repeated_click",
+                "click_annoyed": "repeated_click",
+                "click_cool_off": "click_cool_off",
+            }
+            enriched_meta.setdefault("interaction_pattern", pattern)
+            enriched_meta.setdefault("interaction_event_type", ts_click_map.get(pattern, "click"))
+        elif category == InteractionCategory.PET:
+            phase = str(enriched_meta.get("pet_phase", "auto")).strip().lower() or "auto"
+            pattern, _streak, _dur = self._context.interaction_memory.record_pet(now, phase=phase)
+            enriched_meta.setdefault("interaction_pattern", pattern)
+            enriched_meta.setdefault("interaction_event_type", pattern)
+        elif category == InteractionCategory.HUG:
+            pattern, _cnt = self._context.interaction_memory.record_hug(now)
+            enriched_meta.setdefault("interaction_pattern", pattern)
+            enriched_meta.setdefault("interaction_event_type", "hug")
+        elif category == InteractionCategory.PLAY:
+            pattern, _cnt = self._context.interaction_memory.record_play(now)
+            enriched_meta.setdefault("interaction_pattern", pattern)
+            enriched_meta.setdefault("interaction_event_type", "play")
+        elif category == InteractionCategory.USER_RETURNED:
+            self._context.interaction_memory.mark_returned_after_inactivity(now)
+        elif category == InteractionCategory.BUDDY_INITIATED:
+            resolved_evt = resolve_ts_interaction_event_type(
+                category=category,
+                event=InteractionEvent(
+                    category=event.category,
+                    source=event.source,
+                    topic_tag=event.topic_tag,
+                    metadata=enriched_meta,
+                    force=event.force,
+                ),
+                context=self._context,
+            )
+            if resolved_evt == "motion_attention_seek":
+                enriched_meta.setdefault("interaction_event_type", "motion_attention_seek")
+        else:
+            self._context.interaction_memory.record_generic(category.value, now)
+
+        effective_event = (
+            event
+            if enriched_meta == event.metadata
+            else InteractionEvent(
+                category=event.category,
+                source=event.source,
+                topic_tag=event.topic_tag,
+                metadata=enriched_meta,
+                force=event.force,
+            )
+        )
+
         target_state, spec = resolve_emotion_and_state(
             category,
             self._animation_controller.available_states,
             profile_overrides=self._profile.emotion_overrides,
         )
+        evt_tag = str(enriched_meta.get("interaction_event_type", ""))
+        if evt_tag == "click_cool_off":
+            target_state = AnimationState.IDLE.value
+        elif evt_tag == "pet_paused":
+            resolved_listen = self._animation_controller.resolve_state(AnimationState.LISTENING.value)
+            if resolved_listen:
+                target_state = resolved_listen
+        elif evt_tag == "pet_ended":
+            resolved_happy = self._animation_controller.resolve_state(AnimationState.HAPPY.value)
+            if resolved_happy:
+                target_state = resolved_happy
+        elif evt_tag == "motion_attention_seek":
+            resolved_wave = self._animation_controller.resolve_state("motion_attention_wave")
+            if resolved_wave:
+                target_state = resolved_wave
+            self._motion_planner.mark_attention_seeking(self._active_character_id)
 
         target_state, show_bubble, duration_ms = resolve_event_presentation(
             category, target_state, spec, self._context, self._animation_controller
         )
+        if category == InteractionCategory.ACTIVITY_SLEEP:
+            self._context.set_runtime_flags(sleeping=True)
+            self._motion_reaction.configure(sleeping=True)
+        elif category == InteractionCategory.USER_RETURNED:
+            self._context.set_runtime_flags(sleeping=False)
+            self._motion_reaction.configure(sleeping=False)
 
         self._followup_timer.stop()
         self._expected_temporary_state = None
@@ -470,7 +603,7 @@ class InteractionController(QObject):
 
         reaction = build_and_emit_event_reaction(
             category=category,
-            event=event,
+            event=effective_event,
             target_state=target_state,
             animation_accepted=animation_accepted,
             show_bubble=show_bubble,
@@ -487,6 +620,10 @@ class InteractionController(QObject):
             on_visual_feedback=self.visual_feedback_requested.emit,
             on_bubble=self.bubble_requested.emit,
             on_reaction=self.reaction_ready.emit,
+            node_bridge=self._node_bridge,
+            used_node_eligible=self._ts_engine_eligible(),
+            ts_profile_id=self._ts_profile_id,
+            character_identity=self._routing.character_identity,
         )
         logger.debug(
             "Processed interaction=%s state=%s accepted=%s bubble=%s",
@@ -510,9 +647,98 @@ class InteractionController(QObject):
         """Convenience wrapper triggering a companion greeting."""
         return self._trigger_source_event(InteractionCategory.GREETING, force=force)
 
-    def pet(self, *, force: bool = False) -> InteractionReaction:
-        """Convenience wrapper for petting the active buddy."""
-        return self._trigger_source_event(InteractionCategory.PET, force=force)
+    def click(self, *, force: bool = False) -> InteractionReaction:
+        """Convenience wrapper for clicking/poking the active buddy with pattern memory."""
+        return self.handle_event(
+            InteractionEvent(
+                category=InteractionCategory.CLICK,
+                source=InteractionSource.USER,
+                metadata={"from_click": True},
+                force=force,
+            )
+        )
+
+    def pet(self, *, phase: str = "auto", force: bool = False) -> InteractionReaction:
+        """Convenience wrapper for petting the active buddy across gentle/long/paused/ended phases."""
+        return self.handle_event(
+            InteractionEvent(
+                category=InteractionCategory.PET,
+                source=InteractionSource.USER,
+                metadata={"pet_phase": str(phase or "auto").strip().lower()},
+                force=force,
+            )
+        )
+
+    def pause_petting(self) -> InteractionReaction:
+        """Signal that a continuous petting interaction briefly paused."""
+        return self.pet(phase="paused", force=True)
+
+    def end_petting(self) -> InteractionReaction:
+        """Signal that a petting interaction ended gently."""
+        return self.pet(phase="ended", force=True)
+
+    def handle_motion_event(self, event: MotionEvent) -> MotionReactionDecision:
+        """Route a validated drag MotionEvent through Phase 16A/16B planner, TS dialogue & animations."""
+        self._motion_planner.set_motion_sensitivity(self._context.motion_sensitivity)
+        self._motion_reaction.configure(
+            active_character_id=self._active_character_id,
+            motion_enabled=self._context.motion_detection_enabled,
+            interactive_reactions_enabled=self._context.interactive_reactions_enabled,
+            motion_sensitivity=self._context.motion_sensitivity,
+            buddy_visible=self._active,
+            sleeping=self._context.sleeping,
+        )
+        decision = self._motion_reaction.process_motion_event(event)
+        self.motion_reaction_ready.emit(decision)
+        if not (decision.eligible and decision.handled):
+            return decision
+
+        # Never disturb active typing or sleeping states cleanly; fall back peacefully via request_state.
+        is_typing_now = (
+            self._is_playing_typing_state
+            or self._animation_controller.current_state == AnimationState.TYPING.value
+        )
+        if decision.preferred_animation and not is_typing_now:
+            self._animation_controller.request_state(decision.preferred_animation, force=False)
+
+        if (
+            decision.routed_to_dialogue
+            and decision.dialogue_intent
+            and self._context.speech_bubbles_enabled
+            and not self._context.dnd_enabled
+            and not self._context.is_in_quiet_hours()
+            and not self._context.is_busy_mode_active()
+            and self._context.interaction_preference != "quiet"
+        ):
+            bubble_msg = ""
+            if self._ts_engine_eligible() and self._node_bridge is not None and self._ts_profile_id is not None:
+                ts_reply = self._node_bridge.generate_interaction_reaction(
+                    decision.dialogue_intent,
+                    profile_id=self._ts_profile_id,
+                    character_id=self._active_character_id,
+                    user_name=self._context.user_name,
+                    buddy_display_name=self._context.buddy_display_name,
+                    character_identity=self._routing.character_identity,
+                    recent_messages=self._context.recent_messages,
+                    motion_context=decision.motion_context,
+                    is_busy=self._context.is_busy_mode_active(),
+                    is_quiet_preference=(self._context.interaction_preference == "quiet"),
+                )
+                if ts_reply is not None and ts_reply.text:
+                    bubble_msg = ts_reply.text
+            if not bubble_msg:
+                bubble_msg = self._conversation_engine.select_motion_fallback_text(
+                    self._profile,
+                    character_id=self._active_character_id,
+                    event_type=decision.dialogue_intent,
+                    user_name=self._context.user_name,
+                    buddy_display_name=self._context.buddy_display_name,
+                    recent_messages=self._context.recent_messages,
+                )
+            if bubble_msg:
+                self._context._recent_messages.append(bubble_msg)
+                self.bubble_requested.emit(bubble_msg, 3000, "motion")
+        return decision
 
     def hug(self, *, force: bool = False) -> InteractionReaction:
         """Convenience wrapper for hugging the active buddy."""
@@ -782,6 +1008,8 @@ class InteractionController(QObject):
 
     def handle_activity_wake(self, was_extended: bool = True) -> InteractionReaction | None:
         """Wake buddy naturally on resumed activity, respecting short pauses and cooldowns."""
+        self._context.set_runtime_flags(sleeping=False)
+        self._motion_reaction.configure(sleeping=False)
         if not was_extended:
             if self._animation_controller.current_state == AnimationState.SLEEPING.value:
                 self._animation_controller.request_state(AnimationState.IDLE)
@@ -810,9 +1038,33 @@ class InteractionController(QObject):
 
     def _on_followup_timeout(self) -> None:
         self._followup_timer.stop()
+        if self._voice_speaking:
+            return
         expected = self._expected_temporary_state
         self._expected_temporary_state = None
         if expected and self._animation_controller.current_state == expected:
+            self._animation_controller.request_state(AnimationState.IDLE)
+
+    def set_voice_speaking(self, speaking: bool) -> None:
+        """Synchronize buddy talking animation cleanly with offline speech synthesis."""
+        desired = bool(speaking)
+        if desired:
+            self._voice_speaking = True
+            self._followup_timer.stop()
+            cur = self._animation_controller.current_state
+            if (
+                cur not in {AnimationState.SLEEPING.value, AnimationState.HUGGING.value}
+                and self._animation_controller.request_state(AnimationState.TALKING, force=True)
+            ):
+                self._expected_temporary_state = AnimationState.TALKING.value
+            return
+
+        if not self._voice_speaking:
+            return
+        self._voice_speaking = False
+        if self._animation_controller.current_state == AnimationState.TALKING.value:
+            self._expected_temporary_state = None
+            self._followup_timer.stop()
             self._animation_controller.request_state(AnimationState.IDLE)
 
     def _on_proactive_timer(self) -> None:
@@ -820,6 +1072,11 @@ class InteractionController(QObject):
             return
         self._startup_phase_pending = False
         self.tick_lifecycle()
+        # Coordinate spontaneous dialogue with visual LivingIdleScheduler micro-actions so both never fire together.
+        if self._animation_controller.is_visual_micro_busy(min_gap_seconds=1.5):
+            if self._active and self._enable_proactive_timer:
+                self._proactive_timer.start(2500)
+            return
         self.try_buddy_initiated_interaction()
         if self._active and self._enable_proactive_timer:
             self._schedule_next_proactive_tick()

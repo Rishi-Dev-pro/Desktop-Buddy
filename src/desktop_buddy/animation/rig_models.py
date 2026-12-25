@@ -233,13 +233,20 @@ class CharacterRigDefinition:
     parts: dict[str, RigPartSpec] = field(default_factory=dict)
     part_order: tuple[str, ...] = ()
     seasonal_themes: dict[str, SeasonalThemeSpec] = field(default_factory=dict)
+    _sorted_parts: tuple[RigPartSpec, ...] = field(default=(), init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        ordered = tuple(sorted(self.parts.values(), key=lambda p: (p.z, p.part_id)))
+        object.__setattr__(self, "_sorted_parts", ordered)
 
     def get_part(self, part_id: str) -> RigPartSpec | None:
         """Return a part spec by ID if present."""
         return self.parts.get(part_id)
 
     def parts_by_z(self) -> tuple[RigPartSpec, ...]:
-        """Return parts sorted stably by increasing z-order."""
+        """Return parts sorted stably by increasing z-order (precomputed once at load)."""
+        if len(self._sorted_parts) == len(self.parts):
+            return self._sorted_parts
         return tuple(sorted(self.parts.values(), key=lambda p: (p.z, p.part_id)))
 
 

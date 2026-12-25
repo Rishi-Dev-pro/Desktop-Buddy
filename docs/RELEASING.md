@@ -17,11 +17,13 @@ It performs, in order:
 1. Reads `APP_VERSION` from `src/desktop_buddy/core/constants.py`.
 2. Checks that `pyproject.toml`, `packaging/version_info.txt` and
    `packaging/desktop_buddy.iss` agree with it (exit code 2 on any mismatch).
-3. Runs `scripts/build_windows.py --mode onedir --build-installer`, which
-   verifies the bundle contents and compiles the Inno Setup installer.
-4. Hashes `dist/installer/DesktopBuddy-Setup-<version>-win64.exe` (SHA-256).
-5. Writes `dist/release/` containing the installer, `SHA256SUMS.txt` and
-   `release.manifest.json`.
+3. Runs `scripts/build_windows.py --mode onedir --build-portable --build-installer`,
+   which verifies all 18 companions, bundled TypeScript/Node runtime, offline TTS
+   plugins, and compiles both the portable ZIP and Inno Setup installer.
+4. Hashes `dist/installer/DesktopBuddy-Setup-<version>-win64.exe` and
+   `dist/portable/DesktopBuddy-Portable-<version>-win64.zip` (SHA-256).
+5. Writes `dist/release/` containing the installer `.exe`, portable `.zip`,
+   `SHA256SUMS.txt` and `release.manifest.json`.
 6. With `--site`, copies the installer into the website's
    `public/downloads/`, removes older installers there, re-hashes the copy, and
    writes the website's `release.manifest.json`.
@@ -59,12 +61,12 @@ builds the installer, uploads the artefacts and attaches them to a GitHub
 Release:
 
 ```bash
-git tag v0.1.4
-git push origin v0.1.4
+git tag v2.0.0
+git push origin v2.0.0
 ```
 
 The workflow refuses to build unless the pushed tag is exactly
-`v<APP_VERSION>`; a tag such as `v0.2.0` on a `0.1.4` tree fails the job before
+`v<APP_VERSION>`; a tag such as `v0.2.0` on a `2.0.0` tree fails the job before
 anything is built or published. Locally, `--check-tag v<version>` performs the
 same check and `--print-gh-command` writes out the equivalent `gh` invocation so
 the same release can be published by hand.

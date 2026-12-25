@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import random
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING
@@ -20,6 +21,7 @@ from desktop_buddy.interaction.history import (
     should_record_interaction,
 )
 from desktop_buddy.interaction.mood import MoodSnapshot
+from desktop_buddy.interaction.motion_profiles import get_character_motion_profile
 from desktop_buddy.personality.conversation import (
     ConversationReply,
     OfflineConversationEngine,
@@ -162,6 +164,45 @@ def maybe_select_busy_ended_greeting(
     )
 
 
+def resolve_ts_interaction_event_type(
+    *,
+    category: InteractionCategory,
+    event: InteractionEvent,
+    context: InteractionContextManager,
+) -> str | None:
+    meta_evt = str(event.metadata.get("interaction_event_type", "")).strip()
+    if meta_evt:
+        return meta_evt
+    if category == InteractionCategory.CLICK:
+        return "click"
+    if category == InteractionCategory.PET:
+        return "pet_gentle"
+    if category == InteractionCategory.HUG:
+        return "hug"
+    if category == InteractionCategory.PLAY:
+        return "play"
+    if category == InteractionCategory.BUDDY_INITIATED:
+        mood_val = context.current_mood.value
+        snap = context.interaction_memory.snapshot(context._monotonic())
+        motion_prof = get_character_motion_profile(context.active_character_id)
+        if (
+            motion_prof is not None
+            and motion_prof.supports_attention_seeking
+            and (snap.state_label == "idle" or len(context.recent_categories) % 2 == 0)
+        ):
+            return "motion_attention_seek"
+        if snap.state_label == "returned_after_inactivity":
+            return "spontaneous_greeting"
+        if mood_val in {"playful", "excited"}:
+            return "spontaneous_playful"
+        if mood_val in {"curious"}:
+            return "spontaneous_curious"
+        if mood_val in {"sleepy", "calm"} and context.user_activity_state == "idle":
+            return "spontaneous_idle_remark"
+        return "spontaneous_attention"
+    return None
+
+
 def select_event_bubble_text(
     *,
     category: InteractionCategory,
@@ -171,9 +212,57 @@ def select_event_bubble_text(
     context: InteractionContextManager,
     selector: ResponseSelector,
     conversation_engine: OfflineConversationEngine,
+    node_bridge: NodePersonalityBridge | None = None,
+    used_node_eligible: bool = False,
+    ts_profile_id: str | None = None,
+    character_identity: Mapping[str, object] | None = None,
 ) -> tuple[str, str]:
-    """Select event bubble text and optional proactive subcategory from offline Python helpers."""
+    """Select event bubble text and optional proactive subcategory via TS engine or Python fallback."""
+    ts_event_type = resolve_ts_interaction_event_type(
+        category=category,
+        event=event,
+        context=context,
+    )
+    if (
+        ts_event_type is not None
+        and used_node_eligible
+        and ts_profile_id is not None
+        and node_bridge is not None
+    ):
+        mem_snap = context.interaction_memory.snapshot(context._monotonic())
+        streak = (
+            mem_snap.click_streak
+            if category == InteractionCategory.CLICK
+            else (mem_snap.pet_streak if category == InteractionCategory.PET else 1)
+        )
+        ts_reply = node_bridge.generate_interaction_reaction(
+            ts_event_type,
+            profile_id=ts_profile_id,
+            character_id=context.active_character_id,
+            user_name=context.user_name,
+            buddy_display_name=context.buddy_display_name,
+            character_identity=character_identity,
+            recent_messages=context.recent_messages,
+            interaction_count=max(1, len(context.recent_categories) + 1),
+            streak_count=max(1, streak),
+            pet_duration_seconds=mem_snap.pet_duration_s,
+            is_busy=context.is_busy_mode_active(),
+            is_quiet_preference=(context.interaction_preference == "quiet"),
+        )
+        if ts_reply is not None and ts_reply.text:
+            return ts_event_type, ts_reply.text
+
     if category == InteractionCategory.BUDDY_INITIATED:
+        if ts_event_type == "motion_attention_seek":
+            attention_text = conversation_engine.select_motion_fallback_text(
+                profile,
+                character_id=context.active_character_id,
+                event_type="motion_attention_seek",
+                user_name=context.user_name,
+                buddy_display_name=context.buddy_display_name,
+                recent_messages=context.recent_messages,
+            ) or "Over here! Just checking in."
+            return "motion_attention_seek", attention_text
         return conversation_engine.select_proactive_category_and_text(
             profile,
             mood=context.current_mood,
@@ -207,6 +296,23 @@ def select_event_bubble_text(
             mood=context.current_mood.value,
         )
         return "", text
+    pattern_key = str(event.metadata.get("interaction_pattern", "")).strip()
+    if pattern_key and category in {
+        InteractionCategory.CLICK,
+        InteractionCategory.PET,
+        InteractionCategory.HUG,
+        InteractionCategory.PLAY,
+    }:
+        text = conversation_engine.select_direct_interaction_text(
+            profile,
+            pattern_key=pattern_key,
+            fallback_category=category.value,
+            mood=context.current_mood,
+            user_name=context.user_name,
+            buddy_display_name=context.buddy_display_name,
+            recent_messages=context.recent_messages,
+        )
+        return pattern_key, text
     text = selector.select_response(
         profile,
         category.value,
@@ -418,6 +524,10 @@ def build_and_emit_event_reaction(
     on_visual_feedback: Callable[[str, int], None],
     on_bubble: Callable[[str, int, str], None],
     on_reaction: Callable[[InteractionReaction], None],
+    node_bridge: NodePersonalityBridge | None = None,
+    used_node_eligible: bool = False,
+    ts_profile_id: str | None = None,
+    character_identity: Mapping[str, object] | None = None,
 ) -> InteractionReaction:
     """Select event text, update context/history, build InteractionReaction, and emit signals."""
     proactive_subcat = ""
@@ -432,6 +542,10 @@ def build_and_emit_event_reaction(
             context=context,
             selector=selector,
             conversation_engine=conversation_engine,
+            node_bridge=node_bridge,
+            used_node_eligible=used_node_eligible,
+            ts_profile_id=ts_profile_id,
+            character_identity=character_identity,
         )
 
     if category == InteractionCategory.USER_RETURNED and show_bubble:
@@ -537,15 +651,28 @@ def compute_proactive_interval_ms(
     profile: PersonalityProfile,
     *,
     startup_phase_pending: bool,
+    rng: random.Random | None = None,
 ) -> int | None:
-    """Compute bounded proactive tick delay in milliseconds, or None when paused/disabled."""
+    """Compute bounded randomized proactive tick delay in ms, or None when paused/disabled."""
     policy = context.policy
-    if not policy.proactive_enabled or not context.proactive_interactions_enabled:
+    if (
+        not policy.proactive_enabled
+        or not context.proactive_interactions_enabled
+        or not context.spontaneous_dialogue_enabled
+    ):
         return None
     multiplier = max(0.25, min(1.5, float(profile.proactive_frequency_multiplier)))
     if policy.preference == "quiet":
         # Personality never increases proactive interruptions when user chose quiet mode.
         multiplier = min(1.0, multiplier)
+    freq_scale_map = {"low": 1.35, "balanced": 1.0, "high": 0.72}
+    freq_scale = freq_scale_map.get(context.attention_initiative_frequency, 1.0)
+    motion_prof = get_character_motion_profile(context.active_character_id)
+    char_freq_scale = 1.0
+    if motion_prof is not None and policy.preference != "quiet":
+        char_freq_scale = 0.85 + 0.45 * (1.0 - motion_prof.preferred_interaction_frequency)
     base_ms = policy.proactive_startup_delay_ms if startup_phase_pending else policy.proactive_interval_ms
-    scaled_ms = (base_ms * context.cooldown_scale) / multiplier
-    return max(1000, round(scaled_ms))
+    scaled_ms = (base_ms * context.cooldown_scale * freq_scale * char_freq_scale) / multiplier
+    jitter_low = 1.0 if policy.preference == "quiet" else 0.80
+    jitter = (rng or random).uniform(jitter_low, 1.25)
+    return max(1000, round(scaled_ms * jitter))

@@ -790,7 +790,7 @@ function realizeCharacterTechnicalOrTopic(input: {
     const tersePrefixMap: Readonly<Record<string, string>> = {
       obanai: "Direct point:",
       giyu: "Briefly:",
-      nezuko: "Mmm! *attentive nod*",
+      nezuko: "Mmh! Simply put:",
     };
     const effectivePrefix = disp.terseExplain
       ? (tersePrefixMap[behaviour.character_id] ?? prefix)

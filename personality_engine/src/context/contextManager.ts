@@ -274,6 +274,21 @@ export class ConversationContextManager {
     this.refreshRollingSummaryText();
   }
 
+  /**
+   * Track direct or spontaneous interaction bubble text for repetition avoidance
+   * without writing synthetic turns into factual conversation memory.
+   */
+  recordInteractionOutput(text: string, eventType: string): void {
+    const clean = text.trim();
+    if (!clean) return;
+    this.lastCategory = eventType;
+    this.repetitionTracker.recordTurn(clean, { primaryAct: eventType });
+    this.recentOutputs.push(clean);
+    if (this.recentOutputs.length > this.maxRecentOutputs) {
+      this.recentOutputs.shift();
+    }
+  }
+
   resolveReference(queryText: string): ReferenceResolution {
     return resolveSessionReference({
       queryText,

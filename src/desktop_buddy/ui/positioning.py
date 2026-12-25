@@ -276,52 +276,152 @@ def resolve_window_position(
     return clamped_x, clamped_y, target_screen.name
 
 
-def calculate_anchored_popup_position(
+def find_non_overlapping_popup_position(
     anchor_rect: QRect,
     popup_size: QSize,
     screens: Sequence[ScreenBounds],
     *,
+    avoid_rects: Sequence[QRect] = (),
     prefer_above: bool = True,
+    preferred_sides: tuple[str, ...] | None = None,
     gap: int = 8,
     margin: int = 8,
-) -> tuple[int, int, str]:
-    """Place a popup near ``anchor_rect`` inside screen bounds without covering the anchor."""
+) -> tuple[int, int, str, bool]:
+    """Place a popup near ``anchor_rect`` without overlapping ``anchor_rect`` or ``avoid_rects``.
+
+    Returns ``(x, y, placement_side, fits_without_overlap)``. When no non-overlapping
+    position fits within the active monitor work area, ``fits_without_overlap`` is ``False``
+    and a screen-clamped fallback position is returned so callers may hide temporarily.
+    """
     popup_w = max(1, popup_size.width())
     popup_h = max(1, popup_size.height())
     if not screens:
-        return anchor_rect.x(), anchor_rect.y() - popup_h - gap, "above"
+        return anchor_rect.x(), anchor_rect.y() - popup_h - gap, "above", True
 
     screen = find_nearest_screen(anchor_rect, screens)
     avail = screen.available_geometry
     inset = avail.adjusted(margin, margin, -margin, -margin)
     bounds = inset if (inset.width() >= popup_w and inset.height() >= popup_h) else avail
 
+    obstacles = [QRect(r) for r in avoid_rects if isinstance(r, QRect) and r.isValid() and not r.isEmpty()]
+    buffered_obstacles = [
+        r.adjusted(-max(0, gap), -max(0, gap), max(0, gap), max(0, gap))
+        for r in obstacles
+    ]
+
     centered_x = anchor_rect.center().x() - popup_w // 2
     clamped_cx, _ = clamp_position_to_rect(centered_x, bounds.y(), popup_size, bounds)
+    centered_y = anchor_rect.center().y() - popup_h // 2
+    _, clamped_cy = clamp_position_to_rect(bounds.x(), centered_y, popup_size, bounds)
 
     above_y = anchor_rect.top() - gap - popup_h
     below_y = anchor_rect.bottom() + 1 + gap
-
-    if prefer_above:
-        if above_y >= bounds.top():
-            return clamped_cx, above_y, "above"
-        if below_y + popup_h - 1 <= bounds.bottom():
-            return clamped_cx, below_y, "below"
-    else:
-        if below_y + popup_h - 1 <= bounds.bottom():
-            return clamped_cx, below_y, "below"
-        if above_y >= bounds.top():
-            return clamped_cx, above_y, "above"
-
-    # Try left or right side of anchor if vertical space is constrained.
-    centered_y = anchor_rect.center().y() - popup_h // 2
-    _, clamped_cy = clamp_position_to_rect(bounds.x(), centered_y, popup_size, bounds)
     left_x = anchor_rect.left() - gap - popup_w
     right_x = anchor_rect.right() + 1 + gap
-    if left_x >= bounds.left():
-        return left_x, clamped_cy, "left"
-    if right_x + popup_w - 1 <= bounds.right():
-        return right_x, clamped_cy, "right"
 
-    fx, fy = clamp_position_to_rect(clamped_cx, above_y if prefer_above else below_y, popup_size, bounds)
-    return fx, fy, "above" if prefer_above else "below"
+    x_candidates: list[int] = [clamped_cx]
+    y_candidates: list[int] = [clamped_cy]
+    for obs in obstacles:
+        x_candidates.extend(
+            [
+                obs.left() - gap - popup_w,
+                obs.right() + 1 + gap,
+            ]
+        )
+        y_candidates.extend(
+            [
+                obs.top() - gap - popup_h,
+                obs.bottom() + 1 + gap,
+            ]
+        )
+    x_candidates.extend([anchor_rect.left(), anchor_rect.right() + 1 - popup_w])
+    y_candidates.extend([anchor_rect.top(), anchor_rect.bottom() + 1 - popup_h])
+
+    # Deduplicate candidate coordinates while preserving preference order.
+    uniq_xs: list[int] = []
+    for cx in x_candidates:
+        ccx, _ = clamp_position_to_rect(cx, bounds.y(), popup_size, bounds)
+        if ccx not in uniq_xs:
+            uniq_xs.append(ccx)
+    uniq_ys: list[int] = []
+    for cy in y_candidates:
+        _, ccy = clamp_position_to_rect(bounds.x(), cy, popup_size, bounds)
+        if ccy not in uniq_ys:
+            uniq_ys.append(ccy)
+
+    if preferred_sides is not None:
+        sides = preferred_sides
+    elif prefer_above:
+        sides = ("above", "below", "left", "right")
+    else:
+        sides = ("below", "above", "left", "right")
+
+    def _candidates_for_side(side: str) -> list[tuple[int, int]]:
+        if side == "above":
+            return [(cx, above_y) for cx in uniq_xs]
+        if side == "below":
+            return [(cx, below_y) for cx in uniq_xs]
+        if side == "left":
+            return [(left_x, cy) for cy in uniq_ys]
+        if side == "right":
+            return [(right_x, cy) for cy in uniq_ys]
+        return []
+
+    def _is_clear(rect: QRect, block_list: Sequence[QRect]) -> bool:
+        if not bounds.contains(rect):
+            return False
+        if rect.intersects(anchor_rect):
+            return False
+        return not any(rect.intersects(obs) for obs in block_list)
+
+    # Pass 1: clean gap clearance from every obstacle; Pass 2: exact >=1px separation if tight.
+    pass_lists: tuple[Sequence[QRect], ...] = (
+        (buffered_obstacles, obstacles) if obstacles else ((),)
+    )
+    for block_list in pass_lists:
+        for side in sides:
+            for cand_x, cand_y in _candidates_for_side(side):
+                cand_rect = QRect(cand_x, cand_y, popup_w, popup_h)
+                if _is_clear(cand_rect, block_list):
+                    return cand_x, cand_y, side, True
+
+    # No non-overlapping placement inside bounds; return standard clamped fallback + False flag.
+    for side in sides:
+        for cand_x, cand_y in _candidates_for_side(side):
+            cand_rect = QRect(cand_x, cand_y, popup_w, popup_h)
+            if bounds.contains(cand_rect) and not cand_rect.intersects(anchor_rect):
+                return cand_x, cand_y, side, False
+
+    fallback_side = sides[0] if sides else ("above" if prefer_above else "below")
+    fx, fy = clamp_position_to_rect(
+        clamped_cx,
+        above_y if fallback_side == "above" else below_y,
+        popup_size,
+        bounds,
+    )
+    return fx, fy, fallback_side, not obstacles
+
+
+def calculate_anchored_popup_position(
+    anchor_rect: QRect,
+    popup_size: QSize,
+    screens: Sequence[ScreenBounds],
+    *,
+    prefer_above: bool = True,
+    avoid_rects: Sequence[QRect] = (),
+    preferred_sides: tuple[str, ...] | None = None,
+    gap: int = 8,
+    margin: int = 8,
+) -> tuple[int, int, str]:
+    """Place a popup near ``anchor_rect`` inside screen bounds without covering the anchor."""
+    x, y, placement, _ = find_non_overlapping_popup_position(
+        anchor_rect,
+        popup_size,
+        screens,
+        avoid_rects=avoid_rects,
+        prefer_above=prefer_above,
+        preferred_sides=preferred_sides,
+        gap=gap,
+        margin=margin,
+    )
+    return x, y, placement

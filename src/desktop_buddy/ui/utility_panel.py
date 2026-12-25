@@ -29,6 +29,14 @@ from desktop_buddy.ui.positioning import (
     calculate_anchored_popup_position,
     get_qt_screen_bounds,
 )
+from desktop_buddy.ui.theme import (
+    FONT_STACK,
+    MONO_STACK,
+    WinterFrame,
+    WinterPalette,
+    winter_controls_qss,
+    winter_scrollbar_qss,
+)
 from desktop_buddy.utilities.break_reminder import BreakReminderManager
 from desktop_buddy.utilities.focus_session import FocusSessionManager
 from desktop_buddy.utilities.models import (
@@ -58,198 +66,151 @@ TAB_KEYS: tuple[tuple[str, str], ...] = (
     ("breaks", "Breaks"),
 )
 
-_PANEL_QSS = """
-QFrame#utilityPanelCard {
-    background-color: #FFF9F2;
-    border: 1.5px solid #E5D6C3;
-    border-radius: 14px;
-}
-QLabel {
-    color: #4A3728;
-    font-family: 'Segoe UI', sans-serif;
-}
-QCheckBox {
-    color: #4A3728;
-    font-family: 'Segoe UI', sans-serif;
-    font-size: 11px;
-    spacing: 5px;
-}
-QCheckBox:disabled {
-    color: #9A8777;
-}
-QCheckBox::indicator:unchecked {
-    width: 13px;
-    height: 13px;
-    border: 1.5px solid #B8A38E;
-    border-radius: 4px;
-    background-color: #FFFDF9;
-}
-QCheckBox::indicator:unchecked:hover {
-    border-color: #D97706;
-}
-QLabel#panelTitle {
+_P = WinterPalette
+_PANEL_QSS = f"""
+QFrame#utilityPanelCard {{
+    background-color: {_P.DEEP_WINTER_BLUE};
+    border: 1.5px solid {_P.BORDER_BRIGHT};
+    border-radius: 15px;
+}}
+QLabel {{
+    color: {_P.SNOW_WHITE};
+    font-family: {FONT_STACK};
+    background: transparent;
+}}
+QLabel#panelTitle {{
     font-size: 12px;
     font-weight: 700;
-    color: #4A3728;
-}
-QLabel#mutedCaption, QLabel#errorLabel {
+    color: {_P.WARM_GOLD};
+}}
+QLabel#mutedCaption, QLabel#errorLabel {{
     font-size: 11px;
-}
-QLabel#mutedCaption {
-    color: #7A6352;
-}
-QLabel#errorLabel {
-    color: #B91C1C;
+}}
+QLabel#mutedCaption {{
+    color: {_P.FROSTED_BLUE};
+}}
+QLabel#errorLabel {{
+    color: {_P.ERR_FG};
     font-weight: 600;
-}
-QLabel#readoutLabel {
+}}
+QLabel#readoutLabel {{
     font-size: 24px;
     font-weight: 700;
-    color: #2D2118;
-    font-family: 'Consolas', 'Segoe UI', monospace;
-}
-QLabel#statusBadge {
-    background-color: #F3E8D8;
-    color: #5C4433;
+    color: {_P.ICY_CYAN};
+    font-family: {MONO_STACK};
+}}
+QLabel#statusBadge {{
+    background-color: {_P.FROST_ELEVATED};
+    color: {_P.FROSTED_BLUE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 8px;
     padding: 2px 8px;
     font-size: 10px;
     font-weight: 700;
-}
-QPushButton#panelCloseBtn {
+}}
+QPushButton#panelCloseBtn {{
     background-color: transparent;
-    color: #7A6352;
+    color: {_P.FROSTED_BLUE};
     border: none;
     border-radius: 8px;
     font-size: 13px;
     font-weight: 700;
     padding: 2px 6px;
-}
-QPushButton#panelCloseBtn:hover {
-    background-color: #F3E8D8;
-    color: #4A3728;
-}
-QPushButton[role="utilityTab"] {
-    background-color: #F6ECE0;
-    color: #6B5342;
-    border: 1px solid #E5D6C3;
+}}
+QPushButton#panelCloseBtn:hover {{
+    background-color: {_P.FROST_HOVER};
+    color: {_P.SNOW_WHITE};
+}}
+QPushButton[role="utilityTab"] {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    color: {_P.MUTED_STARLIGHT};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 8px;
     padding: 4px 8px;
     font-size: 11px;
     font-weight: 600;
-}
-QPushButton[role="utilityTab"]:checked {
-    background-color: #FFFFFF;
-    color: #3D2B1F;
-    border-color: #D9A066;
-}
-QPushButton[role="panelBtn"], QPushButton[role="presetBtn"] {
-    background-color: #FFFFFF;
-    color: #4A3728;
-    border: 1px solid #E5D6C3;
+}}
+QPushButton[role="utilityTab"]:hover {{
+    color: {_P.SNOW_WHITE};
+    border-color: {_P.BORDER_BRIGHT};
+}}
+QPushButton[role="utilityTab"]:checked {{
+    background-color: {_P.FROST_SELECTED};
+    color: {_P.ICY_CYAN};
+    border-color: {_P.ICY_CYAN};
+}}
+QPushButton[role="panelBtn"], QPushButton[role="presetBtn"] {{
+    background-color: {_P.FROST_ELEVATED};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 8px;
     padding: 4px 8px;
     font-size: 11px;
     font-weight: 600;
-}
-QPushButton[role="panelBtn"]:hover, QPushButton[role="presetBtn"]:hover {
-    background-color: #FFF4E6;
-    border-color: #D9A066;
-}
-QPushButton[role="panelBtn"]:disabled {
-    color: #B6A394;
-    background-color: #F8F3ED;
-}
-QPushButton[role="primaryBtn"] {
-    background-color: #D97706;
-    color: #FFFFFF;
-    border: 1px solid #B45309;
+}}
+QPushButton[role="panelBtn"]:hover, QPushButton[role="presetBtn"]:hover {{
+    background-color: {_P.FROST_HOVER};
+    border-color: {_P.ICY_CYAN};
+}}
+QPushButton[role="panelBtn"]:disabled {{
+    color: {_P.MUTED_STARLIGHT};
+    background-color: {_P.MIDNIGHT_NAVY};
+}}
+QPushButton[role="primaryBtn"] {{
+    background-color: {_P.PRIMARY_BG};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.PRIMARY_BORDER};
     border-radius: 8px;
     padding: 4px 10px;
     font-size: 11px;
     font-weight: 700;
-}
-QPushButton[role="primaryBtn"]:hover {
-    background-color: #B45309;
-}
-QPushButton[role="primaryBtn"]:disabled {
-    background-color: #E7C39A;
-    border-color: #DEC19E;
-}
-QLineEdit, QSpinBox, QComboBox {
-    background-color: #FFFFFF;
-    color: #3D2B1F;
-    border: 1px solid #DFCEBA;
+}}
+QPushButton[role="primaryBtn"]:hover {{
+    background-color: {_P.PRIMARY_HOVER};
+}}
+QPushButton[role="primaryBtn"]:disabled {{
+    background-color: {_P.PRIMARY_DISABLED_BG};
+    border-color: {_P.BORDER_FROST};
+    color: {_P.PRIMARY_DISABLED_FG};
+}}
+QLineEdit, QSpinBox, QComboBox {{
+    background-color: {_P.FROST_INPUT};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 7px;
     padding: 3px 6px;
     font-size: 11px;
-}
-QSpinBox:disabled {
-    background-color: #F8F3ED;
-    color: #9A8777;
-}
-QSpinBox::up-button {
-    subcontrol-origin: border;
-    subcontrol-position: top right;
-    width: 15px;
-    border-left: 1px solid #DFCEBA;
-    border-top-right-radius: 6px;
-    background-color: #F6ECE0;
-}
-QSpinBox::down-button {
-    subcontrol-origin: border;
-    subcontrol-position: bottom right;
-    width: 15px;
-    border-left: 1px solid #DFCEBA;
-    border-top: 1px solid #DFCEBA;
-    border-bottom-right-radius: 6px;
-    background-color: #F6ECE0;
-}
-QSpinBox::up-arrow {
-    width: 0px;
-    height: 0px;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-bottom: 4px solid #6B5342;
-}
-QSpinBox::down-arrow {
-    width: 0px;
-    height: 0px;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 4px solid #6B5342;
-}
-QComboBox::drop-down {
-    subcontrol-origin: border;
-    subcontrol-position: top right;
-    width: 18px;
-    border-left: 1px solid #DFCEBA;
-    border-top-right-radius: 6px;
-    border-bottom-right-radius: 6px;
-    background-color: #F6ECE0;
-}
-QComboBox::down-arrow {
-    width: 0px;
-    height: 0px;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 5px solid #6B5342;
-}
-QFrame#subCard {
-    background-color: #FFFFFF;
-    border: 1px solid #ECE0D1;
+}}
+QLineEdit:focus, QSpinBox:focus, QComboBox:focus {{
+    border-color: {_P.ICY_CYAN};
+}}
+QSpinBox:disabled {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    color: {_P.MUTED_STARLIGHT};
+}}
+QComboBox QAbstractItemView {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    color: {_P.SNOW_WHITE};
+    selection-background-color: {_P.FROST_SELECTED};
+    selection-color: {_P.ICY_CYAN};
+    border: 1px solid {_P.BORDER_BRIGHT};
+    outline: none;
+}}
+QFrame#subCard {{
+    background-color: {_P.FROST_ELEVATED};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 10px;
-}
-QFrame#alertBanner {
-    background-color: #FEF3C7;
-    border: 1px solid #F59E0B;
+}}
+QFrame#alertBanner {{
+    background-color: {_P.WARN_BG};
+    border: 1px solid {_P.WARN_BORDER};
     border-radius: 10px;
-}
-QScrollArea, QWidget#taskListContainer {
+}}
+QScrollArea, QWidget#taskListContainer {{
     border: none;
     background-color: transparent;
-}
-"""
+}}
+""" + winter_controls_qss(indicator_size=13, font_size=11) + winter_scrollbar_qss()
 
 
 def build_utility_panel_flags(*, always_on_top: bool = True) -> Qt.WindowType:
@@ -307,7 +268,7 @@ class BuddyUtilityPanel(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setFixedSize(360, 418)
+        self.setFixedSize(388, 428)
 
         self._tab_buttons: dict[str, QPushButton] = {}
         self._tab_indices: dict[str, int] = {}
@@ -326,7 +287,7 @@ class BuddyUtilityPanel(QWidget):
         root_layout = QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 0)
 
-        self._card = QFrame(self)
+        self._card = WinterFrame(self, show_motif=False)
         self._card.setObjectName("utilityPanelCard")
         self._card.setStyleSheet(_PANEL_QSS)
         root_layout.addWidget(self._card)
@@ -1195,7 +1156,7 @@ class BuddyUtilityPanel(QWidget):
             title_lbl = QLabel(f"{item.title}{meta}", row_frame)
             title_lbl.setWordWrap(True)
             if item.completed:
-                title_lbl.setStyleSheet("color: #9A8777; text-decoration: line-through;")
+                title_lbl.setStyleSheet(f"color: {WinterPalette.MUTED_STARLIGHT}; text-decoration: line-through;")
 
             edit_btn = QPushButton("Edit", row_frame)
             edit_btn.setProperty("role", "panelBtn")

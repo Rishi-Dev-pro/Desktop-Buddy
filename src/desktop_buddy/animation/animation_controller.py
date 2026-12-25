@@ -118,6 +118,14 @@ class AnimationController(QObject):
         """Return the coordinated 2.5D rig animation player."""
         return self._rig_player
 
+    def is_visual_micro_busy(self, min_gap_seconds: float = 1.5) -> bool:
+        """Return True if a rig idle micro-action is running or finished very recently."""
+        if self._rig_bundle is None:
+            return False
+        if self._rig_player.is_idle_micro_action_active:
+            return True
+        return self._rig_player.seconds_since_last_micro_action() < max(0.0, float(min_gap_seconds))
+
     def is_layered_rig_active(self) -> bool:
         """Return True when the active character uses the 2.5D layered rig renderer."""
         return self._rig_bundle is not None
@@ -253,6 +261,10 @@ class AnimationController(QObject):
         """Resolve a state directly or via explicit/semantic fallbacks for this manifest."""
         if self._manifest is None:
             return None
+        if self.is_layered_rig_active():
+            requested = normalize_animation_state(state)
+            if requested in self._rig_player.profile.clips:
+                return requested
         return resolve_fallback_state(
             state,
             self._manifest.supported_states,

@@ -6,6 +6,7 @@ import logging
 from pathlib import Path
 
 from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtWidgets import QApplication
 
 from desktop_buddy.characters.registry import (
     BUILTIN_ORDER,
@@ -151,6 +152,7 @@ def test_frozen_windowed_logging_tolerates_none_stderr_and_logs_frozen_runtime(
 
 def test_packaging_artifacts_icons_and_inno_setup_data_preservation_invariants() -> None:
     """Packaging spec, icon, version metadata, build verifier, and Inno script enforce safety invariants."""
+    _app = QApplication.instance() or QApplication([])
     ico_path = REPO_ROOT / "assets" / "icons" / "desktop_buddy.ico"
     png_path = REPO_ROOT / "assets" / "icons" / "desktop_buddy.png"
     assert ico_path.is_file() and ico_path.stat().st_size > 1000
@@ -163,10 +165,17 @@ def test_packaging_artifacts_icons_and_inno_setup_data_preservation_invariants()
     assert "desktop_buddy.ico" in spec_text
     assert "version_info.txt" in spec_text
     assert "PySide6.QtWebEngineCore" in spec_text  # heavy unused Qt module excluded cleanly
+    assert "PySide6.QtTextToSpeech" in spec_text  # included in hiddenimports for offline TTS
+    assert '"PySide6.QtTextToSpeech",\n' not in spec_text.split("excludes = [", 1)[1].split("]", 1)[0]
+    for folder in ("characters", "expansion", "redesign_rigs"):
+        assert f'"{folder}"' in spec_text
+    assert "personality_engine" in spec_text
 
     ver_text = (REPO_ROOT / "packaging" / "version_info.txt").read_text(encoding="utf-8")
-    assert "0.1.4.0" in ver_text
+    assert "2.0.0.0" in ver_text
     assert "Desktop Buddy.exe" in ver_text
+    assert "Christmas x Demon Slayer Edition" in ver_text
+    assert (REPO_ROOT / "THIRD_PARTY_NOTICES.md").is_file()
 
     iss_text = (REPO_ROOT / "packaging" / "desktop_buddy.iss").read_text(encoding="utf-8")
     assert "PrivilegesRequired=lowest" in iss_text
@@ -175,10 +184,11 @@ def test_packaging_artifacts_icons_and_inno_setup_data_preservation_invariants()
     # Optional startup registration is best-effort: a host denying HKCU Run writes must not abort install.
     assert "noerror" in iss_text
     assert "Windows permissions" in iss_text
-    # Critical data safety rule: installer must never auto-delete %LOCALAPPDATA%\DesktopBuddy!
+    # Critical data safety rule: installer never auto-deletes %LOCALAPPDATA%\DesktopBuddy!
     assert "[UninstallDelete]" not in iss_text
+    assert "UninstallSilent" in iss_text
 
-    # Build verification helper rejects dev/user leakage and validates all 5 companions.
+    # Build verification helper rejects dev/user leakage and validates all 18 companions + TS/Node runtime.
     import importlib.util
 
     build_mod_spec = importlib.util.spec_from_file_location(
@@ -190,3 +200,42 @@ def test_packaging_artifacts_icons_and_inno_setup_data_preservation_invariants()
 
     missing_errors = build_mod.verify_onedir_contents(REPO_ROOT / "nonexistent_dist_dir")
     assert any("Missing executable" in e for e in missing_errors)
+    assert len(build_mod.REQUIRED_CHARACTERS) + len(build_mod.REQUIRED_EXPANSION_CHARACTERS) == 18
+
+
+def test_frozen_bundled_node_bridge_resolution_and_fallback(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """Frozen mode discovers bundled Node + stdioServer.js cleanly, or falls back when absent."""
+    from desktop_buddy.personality.node_bridge import (
+        NodePersonalityBridge,
+        default_engine_entrypoint,
+        default_node_executable,
+    )
+
+    meipass_root = tmp_path / "app" / "_internal"
+    fake_node = meipass_root / "runtime" / "node" / "node.exe"
+    fake_node.parent.mkdir(parents=True)
+    fake_node.write_bytes(b"MZ")
+    fake_entry = meipass_root / "personality_engine" / "dist" / "src" / "bridge" / "stdioServer.js"
+    fake_entry.parent.mkdir(parents=True)
+    fake_entry.write_text("// stub", encoding="utf-8")
+
+    fake_exe = tmp_path / "app" / "Desktop Buddy.exe"
+    fake_exe.write_bytes(b"MZ")
+
+    monkeypatch.setattr("sys.frozen", True, raising=False)
+    monkeypatch.setattr("sys._MEIPASS", str(meipass_root), raising=False)
+    monkeypatch.setattr("sys.executable", str(fake_exe))
+
+    assert Path(default_node_executable() or "") == fake_node
+    assert default_engine_entrypoint() == fake_entry.resolve()
+    bridge = NodePersonalityBridge()
+    assert bridge.is_available is True
+
+    # Missing bundled Node in frozen env falls back cleanly to unavailable (Python fallback).
+    fake_node.unlink()
+    monkeypatch.setattr("shutil.which", lambda _cmd: None)
+    assert default_node_executable() is None
+    assert NodePersonalityBridge().is_available is False

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -22,13 +24,31 @@ REQUIRED_CHARACTERS: tuple[str, ...] = (
     "cutie_gadhi",
     "default_buddy",
 )
+REQUIRED_EXPANSION_CHARACTERS: tuple[str, ...] = (
+    "snowman",
+    "minecraft_steve",
+    "shinobu",
+    "mitsuri",
+    "obanai",
+    "giyu",
+    "tanjiro",
+    "nezuko",
+    "yuki",
+    "ginger",
+    "peppermint",
+    "lumi",
+    "holly",
+)
 FORBIDDEN_FRAGMENTS: tuple[str, ...] = (
     "pytest",
     "settings.json",
     "desktop_buddy.log",
     "conversation_history.json",
+    "relationship_state.json",
+    "companion_memory.json",
     "tasks.json",
     "source_art",
+    "redesign_prototypes",
     "\\tests\\",
     "/tests/",
     "\\.venv\\",
@@ -85,6 +105,14 @@ def verify_onedir_contents(onedir_root: Path) -> list[str]:
         if not char_manifest.is_file():
             errors.append(f"Missing character manifest for '{char_id}': {char_manifest}")
 
+    for exp_id in REQUIRED_EXPANSION_CHARACTERS:
+        exp_manifest = asset_base / "assets" / "expansion" / exp_id / "character.json"
+        if not exp_manifest.is_file():
+            errors.append(f"Missing expansion character manifest for '{exp_id}': {exp_manifest}")
+        rig_manifest = asset_base / "assets" / "redesign_rigs" / exp_id / "character.json"
+        if not rig_manifest.is_file():
+            errors.append(f"Missing 2.5D redesigned rig manifest for '{exp_id}': {rig_manifest}")
+
     cutie_preview = asset_base / "assets" / "characters" / "cutie_gadhi" / "preview.png"
     if not cutie_preview.is_file():
         errors.append(f"Missing cutie_gadhi preview.png: {cutie_preview}")
@@ -92,6 +120,19 @@ def verify_onedir_contents(onedir_root: Path) -> list[str]:
     ico_file = asset_base / "assets" / "icons" / "desktop_buddy.ico"
     if not ico_file.is_file():
         errors.append(f"Missing bundled app icon: {ico_file}")
+
+    pe_entry = asset_base / "personality_engine" / "dist" / "src" / "bridge" / "stdioServer.js"
+    if not pe_entry.is_file():
+        errors.append(f"Missing bundled personality engine entrypoint: {pe_entry}")
+    pe_pkg = asset_base / "personality_engine" / "package.json"
+    if not pe_pkg.is_file():
+        errors.append(f"Missing bundled personality engine package.json: {pe_pkg}")
+    pe_profile = asset_base / "personality_engine" / "personalities" / "cutie_gadhi.json"
+    if not pe_profile.is_file():
+        errors.append(f"Missing bundled personality profile JSON: {pe_profile}")
+    node_exe = asset_base / "runtime" / "node" / "node.exe"
+    if not node_exe.is_file():
+        errors.append(f"Missing bundled Node.js runtime: {node_exe}")
 
     qwindows = list(asset_base.rglob("qwindows.dll"))
     if not qwindows:
@@ -101,6 +142,13 @@ def verify_onedir_contents(onedir_root: Path) -> list[str]:
     for required_plugin in ("qgif.dll", "qico.dll", "qjpeg.dll"):
         if required_plugin not in img_plugins:
             errors.append(f"Missing required Qt imageformat plugin: {required_plugin}")
+
+    if "qtexttospeech_winrt.dll" not in img_plugins and "qtexttospeech_sapi.dll" not in img_plugins:
+        errors.append("Missing offline Windows QtTextToSpeech plugin (winrt or sapi).")
+
+    notices_file = asset_base / "THIRD_PARTY_NOTICES.md"
+    if not notices_file.is_file():
+        errors.append(f"Missing bundled license/IP notice file: {notices_file}")
 
     for item in onedir_root.rglob("*"):
         low = str(item).lower()
@@ -160,6 +208,44 @@ def build_pyinstaller(
     return exe_artifact
 
 
+def read_app_version() -> str:
+    constants_path = REPO_ROOT / "src" / "desktop_buddy" / "core" / "constants.py"
+    text = constants_path.read_text(encoding="utf-8")
+    match = re.search(r'^APP_VERSION\s*:\s*str\s*=\s*"([^"]+)"', text, re.MULTILINE)
+    return match.group(1) if match else "2.0.0"
+
+
+def ensure_personality_engine_built(*, rebuild: bool = False) -> None:
+    """Ensure TypeScript Personality Engine dist/src output exists cleanly before bundling."""
+    pe_dir = REPO_ROOT / "personality_engine"
+    entry = pe_dir / "dist" / "src" / "bridge" / "stdioServer.js"
+    if entry.is_file() and not rebuild:
+        return
+    npm_cmd = shutil.which("npm") or shutil.which("npm.cmd")
+    if npm_cmd is None:
+        if entry.is_file():
+            return
+        raise SystemExit(f"Missing compiled personality engine ({entry}) and npm is unavailable.")
+    print("[build] Building TypeScript Personality Engine...")
+    proc = subprocess.run([npm_cmd, "run", "build"], cwd=str(pe_dir), check=False)
+    if proc.returncode != 0 or not entry.is_file():
+        raise SystemExit(proc.returncode or 2)
+
+
+def build_portable_zip(onedir_root: Path, output_zip: Path) -> Path:
+    """Package the verified onedir payload into a clean portable Windows ZIP archive."""
+    if not onedir_root.is_dir():
+        raise SystemExit(f"Portable ZIP requires onedir bundle first: {onedir_root}")
+    output_zip.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(output_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for file_path in sorted(onedir_root.rglob("*")):
+            if not file_path.is_file():
+                continue
+            arcname = Path("Desktop Buddy") / file_path.relative_to(onedir_root)
+            zf.write(file_path, arcname.as_posix())
+    return output_zip
+
+
 def ensure_icons(python_exe: Path) -> None:
     """Ensure application icon files are generated before packaging."""
     script = REPO_ROOT / "scripts" / "generate_app_icon.py"
@@ -202,10 +288,23 @@ def main(argv: list[str] | None = None) -> int:
         default=False,
         help="Compile Inno Setup installer if standalone ISCC.exe is installed.",
     )
+    parser.add_argument(
+        "--build-portable",
+        action="store_true",
+        default=False,
+        help="Package verified onedir payload into a portable Windows ZIP archive.",
+    )
+    parser.add_argument(
+        "--rebuild-ts",
+        action="store_true",
+        default=False,
+        help="Force rebuilding personality_engine TypeScript dist output before PyInstaller.",
+    )
     args = parser.parse_args(argv)
 
     python_exe = Path(sys.executable)
     ensure_icons(python_exe)
+    ensure_personality_engine_built(rebuild=args.rebuild_ts)
 
     modes = ("onedir", "onefile") if args.mode == "both" else (args.mode,)
     built: list[tuple[str, Path, int]] = []
@@ -220,6 +319,13 @@ def main(argv: list[str] | None = None) -> int:
         size_bytes = _dir_size_bytes(artifact)
         built.append((m, artifact, size_bytes))
         print(f"[ok] Built {m}: {artifact} ({size_bytes / (1024 * 1024):.2f} MiB)")
+
+    if args.build_portable:
+        onedir_root = args.dist_dir / "onedir" / "Desktop Buddy"
+        version = read_app_version()
+        portable_out = args.dist_dir / "portable" / f"DesktopBuddy-Portable-{version}-win64.zip"
+        build_portable_zip(onedir_root, portable_out)
+        print(f"[ok] Built portable ZIP: {portable_out} ({portable_out.stat().st_size / (1024 * 1024):.2f} MiB)")
 
     if args.build_installer:
         iscc = find_standalone_iscc()

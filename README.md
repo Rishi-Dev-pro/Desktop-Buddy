@@ -1,6 +1,6 @@
 # Desktop Buddy
 
-A lightweight, customizable Windows desktop companion application built with Python and PySide6.
+A lightweight, independent fan-made Windows desktop companion application built with Python and PySide6.
 
 ## Product Vision
 
@@ -8,9 +8,20 @@ Desktop Buddy is designed to become an approachable, resource-conscious Windows 
 
 ## Current Development Status
 
-**Current Phase:** Phase 11 — Standalone Windows Packaging & Installer (Executable Built & Verified; Per-User Installer Compiled & Validated with Inno Setup 7.1.1)
+**Current Version:** `v2.0.0` — **Desktop Buddy — Christmas × Demon Slayer Edition** (Windows 10/11 Standalone Offline Release)
 
-Desktop Buddy now includes Phases 01–10 and **Phase 11 Windows Packaging**: configuration/logging foundation, frameless always-on-top `BuddyWindow`, lazy 12-state character animation engine, 6-screen onboarding, contextual interaction menu + `SpeechBubble`, two-way offline `BuddyChatWindow` with **I'm busy**, 10-mood lifecycle, header-only Raw Input typing sync, companion utilities (`Timer` & `Alarm`, `Focus`, `Tasks`, `Breaks & DND`), 5 full-parity built-in companions (**Mochi**, **Byte**, **Bubbles**, **Boo**, **cutie gadhi**) + `.zip` custom importer, 7-section **Settings, Privacy & Local Backup/Restore** (`SETTINGS_SCHEMA_VERSION = 2`), per-user Windows HKCU Run startup, System Tray lifecycle, `QLocalServer` single-instance guard, tray notifications & non-blocking chimes, **multi-resolution Windows app icon (`assets/icons/desktop_buddy.ico`), frozen `sys._MEIPASS` resource resolution, reproducible PyInstaller `.spec` (`onedir` & `onefile`), per-user Inno Setup 6/7 `.iss` installer script (compiled & validated `DesktopBuddy-Setup-0.1.4-win64.exe`), and release guide (`docs/PACKAGING_AND_RELEASE.md`)**.
+Desktop Buddy includes:
+- **18 Built-in Companions:** 5 original companions (**Mochi**, **Byte**, **Bubbles**, **Boo**, **cutie gadhi**) + 13 redesigned 2.5D animated chibi companions (**Snowball**, **Steve**, **Shinobu**, **Mitsuri**, **Obanai**, **Giyu**, **Tanjiro**, **Nezuko**, **Yuki**, **Ginger**, **Peppermint**, **Lumi**, **Holly**), Character Library preview/switching, custom `.zip` pack import, and opt-in seasonal Christmas outfits (**OFF by default**).
+- **Offline Conversational Intelligence:** Bundled TypeScript Personality Engine (`personality_engine`) + standalone Node runtime (`runtime/node/node.exe`) with automatic Python offline fallback (`ONLINE_INTELLIGENCE_ENABLED = False`, zero cloud calls or API keys).
+- **Offline Windows Character Voices:** Native Windows OneCore/SAPI5 speech via `PySide6.QtTextToSpeech` with character-tuned voice profiles, manual Speak / Stop controls, and selectable automatic speech modes (`Off`, `Replies Only`, `All`).
+- **Companion Workspace Utilities & Packaging:** Framing-free floating window, Winter Wonderland UI, non-overlapping popups, Timer & Alarm, Focus sessions, Tasks, Break Reminders / DND, System Tray lifecycle, PyInstaller `onedir` bundle (`Desktop Buddy.exe`), portable ZIP (`DesktopBuddy-Portable-2.0.0-win64.zip`), and per-user Inno Setup installer (`DesktopBuddy-Setup-2.0.0-win64.exe`). See [CHANGELOG.md](CHANGELOG.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [docs/PACKAGING_AND_RELEASE.md](docs/PACKAGING_AND_RELEASE.md), and [docs/RELEASING.md](docs/RELEASING.md).
+
+## Showcase Screenshots
+
+- **13 Expansion Chibi Companions (Idle):** [screenshots/final_qa/all_13_character_idle.png](screenshots/final_qa/all_13_character_idle.png)
+- **Opt-in Christmas Mode Active:** [screenshots/final_qa/all_13_christmas.png](screenshots/final_qa/all_13_christmas.png)
+- **Non-Overlapping Interaction Menu & Speech Bubble:** [screenshots/phase18_1_review/01_menu_and_bubble_no_overlap.png](screenshots/phase18_1_review/01_menu_and_bubble_no_overlap.png)
+- **Chat Window & Offline Voice Mode:** [screenshots/phase18_1_review/02_chat_voice_mode_and_dialogue.png](screenshots/phase18_1_review/02_chat_voice_mode_and_dialogue.png)
 
 ## Technology Stack
 
@@ -20,7 +31,7 @@ Desktop Buddy now includes Phases 01–10 and **Phase 11 Windows Packaging**: co
 - **Logging:** Python standard library `logging` with `RotatingFileHandler`
 - **Database Readiness:** Python 3.12 built-in `sqlite3` (no schema or database features added in Phase 01)
 - **Testing:** `pytest` (`>=8.0,<10.0`)
-- **Packaging:** PyInstaller (`>=6.0,<7.0`, `packaging/desktop_buddy.spec` + `scripts/build_windows.py`) & Inno Setup 6 (`packaging/desktop_buddy.iss`; see `docs/PACKAGING_AND_RELEASE.md`)
+- **Packaging:** PyInstaller (`>=6.0,<7.0`, `packaging/desktop_buddy.spec` + `scripts/build_windows.py`) & Inno Setup 6 or 7 (`packaging/desktop_buddy.iss`; see [docs/PACKAGING_AND_RELEASE.md](docs/PACKAGING_AND_RELEASE.md))
 
 ## Development Setup
 
@@ -80,13 +91,13 @@ Tests run Qt in `offscreen` mode and use isolated `tmp_path` directories so the 
 
 ## Character Collection & Custom Packs
 
-Desktop Buddy ships with five built-in companions sharing one lightweight animation & personality engine:
+Desktop Buddy v2.0.0 includes **18 built-in companions** sharing one offline animation & personality engine:
 
-- **Mochi** (`default_buddy`): Warm, playful little desktop cat (default buddy, balanced `1.0` scale).
-- **Byte** (`byte`): Clever retro robot with crisp focus-sprint replies (`1.0` scale, includes `watching`).
-- **Bubbles** (`bubbles`): Cheerful glossy aqua slime (`0.95` scale, includes `hugging`).
-- **Boo** (`boo`): Gentle, quiet moonlight ghost for calm company (`0.95` scale, includes `listening`).
-- **cutie gadhi** (`cutie_gadhi`): Gentle handmade crocheted pink octopus companion (`1.0` scale, all 12 canonical animation states extracted cleanly from `assets/source_art/cutie_gadhi/cutie_gadhi_sprite_sheet.jpg`).
+- **Original Five:** **Mochi** (`default_buddy`), **Byte** (`byte`), **Bubbles** (`bubbles`), **Boo** (`boo`), and **cutie gadhi** (`cutie_gadhi`).
+- **Demon Slayer Tribute Chibi Collection:** **Shinobu Kocho** (`shinobu`), **Mitsuri Kanroji** (`mitsuri`), **Obanai Iguro** (`obanai`), **Giyu Tomioka** (`giyu`), **Tanjiro Kamado** (`tanjiro`), and **Nezuko Kamado** (`nezuko`).
+- **Christmas & Original Collection:** **Snowball** (`snowman`), **Steve** (`minecraft_steve`), **Yuki** (`yuki`), **Ginger** (`ginger`), **Peppermint** (`peppermint`), **Lumi** (`lumi`), and **Holly** (`holly`).
+
+> **Independent Fan-Made Application & IP Notice:** Desktop Buddy (`v2.0.0 — Christmas × Demon Slayer Edition`) is an independent, fan-made application distributed with all **18 companions**. The *Demon Slayer* and *Minecraft* companions are unofficial fan tributes inspired by their respective franchises and are **not** licensed by, sponsored by, affiliated with, or endorsed by Koyoharu Gotoge / Shueisha / Aniplex / ufotable or Mojang AB / Microsoft. No official studio assets or anime voicebanks are included. Open-source software licenses apply strictly to the software components and do **not** grant copyright or trademark rights to third-party fictional characters or artwork; rightsholders may request removal or replacement at any time. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for software licenses and IP notices.
 
 Click your buddy and select **Switch Buddy...** (or pick directly during onboarding) to preview animations, switch buddies at runtime without losing your saved nickname or active utilities, or import custom `.zip` character packs into `%LOCALAPPDATA%\DesktopBuddy\characters\<character_id>\`.
 
@@ -134,8 +145,16 @@ Click your buddy and select **Settings...** to open the 7-section settings windo
 ## Living Companion Interactions & Two-Way Offline Chat
 
 - **Distinct Reactions & Effects:** Selecting **Hello**, **Pet**, **Play**, **Hug**, or **Quick topics...** triggers character-tailored animation states and lightweight floating particles (`warm_wave`, `blush_pet`, `playful_hop`, `warm_hug`) while keeping core animations responsive.
-- **Privacy-Safe Typing Mirror:** Windows Raw Input header-only inspection (`RID_HEADER`, `dwType == RIM_TYPEKEYBOARD`, zero key codes/characters/mouse triggers) paired with real-time cadence filtering transitions all 5 buddies synchronously during sustained typing (`cutie gadhi -> typing` native; `Mochi -> thinking`; `Byte -> watching`; `Bubbles -> thinking`; `Boo -> listening` + keystroke sparkle pulse) without reacting to mouse clicks or single taps, and stops within ~0.8 s when typing ends (Chat input uses Qt `textEdited`).
+- **Typing Mirror:** Windows Raw Input header-only inspection (`RID_HEADER`, `dwType == RIM_TYPEKEYBOARD`, zero key codes/characters/mouse triggers) paired with real-time cadence filtering animates companion typing reactions cleanly without reading keystrokes, and stops within ~0.8 s when typing ends.
 - **Mood Lifecycle & Two-Way Chat:** Companions express 10 dynamic moods (`happy`, `excited`, `curious`, `calm`, `shy`, `sleepy`, `bored`, `sad`, `playful`, `frustrated`). Click **Chat with `<name>`** for an offline two-way conversation window with mood badge, starter chips, gentle 3-stage unanswered progression (quietly suppressed during Sleep/Focus/DND/Quiet hours), and an **"I'm busy right now"** drawer (`5`, `10`, `15`, `30`, `60` min, or `Until I turn it off`) that pauses interruptions and clears smoothly without message backlogs.
+
+## Windows Installation, Portable Usage & Known Limitations
+
+- **Windows Installer (`DesktopBuddy-Setup-2.0.0-win64.exe`):** Per-user Inno Setup installer requiring **no administrator privileges**. Installs application files to `%LOCALAPPDATA%\Programs\Desktop Buddy\` with optional Start Menu / Desktop shortcuts and optional `HKCU` logon auto-start. No system Python or Node.js installation is required.
+- **Portable Archive (`DesktopBuddy-Portable-2.0.0-win64.zip`):** Extract the archive to any folder and launch `Desktop Buddy.exe` directly with no installer.
+- **Data Storage & Uninstall Behaviour:** Settings, companion memory, relationship state, tasks, custom packs, backups, and logs are stored strictly in `%LOCALAPPDATA%\DesktopBuddy\` (never inside the install folder). Upgrades and silent uninstalls preserve `%LOCALAPPDATA%\DesktopBuddy\` automatically; interactive uninstall keeps your data by default and removes it only if you explicitly choose removal.
+- **Offline Intelligence & Voices:** Conversation intelligence runs 100% offline via the bundled TypeScript Personality Engine (`personality_engine`) and bundled `node.exe` runtime (with automatic Python `OfflineConversationEngine` fallback). Character voices use installed Windows OneCore (`WinRT`) or `SAPI5` voices shaped by per-character pitch, rate, and cadence profiles — **not** official anime voice actors. If Windows has no installed speech voices, voice features degrade gracefully while text chat remains fully functional.
+- **Known Limitations (Unsigned Binaries & Platform Scope):** Windows installer and portable executables are currently **unsigned** (`codeSigned: false`), so Windows Defender SmartScreen may display an "Unknown publisher" prompt ("More info" -> "Run anyway") on first run. Clean-VM interactive installer verification and zero-voice Windows environment hardware behavior have not been independently verified in a separate VM.
 
 ## Releasing a Windows Build
 
@@ -153,7 +172,7 @@ repository, where the deploy serves them. See
 releases) and [docs/PACKAGING_AND_RELEASE.md](docs/PACKAGING_AND_RELEASE.md) for
 packaging internals.
 
-## Standalone Personality Engine (Phase 11 Foundation)
+## Standalone Personality Engine
 
-Desktop Buddy includes an experimental, PySide6-independent TypeScript/Node.js personality engine under [`personality_engine/`](personality_engine/README.md) with multi-label intent analysis, trait mixing, dynamic mood state, non-explicit safety boundaries, and 8 JSON personality profiles (preserving `cutie_gadhi`). When Node.js is available locally, Python communicates with it via a persistent NDJSON stdio sidecar ([`node_bridge.py`](src/desktop_buddy/personality/node_bridge.py)), falling back automatically to the built-in Python `OfflineConversationEngine` if Node.js is unavailable or disabled. Optional online mode is currently **globally locked/paused** (`ONLINE_INTELLIGENCE_ENABLED = False`; see [`docs/GROQ_ONLINE_MODE.md`](docs/GROQ_ONLINE_MODE.md)), so Desktop Buddy operates 100% locally offline. Note: `packaging/desktop_buddy.spec` does not bundle Node.js into standalone Windows installers; see [`personality_engine/README.md`](personality_engine/README.md) for architecture, build/test commands (`npm run typecheck`, `npm test`), and packaging status.
+Desktop Buddy includes a PySide6-independent TypeScript/Node.js personality engine under [`personality_engine/`](personality_engine/README.md) with multi-label intent analysis, trait mixing, dynamic mood state, non-explicit safety boundaries, and 8 JSON personality profiles (preserving `cutie_gadhi`). `packaging/desktop_buddy.spec` bundles compiled engine output (`personality_engine/dist/src/`), personality JSON profiles, and the standalone `runtime/node/node.exe` binary into standalone Windows builds so Python communicates over a persistent NDJSON stdio sidecar ([`node_bridge.py`](src/desktop_buddy/personality/node_bridge.py)) without requiring a system Node.js install, falling back automatically to Python's offline `OfflineConversationEngine` if bundled Node.js is absent or disabled. Optional online mode remains **globally locked** (`ONLINE_INTELLIGENCE_ENABLED = False`; see [`docs/GROQ_ONLINE_MODE.md`](docs/GROQ_ONLINE_MODE.md)), so Desktop Buddy operates 100% locally offline; see [`personality_engine/README.md`](personality_engine/README.md) for TypeScript build/test commands (`npm run typecheck`, `npm test`).
 

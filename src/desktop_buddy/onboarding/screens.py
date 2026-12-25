@@ -196,10 +196,10 @@ class ChooseBuddyScreen(QWidget):
             is_sel = option.character_id == self._selected_id
             card.setChecked(is_sel)
             card.setAccessibleName(f"{option.display_name} — {option.tagline}")
-            card.setMinimumHeight(124)
+            card.setMinimumHeight(132)
 
             card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(8, 4, 8, 4)
+            card_layout.setContentsMargins(8, 5, 8, 5)
             card_layout.setSpacing(2)
 
             thumb = QLabel(card)
@@ -212,6 +212,7 @@ class ChooseBuddyScreen(QWidget):
             title.setObjectName(f"buddyTitle_{option.character_id}")
             title.setAlignment(Qt.AlignmentFlag.AlignCenter)
             title.setProperty("role", "cardTitle")
+            title.setWordWrap(True)
             self._title_labels[option.character_id] = title
 
             desc = QLabel(option.tagline, card)

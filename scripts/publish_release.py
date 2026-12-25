@@ -40,6 +40,7 @@ PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 VERSION_INFO_PATH = REPO_ROOT / "packaging" / "version_info.txt"
 ISS_PATH = REPO_ROOT / "packaging" / "desktop_buddy.iss"
 INSTALLER_DIR = REPO_ROOT / "dist" / "installer"
+PORTABLE_DIR = REPO_ROOT / "dist" / "portable"
 ONEDIR_DIR = REPO_ROOT / "dist" / "onedir" / "Desktop Buddy"
 RELEASE_DIR = REPO_ROOT / "dist" / "release"
 
@@ -126,9 +127,7 @@ def is_allowed_release_url(url: str) -> bool:
     parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.hostname not in ALLOWED_RELEASE_HOSTS:
         return False
-    if parsed.username or parsed.password:
-        return False
-    return True
+    return not (parsed.username or parsed.password)
 
 
 def validate_release_url(url: str | None, *, field: str) -> str | None:
@@ -197,6 +196,12 @@ def find_installer(version: str) -> Path:
     return expected
 
 
+def find_portable_zip(version: str) -> Path | None:
+    validate_version(version)
+    expected = PORTABLE_DIR / f"DesktopBuddy-Portable-{version}-win64.zip"
+    return expected if expected.is_file() else None
+
+
 # --------------------------------------------------------------------------- #
 # Manifest
 # --------------------------------------------------------------------------- #
@@ -209,6 +214,7 @@ def build_manifest(
     release_date: str,
     host: str,
     repository: str | None,
+    portable_zip: Path | None = None,
 ) -> dict:
     version = validate_version(version)
     installer_name = validate_installer_filename(installer.name)
@@ -235,10 +241,12 @@ def build_manifest(
     repository_url = f"https://github.com/{repository}" if repository else None
     validate_release_url(repository_url, field="repositoryUrl")
 
-    return {
+    manifest: dict = {
         "schemaVersion": 1,
         "status": "available",
         "version": version,
+        "edition": "Christmas × Demon Slayer Edition",
+        "releaseTitle": f"Desktop Buddy v{version} — Christmas × Demon Slayer Edition",
         "releaseTag": tag,
         "releaseDate": release_date,
         "platform": "windows-x64",
@@ -253,16 +261,39 @@ def build_manifest(
         "repositoryUrl": repository_url,
         "codeSigned": False,
     }
+    if portable_zip is not None and portable_zip.is_file():
+        portable_digest = sha256_file(portable_zip)
+        manifest["portableZipFilename"] = portable_zip.name
+        manifest["portableZipBytes"] = portable_zip.stat().st_size
+        manifest["portableZipSha256"] = portable_digest
+        if host == "github" and repository:
+            manifest["portableDownloadUrl"] = (
+                f"https://github.com/{repository}/releases/download/{tag}/{portable_zip.name}"
+            )
+    return manifest
 
 
-def write_bundle(manifest: dict, installer: Path) -> Path:
+def write_bundle(
+    manifest: dict,
+    installer: Path,
+    portable_zip: Path | None = None,
+) -> Path:
     RELEASE_DIR.mkdir(parents=True, exist_ok=True)
+    # Remove older release installers/archives so wildcard CI uploads never attach stale versions.
+    for pattern in ("DesktopBuddy-Setup-*.exe", "DesktopBuddy-Portable-*.zip"):
+        for stale in RELEASE_DIR.glob(pattern):
+            if stale.name != installer.name and (portable_zip is None or stale.name != portable_zip.name):
+                stale.unlink()
     shutil.copy2(installer, RELEASE_DIR / installer.name)
+    checksum_lines = [f"{manifest['installerSha256']}  {installer.name}"]
+    if portable_zip is not None and portable_zip.is_file() and "portableZipSha256" in manifest:
+        shutil.copy2(portable_zip, RELEASE_DIR / portable_zip.name)
+        checksum_lines.append(f"{manifest['portableZipSha256']}  {portable_zip.name}")
     (RELEASE_DIR / MANIFEST_NAME).write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )
     (RELEASE_DIR / CHECKSUMS_NAME).write_text(
-        f"{manifest['installerSha256']}  {installer.name}\n", encoding="utf-8"
+        "\n".join(checksum_lines) + "\n", encoding="utf-8"
     )
     return RELEASE_DIR
 
@@ -345,6 +376,9 @@ def print_summary(manifest: dict, bundle: Path | None) -> None:
     print(f"  installer  {manifest['installerFilename']}")
     print(f"  size       {manifest['installerBytes']:,} bytes")
     print(f"  sha256     {manifest['installerSha256']}")
+    if manifest.get("portableZipFilename"):
+        print(f"  portable   {manifest['portableZipFilename']}")
+        print(f"  sha256     {manifest['portableZipSha256']}")
     print(f"  host       {manifest['host']}")
     print(f"  download   {manifest['downloadUrl']}")
     if manifest.get("releaseUrl"):
@@ -359,10 +393,13 @@ def print_github_command(manifest: dict, repository: str, bundle: Path) -> None:
     print()
     print(f"  gh release create {manifest['releaseTag']} \\")
     print(f'    "{bundle / manifest["installerFilename"]}" \\')
+    if manifest.get("portableZipFilename"):
+        print(f'    "{bundle / manifest["portableZipFilename"]}" \\')
     print(f'    "{bundle / CHECKSUMS_NAME}" \\')
     print(f"    --repo {repository} \\")
-    print(f'    --title "Desktop Buddy {manifest["version"]}" \\')
-    print(f'    --notes "Unsigned Windows build. SHA-256: {manifest["installerSha256"]}"')
+    title = manifest.get("releaseTitle") or f"Desktop Buddy v{manifest['version']}"
+    print(f'    --title "{title}" \\')
+    print(f'    --notes "Unsigned Windows release ({title}). Verify checksums with SHA256SUMS.txt."')
     print()
 
 
@@ -469,6 +506,7 @@ def main(argv: list[str] | None = None) -> int:
                 release_date=args.date or date.today().isoformat(),
                 host=args.host,
                 repository=args.repository,
+                portable_zip=find_portable_zip(version),
             )
             print_summary(manifest, None)
             return 0
@@ -479,6 +517,7 @@ def main(argv: list[str] | None = None) -> int:
                 str(REPO_ROOT / "scripts" / "build_windows.py"),
                 "--mode",
                 "onedir",
+                "--build-portable",
                 "--build-installer",
             ]
             print(f"[build] {' '.join(cmd)}")
@@ -492,14 +531,16 @@ def main(argv: list[str] | None = None) -> int:
                 return result.returncode
 
         installer = find_installer(version)
+        portable_zip = find_portable_zip(version)
         manifest = build_manifest(
             version=version,
             installer=installer,
             release_date=args.date or date.today().isoformat(),
             host=args.host,
             repository=args.repository,
+            portable_zip=portable_zip,
         )
-        bundle = write_bundle(manifest, installer)
+        bundle = write_bundle(manifest, installer, portable_zip=portable_zip)
 
         if args.site is not None:
             site_root = args.site.resolve()

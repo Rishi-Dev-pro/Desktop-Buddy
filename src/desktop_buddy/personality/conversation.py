@@ -210,6 +210,170 @@ class OfflineConversationEngine:
         )
         return chosen_cat, line
 
+    def select_direct_interaction_text(
+        self,
+        profile: PersonalityProfile,
+        *,
+        pattern_key: str,
+        fallback_category: str,
+        mood: CompanionMood | str,
+        user_name: str,
+        buddy_display_name: str,
+        recent_messages: Sequence[str] = (),
+        now_local: datetime | None = None,
+    ) -> str:
+        """Select varied Python fallback line for click/pet/hug/play patterns."""
+        mood_val = str(getattr(mood, "value", mood) or "calm").strip().lower()
+        tod = time_of_day_bucket(now_local)
+        if pattern_key in profile.responses_by_category:
+            return self._selector.select_response(
+                profile,
+                pattern_key,
+                user_name=user_name,
+                buddy_display_name=buddy_display_name,
+                recent_messages=recent_messages,
+                mood=mood_val,
+                time_of_day=tod,
+            )
+
+        clean_user = user_name.strip() or "friend"
+        fallback_pools: dict[str, tuple[str, ...]] = {
+            "click_single": (
+                f"Yes, {clean_user}? Right here beside you.",
+                f"Tap noticed! How's your focus going, {clean_user}?",
+            ),
+            "click_repeated": (
+                f"Whoa—rapid clicks! You've got my full attention, {clean_user}.",
+                f"Easy on the mouse button, {clean_user}! I'm right here.",
+            ),
+            "click_annoyed": (
+                f"Careful poking like that, {clean_user}—I heard you the first time!",
+                f"Steady there on the clicks, {clean_user}. Need a quick chat instead?",
+            ),
+            "click_cool_off": (
+                f"Taking a calm pause from rapid clicks, {clean_user}. Ready when you want to chat.",
+                f"Let's give your clicking finger a brief breather, {clean_user}.",
+            ),
+            "pet_repeated": (
+                f"Aww, more headpats? Keeping spirits cozy here, {clean_user}.",
+                f"So gentle... happy to keep sharing a calm moment, {clean_user}.",
+            ),
+            "pet_long": (
+                f"Resting peacefully in long headpats... glad we took a breather, {clean_user}.",
+                f"Unhurried calm like this feels lovely, {clean_user}.",
+            ),
+            "pet_paused": (
+                f"Pausing for a moment? I'm right here whenever you want to continue, {clean_user}.",
+                f"Catching a brief pause—no rush at all, {clean_user}.",
+            ),
+            "pet_ended": (
+                f"Thank you for the gentle company, {clean_user}. Feeling refreshed!",
+                f"Settled and ready whenever you want to focus or chat, {clean_user}.",
+            ),
+        }
+        if pattern_key in fallback_pools:
+            recent_set = set(recent_messages)
+            pool = [line for line in fallback_pools[pattern_key] if line not in recent_set]
+            return self._rng.choice(pool or fallback_pools[pattern_key])
+
+        return self._selector.select_response(
+            profile,
+            fallback_category,
+            user_name=user_name,
+            buddy_display_name=buddy_display_name,
+            recent_messages=recent_messages,
+            mood=mood_val,
+            time_of_day=tod,
+        )
+
+    def select_motion_fallback_text(
+        self,
+        profile: PersonalityProfile,
+        *,
+        character_id: str,
+        event_type: str,
+        user_name: str,
+        buddy_display_name: str,
+        recent_messages: Sequence[str] = (),
+    ) -> str:
+        """Capability-gated Python fallback line for Phase 16B motion events when TS bridge is offline."""
+        from desktop_buddy.interaction.motion_profiles import (
+            get_character_motion_profile,
+        )
+
+        mprof = get_character_motion_profile(character_id)
+        if mprof is None:
+            return ""
+        clean_user = user_name.strip() or "friend"
+        evt = str(event_type or "motion_recovery").strip().lower()
+        if evt in {"motion_height_nervous", "motion_height_relief"} and not mprof.supports_fear_of_heights:
+            evt = "motion_recovery"
+        if evt == "motion_dizzy" and not mprof.dizzy_reaction:
+            evt = "motion_fast"
+        if evt == "motion_attention_seek" and not mprof.supports_attention_seeking:
+            evt = "motion_recovery"
+
+        by_char: dict[str, dict[str, tuple[str, ...]]] = {
+            "shinobu": {
+                "motion_pickup": (f"Ara~ where are we going, {clean_user}?",),
+                "motion_fast": ("Ara ara... how impatient. A little more gently, please.",),
+                "motion_sudden_stop": ("Well... that was quite abrupt.",),
+                "motion_recovery": ("Much better. Now then, let us stay composed.",),
+            },
+            "mitsuri": {
+                "motion_pickup": ("EHHH?! Where are we going?! Keep holding steady!",),
+                "motion_dizzy": ("WAAAA! Slow down! My head is spinning!",),
+                "motion_position_preferred": ("Awww! I can see everything from here!",),
+                "motion_attention_seek": ("Heyyy! I want some attention too!",),
+            },
+            "nezuko": {
+                "motion_pickup": (f"Mmph?! Where are we going, {clean_user}?",),
+                "motion_fast": ("Mmph!! Slow down a tiny bit, please!",),
+                "motion_recovery": ("Mmh! All settled and cozy again!",),
+            },
+            "giyu": {
+                "motion_pickup": ("Where are we going?",),
+                "motion_fast": ("Too fast.",),
+                "motion_sudden_stop": ("Please be careful.",),
+                "motion_recovery": ("Settled.",),
+            },
+            "obanai": {
+                "motion_pickup": ("H-Hey! What are you doing?",),
+                "motion_fast": ("Careful! You're going too fast!",),
+                "motion_repeated_drag": ("You really have nothing better to do?",),
+                "motion_position_preferred": ("Hmph. This spot is acceptable.",),
+                "motion_attention_seek": ("I wasn't asking you to stay... idiot.",),
+            },
+            "yuki": {
+                "motion_pickup": ("U-Um... where are we going?",),
+                "motion_height_nervous": ("That's... a little high...",),
+                "motion_height_relief": ("This is nice...",),
+                "motion_fast": ("W-Wait! Slow down!",),
+            },
+            "lumi": {
+                "motion_pickup": ("Oh... are we moving?",),
+                "motion_height_nervous": ("It's a little frightening up here.",),
+                "motion_height_relief": ("Thank you. This is peaceful.",),
+                "motion_fast": ("Please... a little more gently.",),
+                "motion_position_preferred": ("Thank you. This is peaceful.",),
+            },
+        }
+        pool = by_char.get(mprof.character_id, {}).get(evt)
+        if not pool:
+            generic = {
+                "motion_pickup": (f"Heading somewhere new, {clean_user}?",),
+                "motion_fast": (f"Whoa—steady there, {clean_user}!",),
+                "motion_dizzy": ("Whoa—my head's spinning!",),
+                "motion_sudden_stop": ("Whoa—abrupt halt!",),
+                "motion_repeated_drag": ("Taking quite a scenic tour today!",),
+                "motion_recovery": ("Settled comfortably now.",),
+            }
+            pool = generic.get(evt, (f"Right beside you, {clean_user}.",))
+
+        recent_set = set(recent_messages)
+        fresh = [line for line in pool if line not in recent_set]
+        return self._rng.choice(fresh or pool)
+
     def generate_reply(
         self,
         user_message: str,

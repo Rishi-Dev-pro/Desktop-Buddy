@@ -8,6 +8,7 @@ packaging) and ``onefile`` verification modes via ``DESKTOP_BUDDY_BUILD_MODE``.
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
 
 from PyInstaller.building.build_main import Analysis, COLLECT, EXE, PYZ
@@ -22,28 +23,74 @@ APP_EXE_NAME = "Desktop Buddy"
 ICON_PATH = REPO_ROOT / "assets" / "icons" / "desktop_buddy.ico"
 VERSION_FILE = REPO_ROOT / "packaging" / "version_info.txt"
 
-# Collect strictly runtime character packs (5 built-in companions) and app icons.
-# Excludes raw source art, test assets, logs, temporary files, and user AppData.
+# Collect strictly runtime character packs (5 classic + 13 expansion + 13 2.5D rigs),
+# app icons, standalone TypeScript Personality Engine runtime, and bundled Node.js binary.
+# Excludes raw source_art, redesign_prototypes, tests, logs, temp files, and user AppData.
 datas: list[tuple[str, str]] = []
-characters_root = REPO_ROOT / "assets" / "characters"
-for char_dir in sorted(characters_root.iterdir()):
-    if not char_dir.is_dir():
+for asset_subdir in ("characters", "expansion", "redesign_rigs"):
+    root = REPO_ROOT / "assets" / asset_subdir
+    if not root.is_dir():
         continue
-    for file_path in sorted(char_dir.rglob("*")):
-        if not file_path.is_file():
+    for pack_dir in sorted(root.iterdir()):
+        if not pack_dir.is_dir():
             continue
-        if file_path.suffix.lower() not in {".json", ".png", ".gif"}:
-            continue
-        rel_parent = file_path.relative_to(REPO_ROOT).parent
-        datas.append((str(file_path), str(rel_parent)))
+        for file_path in sorted(pack_dir.rglob("*")):
+            if not file_path.is_file():
+                continue
+            if file_path.suffix.lower() not in {".json", ".png", ".gif"}:
+                continue
+            rel_parent = file_path.relative_to(REPO_ROOT).parent
+            datas.append((str(file_path), str(rel_parent)))
 
 for icon_name in ("desktop_buddy.ico", "desktop_buddy.png"):
     candidate = REPO_ROOT / "assets" / "icons" / icon_name
     if candidate.is_file():
         datas.append((str(candidate), "assets/icons"))
 
+for doc_name in ("THIRD_PARTY_NOTICES.md", "CHANGELOG.md", "README.md"):
+    doc_path = REPO_ROOT / doc_name
+    if doc_path.is_file():
+        datas.append((str(doc_path), "."))
+
+# Bundle compiled TypeScript Personality Engine runtime (zero external npm runtime deps)
+pe_root = REPO_ROOT / "personality_engine"
+pe_pkg = pe_root / "package.json"
+if pe_pkg.is_file():
+    datas.append((str(pe_pkg), "personality_engine"))
+
+pe_personalities = pe_root / "personalities"
+if pe_personalities.is_dir():
+    for file_path in sorted(pe_personalities.glob("*.json")):
+        if file_path.is_file():
+            datas.append((str(file_path), "personality_engine/personalities"))
+
+pe_dist_src = pe_root / "dist" / "src"
+if pe_dist_src.is_dir():
+    for file_path in sorted(pe_dist_src.rglob("*")):
+        if not file_path.is_file():
+            continue
+        if file_path.suffix.lower() not in {".js", ".json"}:
+            continue
+        rel_parent = file_path.relative_to(REPO_ROOT).parent
+        datas.append((str(file_path), str(rel_parent)))
+
+# Bundle Node.js runtime so fresh Windows installations require zero manual Node install
+bundle_node_flag = os.environ.get("DESKTOP_BUDDY_BUNDLE_NODE", "1").strip().lower()
+if bundle_node_flag not in {"0", "false", "no"}:
+    node_override = os.environ.get("DESKTOP_BUDDY_NODE_EXE", "").strip()
+    node_candidate = Path(node_override) if node_override else (
+        Path(shutil.which("node")) if shutil.which("node") else None
+    )
+    if node_candidate is not None and node_candidate.is_file():
+        datas.append((str(node_candidate), "runtime/node"))
+        node_license = node_candidate.parent / "LICENSE"
+        if node_license.is_file():
+            datas.append((str(node_license), "runtime/node"))
+    elif os.environ.get("DESKTOP_BUDDY_REQUIRE_NODE", "0").strip() == "1":
+        raise FileNotFoundError("Node.js binary not found for standalone bundle.")
+
 # Trim heavy unused Qt/Python frameworks cleanly (WebEngine, PDF, QML/Quick, 3D, test frameworks)
-# while preserving PySide6 QtCore, QtGui, QtWidgets, QtNetwork, and required platform/image plugins.
+# while preserving PySide6 QtCore, QtGui, QtWidgets, QtNetwork, QtTextToSpeech, and plugins.
 excludes = [
     "pytest",
     "_pytest",
@@ -62,7 +109,6 @@ excludes = [
     "PySide6.QtQuick",
     "PySide6.QtQuickWidgets",
     "PySide6.QtQuickControls2",
-    "PySide6.QtMultimedia",
     "PySide6.QtMultimediaWidgets",
     "PySide6.Qt3DCore",
     "PySide6.Qt3DRender",
@@ -74,7 +120,6 @@ excludes = [
     "PySide6.QtDataVisualization",
     "PySide6.QtGraphs",
     "PySide6.QtSpatialAudio",
-    "PySide6.QtTextToSpeech",
     "PySide6.QtSensors",
     "PySide6.QtSerialPort",
     "PySide6.QtSerialBus",
@@ -106,6 +151,7 @@ a = Analysis(
         "desktop_buddy.windows.single_instance",
         "desktop_buddy.windows.notifications",
         "PySide6.QtNetwork",
+        "PySide6.QtTextToSpeech",
     ],
     hookspath=[],
     hooksconfig={},
@@ -123,13 +169,13 @@ _DROP_BINARY_FRAGMENTS = (
     "qt6quick",
     "qt6qml",
     "qt63d",
-    "qt6multimedia",
     "qt6charts",
     "qt6sql",
     "qt6test",
     "qt6designer",
     "qt6svg",
     "qtwebengineprocess",
+    "qtexttospeech_mock",
 )
 _DROP_DATA_PREFIXES = (
     "pyside6\\translations",

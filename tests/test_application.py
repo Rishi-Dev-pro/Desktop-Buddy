@@ -16,6 +16,7 @@ from desktop_buddy import __version__
 from desktop_buddy.config.settings import SettingsManager
 from desktop_buddy.core.application import initialize_application, run_application
 from desktop_buddy.core.constants import (
+    APP_EDITION,
     APP_IDENTIFIER,
     APP_NAME,
     APP_VERSION,
@@ -38,7 +39,8 @@ def test_application_metadata_constants() -> None:
     """Centralized application metadata constants should be consistent."""
     assert APP_NAME == "Desktop Buddy"
     assert PACKAGE_APP_NAME == APP_NAME
-    assert APP_VERSION == "0.1.4"
+    assert APP_VERSION == "2.0.0"
+    assert APP_EDITION == "Christmas × Demon Slayer Edition"
     assert __version__ == APP_VERSION
     assert APP_IDENTIFIER == "com.desktopbuddy.desktop"
     assert PRIMARY_PLATFORM == "Windows"

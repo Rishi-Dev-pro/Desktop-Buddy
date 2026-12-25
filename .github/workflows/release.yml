@@ -1,6 +1,6 @@
 name: Windows release
 
-# Tag-driven: pushing a tag such as v0.1.0 builds the installer on a clean
+# Tag-driven: pushing a tag such as v2.0.0 builds the installer on a clean
 # Windows runner, proves the packaging invariants, and attaches the installer
 # plus its checksum file to a GitHub Release. Nothing is published on ordinary
 # branch pushes.
@@ -51,13 +51,28 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: personality_engine/package-lock.json
+
+      - name: Install, build, and test TypeScript personality engine
+        working-directory: personality_engine
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
       - name: Install the project with build and test extras
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev,build]"
 
-      - name: Run the regression suite
-        run: python -m pytest -q
+      - name: Run targeted packaging and core smoke suite
+        run: |
+          python -m pytest -q tests/test_packaging_and_frozen.py tests/test_release_tooling.py tests/test_node_personality_bridge.py tests/test_phase18_offline_voice.py tests/test_phase18_1_authenticity_and_polish.py
 
       - name: Verify version metadata and release tag are consistent
         env:
@@ -77,8 +92,8 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
 
-      - name: Build the one-folder bundle and the installer
-        run: python scripts/build_windows.py --mode onedir --build-installer
+      - name: Build the one-folder bundle, portable ZIP, and installer
+        run: python scripts/build_windows.py --mode onedir --build-portable --build-installer
 
       - name: Write the release bundle and manifest
         env:
@@ -86,12 +101,18 @@ jobs:
         shell: bash
         run: python scripts/publish_release.py --skip-build --host github --repository "$REPOSITORY"
 
+      - name: Run frozen executable smoke test
+        shell: pwsh
+        run: |
+          python scripts/smoke_test_frozen.py --exe "dist/onedir/Desktop Buddy/Desktop Buddy.exe" --strip-node-from-path
+
       - name: Upload build artefacts
         uses: actions/upload-artifact@v4
         with:
           name: desktop-buddy-windows
           path: |
             dist/release/*.exe
+            dist/release/*.zip
             dist/release/SHA256SUMS.txt
             dist/release/release.manifest.json
           if-no-files-found: error
@@ -112,6 +133,6 @@ jobs:
             TAG="${REF_NAME}"
           fi
           gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" --title "Desktop Buddy ${TAG#v}" \
-              --notes "Unsigned Windows build. Verify the file with SHA256SUMS.txt."
-          gh release upload "$TAG" dist/release/*.exe dist/release/SHA256SUMS.txt --clobber
+            gh release create "$TAG" --title "Desktop Buddy ${TAG} — Christmas × Demon Slayer Edition" \
+              --notes "Desktop Buddy ${TAG} — Christmas × Demon Slayer Edition (unsigned Windows installer + portable ZIP). Verify downloads against SHA256SUMS.txt. See CHANGELOG.md and THIRD_PARTY_NOTICES.md."
+          gh release upload "$TAG" dist/release/*.exe dist/release/*.zip dist/release/SHA256SUMS.txt --clobber

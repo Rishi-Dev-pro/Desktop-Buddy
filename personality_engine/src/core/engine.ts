@@ -12,6 +12,8 @@ import {
   type CompanionMemoryItemSummary,
   type EngineReply,
   type GroundingValidationResult,
+  type InteractionEventInput,
+  type InteractionEventReply,
   type MixCompositionReport,
   type OnlineProviderConfig,
   type OnlineProviderInterface,
@@ -21,6 +23,8 @@ import {
   type TraitConflictWarning,
   type TraitWeights,
 } from "../core/types.js";
+import { validateResponseMetadata } from "../characterBehaviour/behaviourSchema.js";
+import { normalizeInteractionEventType, realizeInteractionEvent } from "../characterBehaviour/interactionEventRealizer.js";
 import { IntentAnalyzer } from "../intent/intentAnalyzer.js";
 import { MoodEngine } from "../mood/moodEngine.js";
 import { PersonalityMixer } from "../personality/personalityMixer.js";
@@ -687,6 +691,145 @@ export class PersonalityEngine {
       apiUsage,
       traitWarnings: this.activeWarnings,
       compositionSummary: this.activeCompositionReport?.summary,
+      latencyMs: elapsedMs,
+    };
+  }
+
+  async processInteractionEvent(input: InteractionEventInput): Promise<InteractionEventReply> {
+    const startedNs = process.hrtime.bigint();
+    const stamp = input.nowIso ?? new Date().toISOString();
+    const eventType = normalizeInteractionEventType(input.eventType);
+
+    const explicitCharRaw = input.characterId ?? input.characterIdentity?.characterId;
+    if (explicitCharRaw !== undefined && explicitCharRaw !== "") {
+      const normalized = normalizeCharacterId(explicitCharRaw);
+      if (!normalized) {
+        throw new Error(`Invalid characterId: ${String(explicitCharRaw)}`);
+      }
+      if (normalized !== this.activeCharacterId) {
+        this.switchCharacter(normalized, input.profileId, stamp);
+      } else if (input.profileId && input.profileId !== this.activeProfile.id && this.registry.get(input.profileId)) {
+        this.switchProfile(input.profileId);
+      }
+    } else if (input.profileId && input.profileId !== this.activeProfile.id && this.registry.get(input.profileId)) {
+      this.switchProfile(input.profileId);
+    }
+
+    const scopeKey = this.resolveScopeKey();
+    const scopedCharId = scopeKey === STANDALONE_SCOPE_KEY ? undefined : scopeKey;
+    const ctx = this.activeContextRef;
+    if (input.recentMessages?.length) {
+      ctx.seedExternalRecentOutputs(input.recentMessages);
+    }
+    const profile = this.activeProfile;
+    const resolvedBehaviour = this.composer.behaviourResolver.resolve({
+      characterId: scopedCharId,
+      characterIdentity: input.characterIdentity,
+      profile,
+    });
+    const behaviour = resolvedBehaviour.config;
+
+    const relationshipBefore = scopedCharId
+      ? this.relationshipManager.getCharacterState(scopedCharId, stamp)
+      : this.relationshipManager.getState(profile.id, stamp);
+
+    const affectionIntentMap: Readonly<Record<string, "compliment_affection" | "joke_teasing">> = {
+      pet_gentle: "compliment_affection",
+      pet_long: "compliment_affection",
+      hug: "compliment_affection",
+      play: "joke_teasing",
+    };
+    const mappedAffectionIntent = affectionIntentMap[eventType];
+    const relationshipState = mappedAffectionIntent
+      ? this.relationshipManager.updateFromInteraction({
+          profile,
+          characterId: scopedCharId,
+          primaryIntent: mappedAffectionIntent,
+          confidence: 0.72,
+          topic: "general",
+          safety: { allowed: true, action: "allow", flags: [], boundaryNote: null },
+          nowIso: stamp,
+          rawMessage: eventType,
+          primaryMove: "statement",
+          topicChanged: false,
+          newSession: false,
+        })
+      : relationshipBefore;
+
+    const moodIntent =
+      eventType === "click_cool_off" || eventType === "repeated_click"
+        ? "casual_conversation"
+        : eventType === "pet_paused" || eventType === "pet_ended"
+          ? "casual_conversation"
+          : mappedAffectionIntent ?? "greeting";
+    const moodState = this.moodEngine.updateFromTurn({
+      profile,
+      primaryIntent: moodIntent,
+      confidence: 0.65,
+      safety: { allowed: true, action: "allow", flags: [], boundaryNote: null },
+      isBusy: Boolean(input.isBusy),
+      isCelebration: eventType === "play",
+      isSeriousOrTechnical: false,
+      nowIso: stamp,
+    });
+
+    const realized = realizeInteractionEvent({
+      eventType,
+      behaviour,
+      profile,
+      characterIdentity: input.characterIdentity,
+      mood: moodState,
+      relationship: relationshipState,
+      context: ctx.getSnapshot(),
+      motionContext: input.motionContext,
+      userName: input.userName,
+      buddyDisplayName: input.buddyDisplayName,
+      isBusy: Boolean(input.isBusy),
+      isQuietPreference: Boolean(input.isQuietPreference),
+      seed: input.seed,
+    });
+
+    const outCheck = this.safetyGuard.validateOutgoingText(realized.text, { profile });
+    const finalText = outCheck.sanitizedText;
+    const emotionEntry = behaviour.emotional_expression[realized.emotion] ?? behaviour.emotional_expression.calm;
+    const responseMetadata = validateResponseMetadata({
+      characterId: behaviour.character_id,
+      emotion: realized.emotion,
+      expression: emotionEntry.expression,
+      intensity: Math.max(0.15, Math.min(1.0, Number(((moodState.intensity + emotionEntry.intensityScale) / 2).toFixed(3)))),
+      reaction: emotionEntry.reaction,
+      reactionTag: eventType,
+    });
+
+    // Track phrasing diversity without contaminating user factual/session memory.
+    ctx.recordInteractionOutput(finalText, eventType);
+
+    const elapsedMs = Number((Number(process.hrtime.bigint() - startedNs) / 1_000_000).toFixed(3));
+    return {
+      text: finalText,
+      eventType,
+      profileId: profile.id,
+      ...(scopedCharId ? { characterId: scopedCharId } : {}),
+      characterBehaviourId: behaviour.character_id,
+      displayName: (input.buddyDisplayName ?? "").trim() || profile.displayName,
+      mood: moodState.mood,
+      moodIntensity: moodState.intensity,
+      preferredAnimation: realized.preferredAnimation,
+      visualFeedback: realized.visualFeedback,
+      responseMetadata,
+      relationship: {
+        familiarity: relationshipState.familiarity,
+        trust: relationshipState.trust,
+        comfort: relationshipState.comfort,
+        affection: relationshipState.affection,
+        tier: relationshipState.tier,
+        sharedInteractions: relationshipState.sharedInteractions,
+      },
+      groundingPassed: outCheck.safe,
+      safetyAction: outCheck.safe ? "allow" : "calm_boundary",
+      onlineProviderUsed: false,
+      offlineFallbackUsed: false,
+      replySource: "offline_engine",
       latencyMs: elapsedMs,
     };
   }

@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, Qt, QTimer, Signal
+from PySide6.QtCore import (
+    QEasingCurve,
+    QPropertyAnimation,
+    QRect,
+    QSize,
+    Qt,
+    QTimer,
+    Signal,
+)
 from PySide6.QtGui import QCloseEvent, QHideEvent, QKeyEvent, QPixmap
 from PySide6.QtWidgets import (
     QFrame,
@@ -30,168 +38,177 @@ from desktop_buddy.ui.positioning import (
     calculate_anchored_popup_position,
     get_qt_screen_bounds,
 )
+from desktop_buddy.ui.theme import (
+    FONT_STACK,
+    WINTER_CHARACTER_ACCENTS,
+    FrostHairlineDivider,
+    WinterFrame,
+    WinterPalette,
+    draw_winter_icon,
+    winter_scrollbar_qss,
+)
 
-_CHARACTER_ACCENTS: dict[str, tuple[str, str, str]] = {
-    # character_id -> (buddy_bubble_bg, buddy_bubble_border, mood_pill_bg)
-    "default_buddy": ("#FFF4EA", "#F3D3B8", "#FEF3C7"),
-    "byte": ("#EEF2FF", "#C7D2FE", "#E0E7FF"),
-    "bubbles": ("#ECFEFF", "#A5F3FC", "#CFFAFE"),
-    "boo": ("#F5F3FF", "#DDD6FE", "#EDE9FE"),
-    "cutie_gadhi": ("#FDF2F8", "#FBCFE8", "#FCE7F3"),
-    "snowman": ("#EFF6FF", "#BFDBFE", "#DBEAFE"),
-    "minecraft_steve": ("#ECFEFF", "#67E8F9", "#CFFAFE"),
-    "shinobu": ("#F5F3FF", "#C4B5FD", "#EDE9FE"),
-    "mitsuri": ("#FDF2F8", "#F9A8D4", "#FCE7F3"),
-    "obanai": ("#F4F4F5", "#D4D4D8", "#E4E4E7"),
-    "giyu": ("#EFF6FF", "#93C5FD", "#DBEAFE"),
-    "tanjiro": ("#ECFDF5", "#6EE7B7", "#D1FAE5"),
-    "nezuko": ("#FFF1F2", "#FDA4AF", "#FFE4E6"),
-    "yuki": ("#F0F9FF", "#BAE6FD", "#E0F2FE"),
-    "ginger": ("#FEF3C7", "#FCD34D", "#FDE68A"),
-    "peppermint": ("#FFF1F2", "#FDA4AF", "#FFE4E6"),
-    "lumi": ("#F0F9FF", "#BAE6FD", "#E0F2FE"),
-    "holly": ("#FEF2F2", "#FCA5A5", "#FEE2E2"),
-}
+_CHARACTER_ACCENTS = WINTER_CHARACTER_ACCENTS
 
 _MOOD_LABELS: dict[str, tuple[str, str]] = {
-    CompanionMood.HAPPY.value: ("Happy", "#166534"),
-    CompanionMood.EXCITED.value: ("Excited", "#9A3412"),
-    CompanionMood.CURIOUS.value: ("Curious", "#3730A3"),
-    CompanionMood.CALM.value: ("Calm", "#0F766E"),
-    CompanionMood.SHY.value: ("Shy", "#9D174D"),
-    CompanionMood.SLEEPY.value: ("Sleepy", "#4338CA"),
-    CompanionMood.BORED.value: ("Bored", "#6B7280"),
-    CompanionMood.SAD.value: ("A little sad", "#1D4ED8"),
-    CompanionMood.PLAYFUL.value: ("Playful", "#0369A1"),
-    CompanionMood.FRUSTRATED.value: ("Waiting quietly", "#92400E"),
+    CompanionMood.HAPPY.value: ("Happy", WinterPalette.PINE_LIGHT),
+    CompanionMood.EXCITED.value: ("Excited", WinterPalette.WARM_GOLD),
+    CompanionMood.CURIOUS.value: ("Curious", WinterPalette.ICY_CYAN),
+    CompanionMood.CALM.value: ("Calm", WinterPalette.FROSTED_BLUE),
+    CompanionMood.SHY.value: ("Shy", WinterPalette.CRIMSON_LIGHT),
+    CompanionMood.SLEEPY.value: ("Sleepy", WinterPalette.SOFT_LAVENDER),
+    CompanionMood.BORED.value: ("Bored", WinterPalette.MUTED_STARLIGHT),
+    CompanionMood.SAD.value: ("A little sad", WinterPalette.FROSTED_BLUE),
+    CompanionMood.PLAYFUL.value: ("Playful", WinterPalette.ICY_CYAN),
+    CompanionMood.FRUSTRATED.value: ("Waiting quietly", WinterPalette.WARM_GOLD),
 }
 
-_CHAT_QSS = """
-QFrame#chatWindowCard {
-    background-color: #FFFDF9;
-    border: 1.5px solid #E5D6C3;
+_P = WinterPalette
+_CHAT_QSS = f"""
+QFrame#chatWindowCard {{
+    background-color: {_P.DEEP_WINTER_BLUE};
+    border: 1.5px solid {_P.BORDER_BRIGHT};
     border-radius: 18px;
-}
-QLabel#chatNameLabel {
-    color: #1E1B2E;
-    font-family: "Segoe UI", sans-serif;
+}}
+QLabel#chatNameLabel {{
+    color: {_P.SNOW_WHITE};
+    font-family: {FONT_STACK};
     font-size: 14px;
     font-weight: 700;
     background: transparent;
-}
-QLabel#chatMoodBadge {
-    font-family: "Segoe UI", sans-serif;
+}}
+QLabel#chatMoodBadge {{
+    font-family: {FONT_STACK};
     font-size: 11px;
     font-weight: 700;
     border-radius: 9px;
     padding: 2px 8px;
-}
-QFrame#busyBanner {
-    background-color: #FEF3C7;
-    border: 1px solid #FDE68A;
+}}
+QFrame#busyBanner {{
+    background-color: {_P.WARN_BG};
+    border: 1px solid {_P.WARN_BORDER};
     border-radius: 10px;
-}
-QLabel#busyBannerLabel {
-    color: #92400E;
-    font-family: "Segoe UI", sans-serif;
+}}
+QLabel#busyBannerLabel {{
+    color: {_P.WARM_GOLD};
+    font-family: {FONT_STACK};
     font-size: 11px;
     font-weight: 600;
     background: transparent;
-}
-QPushButton[role="chatHeaderBtn"] {
-    background-color: #FFF5EA;
-    color: #4A3728;
-    border: 1px solid #E5D6C3;
+}}
+QPushButton[role="chatHeaderBtn"] {{
+    background-color: {_P.FROST_ELEVATED};
+    color: {_P.FROSTED_BLUE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 9px;
-    padding: 4px 8px;
-    font-family: "Segoe UI", sans-serif;
+    padding: 4px 9px;
+    font-family: {FONT_STACK};
     font-size: 11px;
     font-weight: 600;
-}
-QPushButton[role="chatHeaderBtn"]:hover {
-    background-color: #FDE8D0;
-    border-color: #D9A066;
-}
-QPushButton#chatCloseBtn {
+}}
+QPushButton[role="chatHeaderBtn"]:hover {{
+    background-color: {_P.FROST_HOVER};
+    border-color: {_P.ICY_CYAN};
+    color: {_P.SNOW_WHITE};
+}}
+QPushButton[role="bubbleSpeakBtn"] {{
+    background-color: {_P.FROST_ELEVATED};
+    color: {_P.FROSTED_BLUE};
+    border: 1px solid {_P.BORDER_FROST};
+    border-radius: 10px;
+    padding: 3px;
+}}
+QPushButton[role="bubbleSpeakBtn"]:hover {{
+    background-color: {_P.FROST_SELECTED};
+    border-color: {_P.ICY_CYAN};
+}}
+QPushButton[role="bubbleSpeakBtn"]:disabled {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    border-color: {_P.BORDER_FROST};
+    color: {_P.MUTED_STARLIGHT};
+}}
+QPushButton#chatCloseBtn {{
     background: transparent;
-    color: #6B6478;
+    color: {_P.FROSTED_BLUE};
     border: none;
     border-radius: 11px;
     font-size: 15px;
     font-weight: 700;
-}
-QPushButton#chatCloseBtn:hover {
-    color: #1E1B2E;
-    background-color: #F3E8D8;
-}
-QScrollArea#chatMessagesScroll, QWidget#chatMessagesContainer {
+}}
+QPushButton#chatCloseBtn:hover {{
+    color: {_P.SNOW_WHITE};
+    background-color: {_P.FROST_HOVER};
+}}
+QScrollArea#chatMessagesScroll, QWidget#chatMessagesContainer {{
     background: transparent;
     border: none;
-}
-QFrame#busyDrawer {
-    background-color: #FFF8F0;
-    border: 1px solid #EFE0CE;
+}}
+QFrame#busyDrawer {{
+    background-color: {_P.FROST_ELEVATED};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 12px;
-}
-QPushButton[role="busyChip"] {
-    background-color: #FFFFFF;
-    color: #3F3A4D;
-    border: 1px solid #E5D6C3;
+}}
+QPushButton[role="busyChip"] {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 8px;
     padding: 4px 8px;
-    font-family: "Segoe UI", sans-serif;
+    font-family: {FONT_STACK};
     font-size: 11px;
     font-weight: 600;
-}
-QPushButton[role="busyChip"]:hover {
-    background-color: #EEF2FF;
-    border-color: #A5B4FC;
-    color: #312E81;
-}
-QPushButton[role="quickChip"] {
-    background-color: #FFF7ED;
-    color: #5C4433;
-    border: 1px solid #F3D3B8;
+}}
+QPushButton[role="busyChip"]:hover {{
+    background-color: {_P.FROST_SELECTED};
+    border-color: {_P.ICY_CYAN};
+    color: {_P.ICY_CYAN};
+}}
+QPushButton[role="quickChip"] {{
+    background-color: {_P.FROST_CHIP};
+    color: {_P.FROSTED_BLUE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 9px;
-    padding: 3px 8px;
-    font-family: "Segoe UI", sans-serif;
+    padding: 3px 9px;
+    font-family: {FONT_STACK};
     font-size: 11px;
     font-weight: 600;
-}
-QPushButton[role="quickChip"]:hover {
-    background-color: #FFEDD5;
-    border-color: #D97706;
-}
-QLineEdit#chatInputEdit {
-    background-color: #FFFFFF;
-    color: #1E1B2E;
-    border: 1.5px solid #E5D6C3;
+}}
+QPushButton[role="quickChip"]:hover {{
+    background-color: {_P.FROST_SELECTED};
+    border-color: {_P.WARM_GOLD};
+    color: {_P.WARM_GOLD};
+}}
+QLineEdit#chatInputEdit {{
+    background-color: {_P.FROST_INPUT};
+    color: {_P.SNOW_WHITE};
+    border: 1.5px solid {_P.BORDER_FROST};
     border-radius: 12px;
     padding: 7px 11px;
-    font-family: "Segoe UI", sans-serif;
+    font-family: {FONT_STACK};
     font-size: 12px;
-}
-QLineEdit#chatInputEdit:focus {
-    border-color: #6366F1;
-}
-QPushButton#chatSendBtn {
-    background-color: #4F46E5;
-    color: #FFFFFF;
-    border: none;
+}}
+QLineEdit#chatInputEdit:focus {{
+    border-color: {_P.ICY_CYAN};
+}}
+QPushButton#chatSendBtn {{
+    background-color: {_P.PRIMARY_BG};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.PRIMARY_BORDER};
     border-radius: 11px;
     padding: 7px 14px;
-    font-family: "Segoe UI", sans-serif;
+    font-family: {FONT_STACK};
     font-size: 12px;
     font-weight: 700;
-}
-QPushButton#chatSendBtn:hover {
-    background-color: #4338CA;
-}
-QPushButton#chatSendBtn:disabled {
-    background-color: #C7D2FE;
-    color: #EEF2FF;
-}
-"""
+}}
+QPushButton#chatSendBtn:hover {{
+    background-color: {_P.PRIMARY_HOVER};
+}}
+QPushButton#chatSendBtn:disabled {{
+    background-color: {_P.PRIMARY_DISABLED_BG};
+    border-color: {_P.BORDER_FROST};
+    color: {_P.PRIMARY_DISABLED_FG};
+}}
+""" + winter_scrollbar_qss()
 
 
 def build_chat_window_flags(*, always_on_top: bool = True) -> Qt.WindowType:
@@ -216,6 +233,9 @@ class BuddyChatWindow(QWidget):
     user_typing_in_chat = Signal()
     user_typing_in_chat_stopped = Signal()
     chat_visibility_changed = Signal(bool)
+    speak_requested = Signal(str)
+    stop_speech_requested = Signal()
+    speech_mode_changed = Signal(str)
 
     def __init__(
         self,
@@ -239,6 +259,12 @@ class BuddyChatWindow(QWidget):
         self._screens_provider = screens_provider or get_qt_screen_bounds
         self._anchor_rect = QRect(0, 0, 160, 160)
         self._bubble_widgets: list[QWidget] = []
+        self._speak_buttons: list[QPushButton] = []
+        self._voice_available: bool = True
+        self._voice_enabled: bool = True
+        self._voice_is_speaking: bool = False
+        self._voice_queued_count: int = 0
+        self._voice_speech_mode: str = "off"
         self._busy_buttons: dict[int | None, QPushButton] = {}
         self._fade_anim: QPropertyAnimation | None = None
         self._pending_reply_text: str | None = None
@@ -249,8 +275,8 @@ class BuddyChatWindow(QWidget):
         self.setWindowFlags(build_chat_window_flags(always_on_top=self._always_on_top))
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
-        self.setMinimumSize(320, 410)
-        self.resize(352, 462)
+        self.setMinimumSize(340, 410)
+        self.resize(378, 468)
         self.setStyleSheet(_CHAT_QSS)
 
         self._opacity_effect = QGraphicsOpacityEffect(self)
@@ -267,13 +293,13 @@ class BuddyChatWindow(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
 
-        self.card = QFrame(self)
+        self.card = WinterFrame(self, show_motif=False)
         self.card.setObjectName("chatWindowCard")
         outer.addWidget(self.card)
 
         card_layout = QVBoxLayout(self.card)
         card_layout.setContentsMargins(12, 10, 12, 12)
-        card_layout.setSpacing(8)
+        card_layout.setSpacing(7)
 
         # 1. Header: Avatar + Name + Mood indicator + Busy button + Clear + Close
         header_row = QHBoxLayout()
@@ -284,7 +310,7 @@ class BuddyChatWindow(QWidget):
         self.avatar_label.setFixedSize(40, 40)
         self.avatar_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.avatar_label.setStyleSheet(
-            "background-color: #FFF4EA; border: 1px solid #E5D6C3; border-radius: 20px;"
+            f"background-color: {WinterPalette.MIDNIGHT_NAVY}; border: 1.5px solid {WinterPalette.BORDER_BRIGHT}; border-radius: 20px;"
         )
         header_row.addWidget(self.avatar_label)
 
@@ -326,6 +352,7 @@ class BuddyChatWindow(QWidget):
         self.close_btn.clicked.connect(self.dismiss)
         header_row.addWidget(self.close_btn)
         card_layout.addLayout(header_row)
+        card_layout.addWidget(FrostHairlineDivider(self.card))
 
         # 2. Active Busy Banner (non-intrusive status + manual cancel)
         self.busy_banner = QFrame(self.card)
@@ -352,7 +379,7 @@ class BuddyChatWindow(QWidget):
         drawer_layout.setContentsMargins(10, 8, 10, 8)
         drawer_layout.setSpacing(6)
         drawer_title = QLabel("Take your time! Pause interruptions for:", self.busy_drawer)
-        drawer_title.setStyleSheet("color: #4A3728; font-size: 11px; font-weight: 600; background: transparent;")
+        drawer_title.setStyleSheet(f"color: {WinterPalette.FROSTED_BLUE}; font-size: 11px; font-weight: 600; background: transparent;")
         drawer_layout.addWidget(drawer_title)
 
         row1 = QHBoxLayout()
@@ -391,8 +418,9 @@ class BuddyChatWindow(QWidget):
         self.empty_state_label.setWordWrap(True)
         self.empty_state_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty_state_label.setStyleSheet(
-            "color: #7B7489; background-color: #FFF8F0; border: 1px dashed #E5D6C3; "
-            "border-radius: 12px; padding: 14px; font-size: 12px;"
+            f"color: {WinterPalette.FROSTED_BLUE}; background-color: {WinterPalette.FROST_ELEVATED}; "
+            f"border: 1px dashed {WinterPalette.BORDER_BRIGHT}; "
+            "border-radius: 13px; padding: 16px; font-size: 12px;"
         )
         self.messages_layout.addWidget(self.empty_state_label)
         self.messages_layout.addStretch(1)
@@ -401,14 +429,39 @@ class BuddyChatWindow(QWidget):
         self.scroll_area.verticalScrollBar().rangeChanged.connect(self._on_scroll_range_changed)
         card_layout.addWidget(self.scroll_area, 1)
 
-        # Subtle typing indicator while companion composes reply
+        # Subtle typing indicator & compact companion voice bar
+        voice_status_row = QHBoxLayout()
+        voice_status_row.setSpacing(6)
+        self.voice_mode_btn = QPushButton("Voice: Off", self.card)
+        self.voice_mode_btn.setObjectName("chatVoiceModeBtn")
+        self.voice_mode_btn.setProperty("role", "quickChip")
+        self.voice_mode_btn.setIcon(draw_winter_icon("speak", size=12))
+        self.voice_mode_btn.setIconSize(QSize(12, 12))
+        self.voice_mode_btn.setAccessibleName("Cycle automatic companion speech mode")
+        self.voice_mode_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.voice_mode_btn.clicked.connect(self._cycle_speech_mode)
+        voice_status_row.addWidget(self.voice_mode_btn)
+
         self.typing_indicator_label = QLabel("", self.card)
         self.typing_indicator_label.setObjectName("chatTypingIndicator")
         self.typing_indicator_label.setStyleSheet(
-            "color: #7C6F64; font-size: 11px; font-style: italic; background: transparent; padding-left: 4px;"
+            f"color: {WinterPalette.ICY_CYAN}; font-size: 11px; font-style: italic; background: transparent; padding-left: 4px;"
         )
         self.typing_indicator_label.setVisible(False)
-        card_layout.addWidget(self.typing_indicator_label)
+        voice_status_row.addWidget(self.typing_indicator_label)
+        voice_status_row.addStretch(1)
+
+        self.stop_speech_btn = QPushButton("Stop", self.card)
+        self.stop_speech_btn.setObjectName("chatStopSpeechBtn")
+        self.stop_speech_btn.setProperty("role", "chatHeaderBtn")
+        self.stop_speech_btn.setIcon(draw_winter_icon("stop_speak", size=12))
+        self.stop_speech_btn.setIconSize(QSize(12, 12))
+        self.stop_speech_btn.setAccessibleName("Stop companion voice playback")
+        self.stop_speech_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.stop_speech_btn.clicked.connect(self.stop_speech_requested.emit)
+        self.stop_speech_btn.setVisible(False)
+        voice_status_row.addWidget(self.stop_speech_btn)
+        card_layout.addLayout(voice_status_row)
 
         # 5. Quick starter chips for zero-friction conversation
         chips_row = QHBoxLayout()
@@ -523,13 +576,13 @@ class BuddyChatWindow(QWidget):
         """Update visible mood badge cleanly matching current companion mood."""
         val = str(getattr(mood, "value", mood) or CompanionMood.CALM.value).strip().lower()
         self._mood_value = val
-        label, fg_hex = _MOOD_LABELS.get(val, (val.capitalize(), "#3730A3"))
-        _, border_hex, pill_bg = _CHARACTER_ACCENTS.get(
+        label, fallback_fg = _MOOD_LABELS.get(val, (val.capitalize(), WinterPalette.ICY_CYAN))
+        _, border_hex, pill_bg, fg_hex = _CHARACTER_ACCENTS.get(
             self._character_id, _CHARACTER_ACCENTS["default_buddy"]
         )
         self.mood_badge.setText(f"Mood: {label}")
         self.mood_badge.setStyleSheet(
-            f"background-color: {pill_bg}; color: {fg_hex}; border: 1px solid {border_hex}; "
+            f"background-color: {pill_bg}; color: {fg_hex or fallback_fg}; border: 1px solid {border_hex}; "
             "border-radius: 9px; padding: 2px 8px; font-size: 11px; font-weight: 700;"
         )
 
@@ -571,6 +624,7 @@ class BuddyChatWindow(QWidget):
             widget.hide()
             widget.deleteLater()
         self._bubble_widgets.clear()
+        self._speak_buttons.clear()
         self.empty_state_label.setVisible(True)
 
     def append_bubble(self, *, speaker: str, text: str) -> None:
@@ -598,21 +652,39 @@ class BuddyChatWindow(QWidget):
         if speaker == "user":
             bubble.setObjectName("userChatBubble")
             bubble.setStyleSheet(
-                "QFrame#userChatBubble { background-color: #4F46E5; border-radius: 14px; }"
+                f"QFrame#userChatBubble {{ background-color: {WinterPalette.PRIMARY_BG}; "
+                f"border: 1px solid {WinterPalette.PRIMARY_BORDER}; border-radius: 14px; }}"
             )
-            lbl.setStyleSheet("color: #FFFFFF; font-size: 12px; background: transparent;")
+            lbl.setStyleSheet(
+                f"color: {WinterPalette.SNOW_WHITE}; font-family: {FONT_STACK}; font-size: 12px; background: transparent;"
+            )
             row_layout.addStretch(1)
             row_layout.addWidget(bubble)
         else:
-            bg_hex, border_hex, _ = _CHARACTER_ACCENTS.get(
+            bg_hex, border_hex, _, _ = _CHARACTER_ACCENTS.get(
                 self._character_id, _CHARACTER_ACCENTS["default_buddy"]
             )
             bubble.setObjectName("buddyChatBubble")
             bubble.setStyleSheet(
                 f"QFrame#buddyChatBubble {{ background-color: {bg_hex}; border: 1px solid {border_hex}; border-radius: 14px; }}"
             )
-            lbl.setStyleSheet("color: #1E1B2E; font-size: 12px; background: transparent;")
+            lbl.setStyleSheet(
+                f"color: {WinterPalette.SNOW_WHITE}; font-family: {FONT_STACK}; font-size: 12px; background: transparent;"
+            )
+            speak_btn = QPushButton(row_widget)
+            speak_btn.setObjectName("bubbleSpeakBtn")
+            speak_btn.setProperty("role", "bubbleSpeakBtn")
+            speak_btn.setIcon(draw_winter_icon("speak", size=13))
+            speak_btn.setIconSize(QSize(13, 13))
+            speak_btn.setFixedSize(24, 24)
+            speak_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            speak_btn.setAccessibleName("Speak companion message")
+            speak_btn.clicked.connect(lambda _c=False, msg=clean_text: self.speak_requested.emit(msg))
+            self._apply_speak_button_state(speak_btn)
+            self._speak_buttons.append(speak_btn)
             row_layout.addWidget(bubble)
+            row_layout.addSpacing(5)
+            row_layout.addWidget(speak_btn, 0, Qt.AlignmentFlag.AlignBottom)
             row_layout.addStretch(1)
 
         bubble_layout.addWidget(lbl)
@@ -685,6 +757,80 @@ class BuddyChatWindow(QWidget):
             self.user_typing_in_chat.emit()
         else:
             self.user_typing_in_chat_stopped.emit()
+
+    def _apply_speak_button_state(self, btn: QPushButton) -> None:
+        can_speak = self._voice_available and self._voice_enabled
+        btn.setEnabled(can_speak)
+        if not self._voice_available:
+            btn.setToolTip("Offline TTS voices unavailable on this device")
+        elif not self._voice_enabled:
+            btn.setToolTip("Companion speech is disabled in Settings")
+        else:
+            btn.setToolTip("Speak this message aloud")
+
+    def _cycle_speech_mode(self) -> None:
+        order = ("off", "replies_only", "all")
+        try:
+            idx = order.index(self._voice_speech_mode)
+        except ValueError:
+            idx = 0
+        next_mode = order[(idx + 1) % len(order)]
+        self.set_voice_state(speech_mode=next_mode)
+        self.speech_mode_changed.emit(next_mode)
+
+    def _refresh_voice_mode_button(self) -> None:
+        labels = {
+            "off": "Voice: Off",
+            "replies_only": "Voice: Replies",
+            "all": "Voice: All",
+        }
+        tips = {
+            "off": "Automatic speech is OFF (click to speak replies automatically)",
+            "replies_only": "Automatic speech speaks replies to your messages (click to also speak pokes & greetings)",
+            "all": "Automatic speech speaks replies, pokes & greetings unless Quiet/Busy/DND (click to turn Off)",
+        }
+        self.voice_mode_btn.setText(labels.get(self._voice_speech_mode, "Voice: Off"))
+        can_use = self._voice_available and self._voice_enabled
+        self.voice_mode_btn.setEnabled(can_use)
+        if not self._voice_available:
+            self.voice_mode_btn.setToolTip("Offline Windows TTS voices unavailable on this device")
+        elif not self._voice_enabled:
+            self.voice_mode_btn.setToolTip("Companion speech is disabled in Settings")
+        else:
+            self.voice_mode_btn.setToolTip(tips.get(self._voice_speech_mode, tips["off"]))
+
+    def set_voice_state(
+        self,
+        *,
+        voice_available: bool | None = None,
+        voice_enabled: bool | None = None,
+        is_speaking: bool | None = None,
+        queued_count: int | None = None,
+        speech_mode: str | None = None,
+    ) -> None:
+        """Synchronize manual speak buttons, speech mode chip, and Stop playback button cleanly."""
+        if voice_available is not None:
+            self._voice_available = bool(voice_available)
+        if voice_enabled is not None:
+            self._voice_enabled = bool(voice_enabled)
+        if is_speaking is not None:
+            self._voice_is_speaking = bool(is_speaking)
+        if queued_count is not None:
+            self._voice_queued_count = max(0, int(queued_count))
+        if speech_mode is not None:
+            norm = str(speech_mode).strip().lower()
+            if norm in {"off", "replies_only", "all"}:
+                self._voice_speech_mode = norm
+
+        for btn in self._speak_buttons:
+            self._apply_speak_button_state(btn)
+        self._refresh_voice_mode_button()
+
+        active = self._voice_is_speaking or self._voice_queued_count > 0
+        self.stop_speech_btn.setVisible(active)
+        self.stop_speech_btn.setText(
+            f"Stop ({self._voice_queued_count})" if self._voice_queued_count > 0 else "Stop"
+        )
 
     def _refresh_empty_state_text(self) -> None:
         self.empty_state_label.setText(

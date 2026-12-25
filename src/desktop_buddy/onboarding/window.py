@@ -31,126 +31,149 @@ from desktop_buddy.onboarding.screens import (
 )
 from desktop_buddy.ui.buddy_surface import BuddySurface
 from desktop_buddy.ui.positioning import get_qt_screen_bounds
+from desktop_buddy.ui.theme import (
+    FONT_STACK,
+    FrostHairlineDivider,
+    SnowfallOverlay,
+    WinterFrame,
+    WinterPalette,
+    winter_controls_qss,
+    winter_scrollbar_qss,
+)
 
 if TYPE_CHECKING:
     from desktop_buddy.animation.animation_controller import AnimationController
 
-_ONBOARDING_STYLESHEET = """
-QWidget#onboardingWindow {
-    background-color: #FFF9F2;
-    color: #1E1B2E;
-    font-family: "Segoe UI", sans-serif;
-}
-QFrame#onboardingCard {
-    background-color: #FFFFFF;
-    border: 1px solid #F1E4D3;
+_P = WinterPalette
+_ONBOARDING_STYLESHEET = f"""
+QWidget#onboardingWindow {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    color: {_P.SNOW_WHITE};
+    font-family: {FONT_STACK};
+}}
+QFrame#onboardingCard {{
+    background-color: {_P.DEEP_WINTER_BLUE};
+    border: 1.5px solid {_P.BORDER_BRIGHT};
     border-radius: 18px;
-}
-QLabel[role="stepText"] {
-    color: #7C6F64;
+}}
+QFrame#onboardingPreviewStage {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    border: 1.5px solid {_P.BORDER_BRIGHT};
+    border-radius: 68px;
+}}
+QLabel[role="stepText"] {{
+    color: {_P.WARM_GOLD};
     font-size: 12px;
-    font-weight: 600;
-}
-QLabel[role="heading"] {
-    color: #1E1B2E;
+    font-weight: 700;
+    background: transparent;
+}}
+QLabel[role="heading"] {{
+    color: {_P.SNOW_WHITE};
     font-size: 19px;
     font-weight: 700;
-}
-QLabel[role="subtitle"] {
-    color: #3F3A4D;
+    background: transparent;
+}}
+QLabel[role="subtitle"] {{
+    color: {_P.FROSTED_BLUE};
     font-size: 14px;
-}
-QLabel[role="muted"] {
-    color: #6B6478;
+    background: transparent;
+}}
+QLabel[role="muted"] {{
+    color: {_P.MUTED_STARLIGHT};
     font-size: 13px;
-}
-QLabel[role="mutedSmall"] {
-    color: #7B7489;
+    background: transparent;
+}}
+QLabel[role="mutedSmall"] {{
+    color: {_P.MUTED_STARLIGHT};
     font-size: 11px;
-}
-QLabel[role="sectionLabel"] {
-    color: #2C2438;
+    background: transparent;
+}}
+QLabel[role="sectionLabel"] {{
+    color: {_P.ICY_CYAN};
     font-size: 13px;
     font-weight: 600;
     margin-top: 4px;
-}
-QLabel[role="error"] {
-    color: #DC2626;
+    background: transparent;
+}}
+QLabel[role="error"] {{
+    color: {_P.ERR_FG};
     font-size: 12px;
     font-weight: 600;
-}
-QLineEdit {
-    background-color: #FFFDF9;
-    border: 2px solid #E5D6C3;
+    background: transparent;
+}}
+QLineEdit {{
+    background-color: {_P.FROST_INPUT};
+    border: 1.5px solid {_P.BORDER_FROST};
     border-radius: 10px;
     padding: 8px 12px;
     font-size: 14px;
-    color: #1E1B2E;
-}
-QLineEdit:focus {
-    border-color: #4F46E5;
-    background-color: #FFFFFF;
-}
-QPushButton[role="primary"] {
-    background-color: #4F46E5;
-    color: #FFFFFF;
-    border: none;
+    color: {_P.SNOW_WHITE};
+}}
+QLineEdit:focus {{
+    border-color: {_P.ICY_CYAN};
+    background-color: {_P.MIDNIGHT_NAVY};
+}}
+QPushButton[role="primary"] {{
+    background-color: {_P.PRIMARY_BG};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.PRIMARY_BORDER};
     border-radius: 10px;
     padding: 9px 22px;
     font-size: 13px;
     font-weight: 600;
-}
-QPushButton[role="primary"]:hover {
-    background-color: #4338CA;
-}
-QPushButton[role="primary"]:focus {
-    border: 2px solid #A5B4FC;
-}
-QPushButton[role="secondary"] {
-    background-color: #F6EFE6;
-    color: #3F3A4D;
-    border: 1px solid #E4D5C3;
+}}
+QPushButton[role="primary"]:hover {{
+    background-color: {_P.PRIMARY_HOVER};
+}}
+QPushButton[role="primary"]:focus {{
+    border: 2px solid {_P.ICY_CYAN};
+}}
+QPushButton[role="secondary"] {{
+    background-color: {_P.FROST_ELEVATED};
+    color: {_P.FROSTED_BLUE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 10px;
     padding: 9px 18px;
     font-size: 13px;
     font-weight: 600;
-}
-QPushButton[role="secondary"]:hover {
-    background-color: #EDE1D2;
-}
-QPushButton[role="characterCard"] {
-    background-color: #FFFDF9;
-    border: 2px solid #E4D5C3;
+}}
+QPushButton[role="secondary"]:hover {{
+    background-color: {_P.FROST_HOVER};
+    color: {_P.SNOW_WHITE};
+    border-color: {_P.BORDER_BRIGHT};
+}}
+QPushButton[role="characterCard"] {{
+    background-color: {_P.FROST_ELEVATED};
+    border: 1.5px solid {_P.BORDER_FROST};
     border-radius: 14px;
     text-align: center;
-}
-QPushButton[role="characterCard"]:checked {
-    background-color: #EEF2FF;
-    border-color: #4F46E5;
-}
-QLabel[role="cardTitle"] {
-    color: #1E1B2E;
+}}
+QPushButton[role="characterCard"]:hover {{
+    background-color: {_P.FROST_HOVER};
+    border-color: {_P.BORDER_BRIGHT};
+}}
+QPushButton[role="characterCard"]:checked {{
+    background-color: {_P.FROST_SELECTED};
+    border-color: {_P.ICY_CYAN};
+}}
+QLabel[role="cardTitle"] {{
+    color: {_P.SNOW_WHITE};
     font-size: 13px;
     font-weight: 700;
     background-color: transparent;
-}
-QPushButton[role="characterCard"] QLabel {
+}}
+QPushButton[role="characterCard"] QLabel {{
     background-color: transparent;
-}
-QPushButton[role="characterCard"] QLabel[role="cardTitle"] {
-    color: #312E81;
-}
-QFrame[role="comingSoonCard"] {
-    background-color: #F8F5F0;
-    border: 1px dashed #D6C8B8;
+}}
+QPushButton[role="characterCard"]:checked QLabel[role="cardTitle"] {{
+    color: {_P.ICY_CYAN};
+}}
+QFrame[role="comingSoonCard"] {{
+    background-color: {_P.MIDNIGHT_NAVY};
+    border: 1px dashed {_P.BORDER_FROST};
     border-radius: 14px;
-}
-QCheckBox, QRadioButton {
-    color: #2C2438;
-    font-size: 13px;
-    spacing: 8px;
-}
-"""
+}}
+""" + winter_controls_qss(indicator_size=14, font_size=13) + winter_scrollbar_qss()
 
 
 class OnboardingWindow(QWidget):
@@ -213,22 +236,34 @@ class OnboardingWindow(QWidget):
             header_row.addWidget(dot)
         root_layout.addLayout(header_row)
 
-        # Card container hosting live Mochi preview + current onboarding screen
-        self.card = QFrame(self)
+        # Card container hosting live companion preview + current onboarding screen
+        self.card = WinterFrame(self, show_motif=True)
         self.card.setObjectName("onboardingCard")
         card_layout = QVBoxLayout(self.card)
         card_layout.setContentsMargins(22, 18, 22, 18)
         card_layout.setSpacing(10)
 
         # Reuses BuddySurface + single AnimationController without duplicating renderers
-        self.preview_surface = BuddySurface(self.card)
+        preview_stage = QFrame(self.card)
+        preview_stage.setObjectName("onboardingPreviewStage")
+        preview_stage.setFixedSize(136, 136)
+        pstage_layout = QVBoxLayout(preview_stage)
+        pstage_layout.setContentsMargins(6, 6, 6, 6)
+        pstage_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview_surface = BuddySurface(preview_stage)
         self.preview_surface.setFixedSize(124, 124)
         self.preview_surface.setObjectName("onboardingPreviewSurface")
+        pstage_layout.addWidget(self.preview_surface)
+
         preview_row = QHBoxLayout()
         preview_row.addStretch(1)
-        preview_row.addWidget(self.preview_surface)
+        preview_row.addWidget(preview_stage)
         preview_row.addStretch(1)
         card_layout.addLayout(preview_row)
+        card_layout.addWidget(FrostHairlineDivider(self.card))
+
+        self._snowfall = SnowfallOverlay(self.card, animations_enabled=self._enable_transitions)
+        self._snowfall.setGeometry(self.card.rect())
 
         self.stack = QStackedWidget(self.card)
         self.stack.setObjectName("onboardingStack")
@@ -407,11 +442,11 @@ class OnboardingWindow(QWidget):
 
         for idx, dot in enumerate(self._step_dots):
             if idx < int(step):
-                dot.setStyleSheet("background-color: #A5B4FC; border-radius: 5px;")
+                dot.setStyleSheet(f"background-color: {WinterPalette.WARM_GOLD}; border-radius: 5px;")
             elif idx == int(step):
-                dot.setStyleSheet("background-color: #4F46E5; border-radius: 5px;")
+                dot.setStyleSheet(f"background-color: {WinterPalette.ICY_CYAN}; border-radius: 5px;")
             else:
-                dot.setStyleSheet("background-color: #E5D6C3; border-radius: 5px;")
+                dot.setStyleSheet(f"background-color: {WinterPalette.BORDER_FROST}; border-radius: 5px;")
 
         self.back_button.setVisible(self._controller.can_go_back())
         self.back_button.setEnabled(self._controller.can_go_back())
@@ -535,8 +570,22 @@ class OnboardingWindow(QWidget):
         self.onboarding_finished.emit(persisted)
         self.close()
 
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        self._snowfall.setGeometry(self.card.rect())
+        self._snowfall.set_animations_enabled(self._enable_transitions)
+
+    def resizeEvent(self, event) -> None:  # type: ignore[override]
+        super().resizeEvent(event)
+        self._snowfall.setGeometry(self.card.rect())
+
+    def hideEvent(self, event) -> None:  # type: ignore[override]
+        self._snowfall.set_animations_enabled(False)
+        super().hideEvent(event)
+
     def closeEvent(self, event: QCloseEvent) -> None:
         """Ensure signal disconnection and emit cancellation if closed before Finish."""
+        self._snowfall.set_animations_enabled(False)
         if self._fade_animation is not None:
             self._fade_animation.stop()
         self._unbind_preview_controller()

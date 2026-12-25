@@ -7,26 +7,18 @@ from collections.abc import Callable, Sequence
 from PySide6.QtCore import (
     QCoreApplication,
     QEvent,
-    QPointF,
     QRect,
-    QRectF,
     QSize,
     Qt,
     Signal,
 )
 from PySide6.QtGui import (
     QCloseEvent,
-    QColor,
     QHideEvent,
     QIcon,
     QKeyEvent,
-    QPainter,
-    QPainterPath,
-    QPen,
-    QPixmap,
 )
 from PySide6.QtWidgets import (
-    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -44,152 +36,69 @@ from desktop_buddy.ui.positioning import (
     calculate_anchored_popup_position,
     get_qt_screen_bounds,
 )
+from desktop_buddy.ui.theme import (
+    FONT_STACK,
+    FrostHairlineDivider,
+    WinterFrame,
+    WinterPalette,
+    draw_winter_icon,
+)
 
-_MENU_STYLESHEET = """
-QFrame#interactionMenuCard {
-    background-color: #FFFDF9;
-    border: 1.5px solid #E5D6C3;
+_P = WinterPalette
+_MENU_STYLESHEET = f"""
+QFrame#interactionMenuCard {{
+    background-color: {_P.DEEP_WINTER_BLUE};
+    border: 1.5px solid {_P.BORDER_BRIGHT};
     border-radius: 16px;
-}
-QLabel#menuHeaderLabel {
-    color: #5B5168;
-    font-family: "Segoe UI", sans-serif;
+}}
+QLabel#menuHeaderLabel {{
+    color: {_P.WARM_GOLD};
+    font-family: {FONT_STACK};
     font-size: 11px;
     font-weight: 700;
     background: transparent;
-}
-QPushButton[role="menuAction"] {
-    background-color: #FFF8F0;
-    color: #1E1B2E;
-    border: 1px solid #EFE0CE;
+    letter-spacing: 0.4px;
+}}
+QPushButton[role="menuAction"] {{
+    background-color: {_P.FROST_ELEVATED};
+    color: {_P.SNOW_WHITE};
+    border: 1px solid {_P.BORDER_FROST};
     border-radius: 10px;
     padding: 6px 10px;
-    font-family: "Segoe UI", sans-serif;
+    font-family: {FONT_STACK};
     font-size: 12px;
     font-weight: 600;
     text-align: left;
-}
-QPushButton[role="menuAction"]:hover {
-    background-color: #EEF2FF;
-    border-color: #A5B4FC;
-    color: #312E81;
-}
-QPushButton[role="menuAction"]:pressed {
-    background-color: #E0E7FF;
-}
-QPushButton[role="menuBack"] {
-    background: transparent;
-    color: #6B6478;
-    border: none;
-    padding: 2px 6px;
-    font-family: "Segoe UI", sans-serif;
+}}
+QPushButton[role="menuAction"]:hover {{
+    background-color: {_P.FROST_SELECTED};
+    border-color: {_P.BORDER_ICE};
+    color: {_P.ICY_CYAN};
+}}
+QPushButton[role="menuAction"]:pressed {{
+    background-color: {_P.PRIMARY_PRESSED};
+}}
+QPushButton[role="menuBack"] {{
+    background-color: {_P.FROST_ELEVATED};
+    color: {_P.FROSTED_BLUE};
+    border: 1px solid {_P.BORDER_FROST};
+    border-radius: 7px;
+    padding: 3px 9px;
+    font-family: {FONT_STACK};
     font-size: 11px;
     font-weight: 600;
-}
-QPushButton[role="menuBack"]:hover {
-    color: #1E1B2E;
-}
+}}
+QPushButton[role="menuBack"]:hover {{
+    background-color: {_P.FROST_HOVER};
+    border-color: {_P.BORDER_ICE};
+    color: {_P.SNOW_WHITE};
+}}
 """
 
 
 def _draw_menu_icon(kind: str) -> QIcon:
-    """Paint crisp 16x16 vector icons without platform font/emoji inconsistencies."""
-    pm = QPixmap(16, 16)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-
-    if kind == "hug":
-        path = QPainterPath()
-        path.moveTo(8.0, 13.5)
-        path.cubicTo(2.0, 9.6, 1.5, 5.2, 4.3, 3.2)
-        path.cubicTo(6.2, 2.0, 7.6, 3.3, 8.0, 4.6)
-        path.cubicTo(8.4, 3.3, 9.8, 2.0, 11.7, 3.2)
-        path.cubicTo(14.5, 5.2, 14.0, 9.6, 8.0, 13.5)
-        p.setPen(QPen(QColor("#DB2777"), 1.3))
-        p.setBrush(QColor("#F9A8D4"))
-        p.drawPath(path)
-    elif kind == "pet":
-        p.setPen(QPen(QColor("#B45309"), 1.3))
-        p.setBrush(QColor("#FCD34D"))
-        path = QPainterPath()
-        pts = [
-            QPointF(8, 1.8), QPointF(9.6, 6.4), QPointF(14.2, 8), QPointF(9.6, 9.6),
-            QPointF(8, 14.2), QPointF(6.4, 9.6), QPointF(1.8, 8), QPointF(6.4, 6.4),
-        ]
-        path.moveTo(pts[0])
-        for pt in pts[1:]:
-            path.lineTo(pt)
-        path.closeSubpath()
-        p.drawPath(path)
-    elif kind == "talk":
-        p.setPen(QPen(QColor("#4338CA"), 1.4))
-        p.setBrush(QColor("#C7D2FE"))
-        bubble = QPainterPath()
-        bubble.addRoundedRect(QRectF(2.0, 2.5, 12.0, 8.5), 3.5, 3.5)
-        p.drawPath(bubble)
-        p.drawLine(QPointF(5.0, 11.0), QPointF(3.5, 13.8))
-    elif kind == "play":
-        p.setPen(QPen(QColor("#0284C7"), 1.4))
-        p.setBrush(QColor("#BAE6FD"))
-        p.drawEllipse(QPointF(8.0, 8.0), 5.2, 5.2)
-        p.drawEllipse(QPointF(6.5, 6.5), 1.4, 1.4)
-    elif kind == "timer":
-        p.setPen(QPen(QColor("#D97706"), 1.4))
-        p.setBrush(QColor("#FEF3C7"))
-        p.drawEllipse(QPointF(8.0, 8.2), 5.3, 5.3)
-        p.setPen(QPen(QColor("#B45309"), 1.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        p.drawLine(QPointF(8.0, 8.2), QPointF(8.0, 5.1))
-        p.drawLine(QPointF(8.0, 8.2), QPointF(10.3, 9.6))
-    elif kind == "focus":
-        p.setPen(QPen(QColor("#4F46E5"), 1.4))
-        p.setBrush(QColor("#E0E7FF"))
-        p.drawEllipse(QPointF(8.0, 8.0), 5.4, 5.4)
-        p.setBrush(QColor("#4F46E5"))
-        p.drawEllipse(QPointF(8.0, 8.0), 2.1, 2.1)
-    elif kind == "tasks":
-        p.setPen(QPen(QColor("#0D9488"), 1.4))
-        p.setBrush(QColor("#CCFBF1"))
-        p.drawRoundedRect(QRectF(2.8, 2.8, 10.4, 10.4), 2.5, 2.5)
-        p.setPen(QPen(QColor("#0F766E"), 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-        p.drawLine(QPointF(5.2, 8.2), QPointF(7.2, 10.2))
-        p.drawLine(QPointF(7.2, 10.2), QPointF(11.0, 5.9))
-    elif kind == "breaks":
-        p.setPen(QPen(QColor("#059669"), 1.4))
-        p.setBrush(QColor("#D1FAE5"))
-        p.drawRoundedRect(QRectF(3.3, 6.0, 8.2, 6.2), 2.2, 2.2)
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawArc(QRectF(10.2, 7.0, 3.0, 3.6), -90 * 16, 180 * 16)
-        p.setPen(QPen(QColor("#10B981"), 1.3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        p.drawLine(QPointF(5.8, 3.2), QPointF(5.8, 4.7))
-        p.drawLine(QPointF(8.8, 3.2), QPointF(8.8, 4.7))
-    elif kind == "characters":
-        p.setPen(QPen(QColor("#4338CA"), 1.4))
-        p.setBrush(QColor("#E0E7FF"))
-        p.drawRoundedRect(QRectF(2.5, 3.2, 7.6, 9.6), 2.5, 2.5)
-        p.setPen(QPen(QColor("#7C3AED"), 1.3))
-        p.setBrush(QColor("#EDE9FE"))
-        p.drawRoundedRect(QRectF(5.9, 2.2, 7.6, 9.6), 2.5, 2.5)
-    elif kind == "settings":
-        p.setPen(QPen(QColor("#4B5563"), 1.5))
-        p.setBrush(QColor("#E5E7EB"))
-        p.drawEllipse(QPointF(8.0, 8.0), 4.6, 4.6)
-        p.setBrush(QColor("#FFFDF9"))
-        p.drawEllipse(QPointF(8.0, 8.0), 1.9, 1.9)
-    elif kind == "quit":
-        p.setPen(QPen(QColor("#B91C1C"), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawArc(QRectF(3.8, 3.8, 8.4, 8.4), 30 * 16, 300 * 16)
-        p.drawLine(QPointF(8.0, 2.0), QPointF(8.0, 6.2))
-    else:  # hello / greeting
-        p.setPen(QPen(QColor("#059669"), 1.4))
-        p.setBrush(QColor("#A7F3D0"))
-        p.drawEllipse(QPointF(8.0, 8.0), 5.4, 5.4)
-        p.setPen(QPen(QColor("#065F46"), 1.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        p.drawArc(QRectF(5.2, 5.8, 5.6, 4.6), 200 * 16, 140 * 16)
-
-    p.end()
-    return QIcon(pm)
+    """Paint crisp 16x16 Winter Wonderland vector icons."""
+    return draw_winter_icon(kind, size=16)
 
 
 def build_interaction_menu_flags(*, always_on_top: bool = True) -> Qt.WindowType:
@@ -214,6 +123,7 @@ class BuddyInteractionMenu(QWidget):
     quit_requested = Signal()
     conversation_opened = Signal()
     chat_requested = Signal()
+    repositioned = Signal()
     menu_closed = Signal(bool)  # True if closed by action, False if dismissed/Esc
 
     def __init__(
@@ -243,7 +153,7 @@ class BuddyInteractionMenu(QWidget):
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        self.card = QFrame(self)
+        self.card = WinterFrame(self, show_motif=False)
         self.card.setObjectName("interactionMenuCard")
         outer.addWidget(self.card)
 
@@ -309,33 +219,33 @@ class BuddyInteractionMenu(QWidget):
         self._action_buttons["talk"] = talk_btn
         actions_layout.addWidget(talk_btn)
 
-        divider = QWidget(actions_page)
+        divider = FrostHairlineDivider(actions_page)
         divider.setObjectName("utilityDivider")
-        divider.setFixedHeight(1)
-        divider.setStyleSheet("background-color: #E5D6C3;")
         actions_layout.addWidget(divider)
 
         utility_strip = QWidget(actions_page)
         utility_strip.setObjectName("utilityStrip")
         utility_strip.setStyleSheet(
-            """
-            QWidget#utilityStrip QPushButton {
-                background-color: #FFFFFF;
-                color: #4A3728;
-                border: 1px solid #E5D6C3;
+            f"""
+            QWidget#utilityStrip QPushButton {{
+                background-color: {_P.MIDNIGHT_NAVY};
+                color: {_P.FROSTED_BLUE};
+                border: 1px solid {_P.BORDER_FROST};
                 border-radius: 9px;
                 padding: 4px 8px;
+                font-family: {FONT_STACK};
                 font-size: 11px;
                 font-weight: 600;
                 text-align: left;
-            }
-            QWidget#utilityStrip QPushButton:hover {
-                background-color: #FFF4E6;
-                border-color: #D9A066;
-            }
-            QWidget#utilityStrip QPushButton:pressed {
-                background-color: #FDE8D0;
-            }
+            }}
+            QWidget#utilityStrip QPushButton:hover {{
+                background-color: {_P.FROST_HOVER};
+                border-color: {_P.BORDER_ICE};
+                color: {_P.SNOW_WHITE};
+            }}
+            QWidget#utilityStrip QPushButton:pressed {{
+                background-color: {_P.PRIMARY_PRESSED};
+            }}
             """
         )
         utility_grid = QGridLayout(utility_strip)
@@ -385,10 +295,8 @@ class BuddyInteractionMenu(QWidget):
 
         actions_layout.addWidget(utility_strip)
 
-        quit_divider = QWidget(actions_page)
+        quit_divider = FrostHairlineDivider(actions_page)
         quit_divider.setObjectName("quitDivider")
-        quit_divider.setFixedHeight(1)
-        quit_divider.setStyleSheet("background-color: #E5D6C3;")
         actions_layout.addWidget(quit_divider)
 
         quit_btn = QPushButton("Quit Desktop Buddy", actions_page)
@@ -405,10 +313,9 @@ class BuddyInteractionMenu(QWidget):
 
         # Page 1: Compact companion conversation strip
         talk_page = QWidget(self.stack)
-        self._talk_layout = QVBoxLayout(talk_page)
-        talk_layout = self._talk_layout
-        talk_layout.setContentsMargins(0, 0, 0, 0)
-        talk_layout.setSpacing(5)
+        talk_outer = QVBoxLayout(talk_page)
+        talk_outer.setContentsMargins(0, 0, 0, 0)
+        talk_outer.setSpacing(6)
 
         talk_header = QHBoxLayout()
         self.talk_title = QLabel("Quick Chat", talk_page)
@@ -416,12 +323,20 @@ class BuddyInteractionMenu(QWidget):
         self.back_to_actions_btn = QPushButton("Back", talk_page)
         self.back_to_actions_btn.setObjectName("menuBackButton")
         self.back_to_actions_btn.setProperty("role", "menuBack")
+        self.back_to_actions_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.back_to_actions_btn.clicked.connect(self._show_main_actions)
         talk_header.addWidget(self.back_to_actions_btn)
         talk_header.addStretch(1)
         talk_header.addWidget(self.talk_title)
         talk_header.addStretch(1)
-        talk_layout.addLayout(talk_header)
+        talk_outer.addLayout(talk_header)
+        talk_outer.addWidget(FrostHairlineDivider(talk_page))
+
+        self._talk_layout = QVBoxLayout()
+        self._talk_layout.setContentsMargins(0, 2, 0, 0)
+        self._talk_layout.setSpacing(6)
+        talk_outer.addLayout(self._talk_layout)
+        talk_outer.addStretch(1)
 
         self._talk_page = talk_page
         self.set_conversation_choices(conversation_choices)
@@ -560,6 +475,13 @@ class BuddyInteractionMenu(QWidget):
         self.hide()
         self.quit_requested.emit()
 
+    def reposition_for_anchor(self, anchor_rect: QRect) -> None:
+        """Recalculate popup placement cleanly while menu remains visible."""
+        self._anchor_rect = QRect(anchor_rect)
+        if not self.isVisible():
+            return
+        self._position_near_anchor()
+
     def _position_near_anchor(self) -> None:
         self.adjustSize()
         size = self.sizeHint()
@@ -575,6 +497,7 @@ class BuddyInteractionMenu(QWidget):
         )
         self.resize(popup_size)
         self.move(x, y)
+        self.repositioned.emit()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         """Dismiss cleanly on Escape key."""

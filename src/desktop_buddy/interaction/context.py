@@ -20,6 +20,7 @@ from desktop_buddy.interaction.events import (
     InteractionEvent,
     normalize_interaction_category,
 )
+from desktop_buddy.interaction.interaction_memory import InteractionMemoryTracker
 from desktop_buddy.interaction.mood import CompanionMood, MoodEngine, MoodSnapshot
 from desktop_buddy.interaction.tracker import (
     BusyModeManager,
@@ -158,6 +159,13 @@ class InteractionContextManager:
         self._conversation_history_enabled: bool = True
         self._idle_sleep_enabled: bool = True
         self._typing_reaction_enabled: bool = True
+        self._interactive_reactions_enabled: bool = True
+        self._spontaneous_dialogue_enabled: bool = True
+        self._attention_initiative_frequency: str = "balanced"
+        self._motion_detection_enabled: bool = True
+        self._motion_sensitivity: str = "normal"
+        self._sleeping: bool = False
+        self._interaction_memory = InteractionMemoryTracker(character_id=self._active_character_id)
 
     @property
     def user_name(self) -> str:
@@ -226,6 +234,7 @@ class InteractionContextManager:
         is_dragging: bool | None = None,
         onboarding_active: bool | None = None,
         user_activity_state: str | None = None,
+        sleeping: bool | None = None,
     ) -> None:
         """Update UI visibility/interaction flags cleanly."""
         if buddy_visible is not None:
@@ -242,6 +251,8 @@ class InteractionContextManager:
             self._onboarding_active = bool(onboarding_active)
         if user_activity_state is not None:
             self._user_activity_state = str(user_activity_state).strip().lower()
+        if sleeping is not None:
+            self._sleeping = bool(sleeping)
 
     def set_return_greeting_policy(
         self,
@@ -295,7 +306,17 @@ class InteractionContextManager:
         clean = normalize_character_id(character_id)
         if clean:
             self._active_character_id = clean
+            self._interaction_memory.clear(character_id=clean)
         return self._active_character_id
+
+    @property
+    def interaction_memory(self) -> InteractionMemoryTracker:
+        """Return bounded character-scoped interaction pattern tracker."""
+        return self._interaction_memory
+
+    def clear_interaction_memory(self, character_id: str | None = None) -> None:
+        """Clear transient click/pet/hug/play tracking without wiping user preferences."""
+        self._interaction_memory.clear(character_id=character_id)
 
     def export_character_session_state(self) -> dict[str, Any]:
         """Export transient Python runtime buffers for the active character cleanly."""
@@ -307,6 +328,7 @@ class InteractionContextManager:
             "unsolicited_timestamps": list(self._unsolicited_timestamps),
             "last_return_greeting_at": self._last_return_greeting_at,
             "mood_state": self._mood_engine.export_state(),
+            "interaction_memory": self._interaction_memory.export_state(),
         }
 
     def restore_character_session_state(
@@ -353,8 +375,14 @@ class InteractionContextManager:
                 character_id=clean,
                 profile=profile,
             )
+            im_raw = snapshot.get("interaction_memory")
+            self._interaction_memory.restore_state(
+                im_raw if isinstance(im_raw, dict) else None,
+                character_id=clean,
+            )
         else:
             mood_snap = self._mood_engine.set_character(clean, profile)
+            self._interaction_memory.clear(character_id=clean)
 
         if self.is_busy_mode_active():
             return self._mood_engine.apply_busy_or_calm_state(reason="busy_mode")
@@ -400,6 +428,11 @@ class InteractionContextManager:
         unanswered_reactions_enabled: bool | None = None,
         idle_sleep_enabled: bool | None = None,
         typing_reaction_enabled: bool | None = None,
+        interactive_reactions_enabled: bool | None = None,
+        spontaneous_dialogue_enabled: bool | None = None,
+        attention_initiative_frequency: str | None = None,
+        motion_detection_enabled: bool | None = None,
+        motion_sensitivity: str | None = None,
     ) -> None:
         """Apply Phase 09 & 10 interaction, mood, typing, focus suppression, and history controls."""
         if proactive_enabled is not None:
@@ -429,6 +462,24 @@ class InteractionContextManager:
             self._idle_sleep_enabled = bool(idle_sleep_enabled)
         if typing_reaction_enabled is not None:
             self._typing_reaction_enabled = bool(typing_reaction_enabled)
+        if interactive_reactions_enabled is not None:
+            self._interactive_reactions_enabled = bool(interactive_reactions_enabled)
+        if spontaneous_dialogue_enabled is not None:
+            self._spontaneous_dialogue_enabled = bool(spontaneous_dialogue_enabled)
+        if attention_initiative_frequency is not None:
+            norm_freq = str(attention_initiative_frequency).strip().lower()
+            self._attention_initiative_frequency = (
+                norm_freq if norm_freq in {"low", "balanced", "high"} else "balanced"
+            )
+        if motion_detection_enabled is not None:
+            self._motion_detection_enabled = bool(motion_detection_enabled)
+        if motion_sensitivity is not None:
+            norm_ms = str(motion_sensitivity).strip().lower()
+            self._motion_sensitivity = norm_ms if norm_ms in {"low", "normal", "high"} else "normal"
+
+    @property
+    def motion_sensitivity(self) -> str:
+        return self._motion_sensitivity
 
     @property
     def mood_engine(self) -> MoodEngine:
@@ -453,6 +504,26 @@ class InteractionContextManager:
     @property
     def typing_reaction_enabled(self) -> bool:
         return self._typing_reaction_enabled
+
+    @property
+    def interactive_reactions_enabled(self) -> bool:
+        return self._interactive_reactions_enabled
+
+    @property
+    def spontaneous_dialogue_enabled(self) -> bool:
+        return self._spontaneous_dialogue_enabled
+
+    @property
+    def attention_initiative_frequency(self) -> str:
+        return self._attention_initiative_frequency
+
+    @property
+    def motion_detection_enabled(self) -> bool:
+        return self._motion_detection_enabled
+
+    @property
+    def sleeping(self) -> bool:
+        return self._sleeping
 
     @property
     def chat_open(self) -> bool:
@@ -610,9 +681,19 @@ class InteractionContextManager:
         now = self._monotonic()
         policy = self.policy
 
+        if category in {
+            InteractionCategory.CLICK,
+            InteractionCategory.PET,
+            InteractionCategory.HUG,
+            InteractionCategory.PLAY,
+        } and not self._interactive_reactions_enabled:
+            return False, "interactive_reactions_disabled", 0.0
+
         if category == InteractionCategory.BUDDY_INITIATED:
             if not self._proactive_enabled or not policy.proactive_enabled:
                 return False, "proactive_disabled", 0.0
+            if not self._spontaneous_dialogue_enabled:
+                return False, "spontaneous_disabled", 0.0
             if self._busy_manager.active:
                 return False, "busy_mode", 0.0
             if self._dnd_enabled:
@@ -625,6 +706,10 @@ class InteractionContextManager:
                 return False, "buddy_inactive", 0.0
             if self._user_activity_state == "extended_inactive":
                 return False, "user_inactive", 0.0
+            if self._sleeping:
+                return False, "sleeping", 0.0
+            if self._preference == "quiet":
+                return False, "quiet_mode", 0.0
             if self._menu_open or self._is_dragging:
                 return False, "user_busy", 0.0
             if self._chat_open:
@@ -670,7 +755,13 @@ class InteractionContextManager:
             return True, "", 0.0
 
         effective_action_cooldown = max(0.2, policy.user_action_cooldown_seconds * self._cooldown_scale)
-        if not event.force:
+        is_pet_phase_end = category == InteractionCategory.PET and str(
+            event.metadata.get("pet_phase", "")
+        ).strip().lower() in {"paused", "ended"}
+        is_click_pattern = category == InteractionCategory.CLICK and bool(
+            event.metadata.get("from_click", False)
+        )
+        if not event.force and not is_pet_phase_end and not is_click_pattern:
             last_ts = self._last_category_at.get(category.value)
             if last_ts is not None and (now - last_ts) < effective_action_cooldown:
                 return False, "cooldown", max(0.0, effective_action_cooldown - (now - last_ts))

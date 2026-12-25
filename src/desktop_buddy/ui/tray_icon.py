@@ -11,6 +11,7 @@ from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from desktop_buddy.core.constants import APP_NAME, DEFAULT_BUDDY_DISPLAY_NAME
+from desktop_buddy.ui.theme import winter_global_qss
 
 logger = logging.getLogger("desktop_buddy.ui.tray_icon")
 
@@ -168,6 +169,7 @@ class BuddyTrayController(QObject):
 
         tray = self._tray_factory(self)
         menu = QMenu()
+        menu.setStyleSheet(winter_global_qss())
 
         status_action = menu.addAction(self._format_status_line())
         status_action.setEnabled(False)

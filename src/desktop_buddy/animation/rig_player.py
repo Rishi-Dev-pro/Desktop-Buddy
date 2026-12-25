@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import random
+import time
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
@@ -80,6 +81,7 @@ class RigAnimationPlayer(QObject):
         self._blink_remaining_ms: float = 0.0
         self._idle_pulse_remaining_ms: float = 0.0
         self._quiet_idle: bool = False
+        self._last_micro_action_at: float = 0.0
         self._idle_scheduler = LivingIdleScheduler(
             get_character_idle_profile(rig.character_id if rig is not None else None),
             rng=self._rng,
@@ -140,6 +142,17 @@ class RigAnimationPlayer(QObject):
     @property
     def quiet_idle(self) -> bool:
         return self._quiet_idle
+
+    @property
+    def is_idle_micro_action_active(self) -> bool:
+        """Return True while a visual idle micro-action or blink pulse is active."""
+        return bool(self._idle_scheduler.active_action is not None or self._idle_pulse_remaining_ms > 0.0)
+
+    def seconds_since_last_micro_action(self) -> float:
+        """Return elapsed monotonic seconds since the latest idle micro-action triggered."""
+        if self._last_micro_action_at <= 0.0:
+            return 999.0
+        return max(0.0, time.monotonic() - self._last_micro_action_at)
 
     @property
     def current_expression(self) -> str:
@@ -373,6 +386,8 @@ class RigAnimationPlayer(QObject):
             and not self._quiet_idle
         ):
             still_active, queued_blink_ms = self._idle_scheduler.advance_ms(dt)
+            if still_active:
+                self._last_micro_action_at = time.monotonic()
             if not still_active:
                 self._idle_pulse_remaining_ms = 0.0
             if queued_blink_ms is not None and self._active_clip.name != "sleeping":
